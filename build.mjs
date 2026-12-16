@@ -370,6 +370,16 @@ mark { background: #ffe58a; padding: 0 2px; border-radius: 2px; }
 
   fs.writeFileSync(path.join(process.cwd(), "index.html"), out, "utf8");
   console.log("Built index.html", (out.length / 1024).toFixed(1) + " KB", "with", nav.length, "chapters");
+
+  // On Vercel, publish the site from a "public" directory.
+  if (process.env.VERCEL) {
+    const pub = path.join(process.cwd(), "public");
+    fs.rmSync(pub, { recursive: true, force: true });
+    fs.mkdirSync(pub, { recursive: true });
+    fs.writeFileSync(path.join(pub, "index.html"), out, "utf8");
+    fs.cpSync(path.join(process.cwd(), "images"), path.join(pub, "images"), { recursive: true });
+    console.log("Prepared public/ for Vercel");
+  }
 }
 
 build();
