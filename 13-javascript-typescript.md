@@ -310,6 +310,23 @@ const r: Point = { x: 1, y: 2, z: 3 }; // Error: excess property check on a lite
 
 ---
 
+## Q12. How do you handle errors in async JavaScript?
+
+**Short answer:** Use `try/catch` with `await`, always handle promise rejections, and add one central error boundary. Do not mix callbacks and promises. Log the stack, add timeouts with `AbortController`, and avoid empty catch blocks.
+
+**Deep dive:**
+- `await` inside `try/catch` catches both sync throws and rejected promises.
+- A `.then()` without `.catch()` becomes an unhandled rejection. Add a process-level listener to log it.
+- In `Promise.all`, one rejection rejects all. Use `Promise.allSettled` when every result matters.
+- Add a timeout to `fetch` with `AbortSignal.timeout(5000)`. Without it a request can hang forever.
+- Set a central error handler in Express (`next(err)`) or an error boundary in React. Do not swallow errors.
+- Throw `Error` objects, not strings. Attach context fields like `requestId` and `userId`.
+- In retries, retry only idempotent operations and network errors, with backoff and a limit.
+
+![Animated: Q12. How do you handle errors in async JavaScript?](images/anim-sec-13-14.svg)
+
+---
+
 ## Quick revision: top 10 JavaScript/TypeScript questions
 
 1. `var` / `let` / `const`, hoisting, TDZ

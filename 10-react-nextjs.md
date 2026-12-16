@@ -206,6 +206,23 @@
 
 ---
 
+## Q10. How do you handle forms and validation in React and Next.js?
+
+**Short answer:** Validate on the server with a shared schema as the source of truth, and use client validation for fast feedback. Keep form state local, show field errors from the response, and disable submit only while a request is in flight.
+
+**Deep dive:**
+- Define one schema (for example Zod) and use it in the API or Server Action and in the client form.
+- Use React Hook Form or the native form actions. Avoid a `useState` per field in large forms.
+- Show errors next to fields, plus a summary at the top. Preserve user input on failure.
+- Handle pending, success, and error states. Prevent double submit with a pending flag.
+- Server Actions and route handlers must check auth and permissions again. Client checks are only UX.
+- For optimistic updates, keep a rollback path when the request fails.
+- Test validation rules as pure functions, and test the submit path once end to end.
+
+![Animated: Q10. How do you handle forms and validation in React and Next.js?](images/anim-sec-10-12.svg)
+
+---
+
 ## Quick revision: top 10 React/Next.js questions
 
 1. Reconciliation and keys

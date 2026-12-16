@@ -212,6 +212,23 @@ db.orders.aggregate([
 
 ---
 
+## Q10. How do you evolve MongoDB documents safely when the schema changes?
+
+**Short answer:** Version your documents and keep code backward compatible. Read both old and new shapes, migrate with a background job in batches, then remove old code after the migration finishes.
+
+**Deep dive:**
+- Add a `schemaVersion` field. Readers handle older versions and normalize to the current shape.
+- Prefer additive fields with defaults. Do not rename or change types in place.
+- Lazy migration on read or write for small records; batch backfill with throttling for large collections.
+- Build indexes on the new field after the backfill starts.
+- Do not run a huge `updateMany` that locks the collection or spikes I/O. Batch by `_id` range and pause.
+- Track progress (count of old-version docs) and alert when the old shape is gone.
+- Roll out code before data, and remove old fallback code only after the data pass completes.
+
+![Animated: Q10. How do you evolve MongoDB documents safely when the schema changes?](images/anim-sec-19-12.svg)
+
+---
+
 ## Quick revision: top 10 MongoDB/NoSQL questions
 
 1. Document vs relational: when each fits

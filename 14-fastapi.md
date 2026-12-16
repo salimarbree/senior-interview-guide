@@ -310,6 +310,23 @@ def test_bad_input_returns_422(client):
 
 ---
 
+## Q13. How do you handle file uploads and streaming responses in FastAPI?
+
+**Short answer:** Use `UploadFile` for uploads, check size and content type, and store files in object storage. Use `StreamingResponse` for large output. Do not read huge files into memory.
+
+**Deep dive:**
+- `UploadFile` spools to disk after a threshold and gives async `read()`. `File()` fields are parsed by the framework.
+- Enforce a maximum size before reading the whole file. Check extension and magic bytes, not only `content_type`.
+- Store with a random key in S3 or similar. Serve through a signed URL or a controlled endpoint.
+- Use `StreamingResponse` with a generator for large exports (CSV, logs). Set `Content-Disposition` and correct media type.
+- For uploads to another service, stream the file instead of buffering it.
+- Set timeouts and clean up temp files. Reject files that fail scanning.
+- Test with large files and bad types, not only small happy-path uploads.
+
+![Animated: Q13. How do you handle file uploads and streaming responses in FastAPI?](images/anim-sec-14-15.svg)
+
+---
+
 ## Quick revision: top 10 FastAPI questions
 
 1. FastAPI vs Django vs Flask

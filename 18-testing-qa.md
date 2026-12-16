@@ -230,6 +230,23 @@
 
 ---
 
+## Q12. How do you test time, randomness, and external APIs?
+
+**Short answer:** Inject clocks and randomness so tests control them. Freeze time for date logic, seed random generators, replace external HTTP with a fake server, and replace sleeps with event-based waits.
+
+**Deep dive:**
+- Wrap `datetime.now()` in a small module or pass a `clock` dependency. Use `freezegun` or `time-machine` in Python, or fake timers in JS.
+- Test around midnight, month ends, leap years, and DST changes.
+- Inject a random seed or a generator function; property tests with a fixed seed reproduce failures.
+- For third-party APIs, use a local fake server that returns real contract shapes.
+- Add one contract test against the provider's sandbox on a schedule to catch API changes.
+- Never depend on the real internet in unit tests. Mark slow sandbox tests separately.
+- Replace `sleep(5)` with the code's own signal. That avoids slow, flaky tests.
+
+![Animated: Q12. How do you test time, randomness, and external APIs?](images/anim-sec-18-14.svg)
+
+---
+
 ## Quick revision: top 10 testing questions
 
 1. Test pyramid: unit, integration, E2E

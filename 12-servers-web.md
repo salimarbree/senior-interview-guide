@@ -262,6 +262,23 @@ WantedBy=multi-user.target
 
 ---
 
+## Q11. How do you set HTTP caching for static assets and APIs?
+
+**Short answer:** Give static assets long `Cache-Control` with hashed file names. Let APIs revalidate with `ETag` or `Last-Modified`. Put a CDN or shared cache in front, and never cache private or authenticated responses in shared caches.
+
+**Deep dive:**
+- Static files: `Cache-Control: public, max-age=31536000, immutable` when the name includes a content hash.
+- HTML: `Cache-Control: no-cache` (revalidate) or a short `max-age` so deploys appear fast.
+- APIs: `ETag` + `If-None-Match` returns 304 when nothing changed. Add `Vary` on headers that change the response.
+- `private` stops CDN and proxy caching of user data. `s-maxage` sets CDN time separately.
+- Cache keys must include auth or user identity when responses differ. Never let one user's response hit another user.
+- Purge CDN cache on deploy for renamed paths; keep old hashed files for a while.
+- Verify with `curl -I` and browser dev tools that headers are what you expect.
+
+![Animated: Q11. How do you set HTTP caching for static assets and APIs?](images/anim-sec-12-13.svg)
+
+---
+
 ## Quick revision: top 10 server questions
 
 1. Full request path and where timeouts belong

@@ -238,6 +238,24 @@
 
 ---
 
+## Q12. How do you secure file uploads?
+
+**Short answer:** Never trust the filename or `Content-Type`. Check magic bytes and size limits, store files in object storage outside the web root, use random names, serve with safe headers, and scan for malware.
+
+**Deep dive:**
+- An uploaded `.jpg` can contain HTML or PHP. Check real content with magic bytes, not the extension.
+- Limit size before reading the whole body. Reject too many files and zip bombs.
+- Store in a private bucket, not in the application folder. Keep private files out of public buckets.
+- Serve private files with short-lived signed URLs, or through an endpoint that checks auth and ownership.
+- Send `Content-Disposition: attachment`, `X-Content-Type-Options: nosniff`, and a safe `Content-Type` so the browser does not render HTML or JS.
+- Scan uploads with antivirus in a queue. Quarantine failures.
+- Do not include user input in storage paths. Random keys stop path traversal and enumeration.
+- Log uploads with user ID and hash for audits.
+
+![Animated: Q12. How do you secure file uploads?](images/anim-sec-17-15.svg)
+
+---
+
 ## Quick revision: top 10 security questions
 
 1. AuthN vs AuthZ; sessions vs JWT vs OIDC

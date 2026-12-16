@@ -257,6 +257,23 @@ RETURNING stock;
 
 ---
 
+## Q13. How do you design a rate limiter?
+
+**Short answer:** Use a token bucket or sliding-window counter keyed by user, API key, or IP. Store counters in Redis and update them atomically with a Lua script. Return 429 with `Retry-After`, and decide if the limiter fails open or closed.
+
+**Deep dive:**
+- Token bucket allows bursts up to bucket size and refills at a steady rate. Sliding window counter is simple and fair enough for most APIs.
+- Fixed window has a boundary burst: 100 requests at 0:59 and 100 at 1:00 pass a 100/min limit.
+- Use per-route and per-user keys, plus a global limit to protect the service.
+- An atomic Redis script avoids race conditions between read and increment. Set TTL so old keys expire.
+- Return `429 Too Many Requests` with `Retry-After` and rate-limit headers.
+- If Redis is down, choose fail-open (allow traffic, risk overload) or fail-closed (block traffic, risk outage). Match the business.
+- Enforce at the gateway or middleware, not in each handler. Test with burst traffic.
+
+![Animated: Q13. How do you design a rate limiter?](images/anim-sec-16-15.svg)
+
+---
+
 ## Quick revision: top 10 system design questions
 
 1. Answer structure: requirements, estimates, API, data, design, deep dive

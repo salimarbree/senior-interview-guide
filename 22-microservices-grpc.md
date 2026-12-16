@@ -208,6 +208,23 @@
 
 ---
 
+## Q11. How do you handle distributed tracing and correlation IDs across services?
+
+**Short answer:** Generate one trace ID at the edge and pass it with every call. Use OpenTelemetry with W3C `traceparent` headers, emit spans in each service, and include the trace ID in logs. One request then has one connected story.
+
+**Deep dive:**
+- The gateway or first service starts the trace. Downstream services read the incoming context and create child spans.
+- Propagate `traceparent` over HTTP and attach metadata over gRPC and queues (Kafka headers). Do not start a new trace in each service.
+- Add `trace_id` and `span_id` to structured logs so you can jump from a log line to the trace.
+- Instrument DB calls, HTTP clients, and message producers so spans show the real latency breakdown.
+- Sample smartly: 100% of errors and slow requests, a small percent of normal traffic (tail sampling).
+- Return a request ID to the client for support tickets, but do not leak internal trace data.
+- Monitor service maps and p95/p99 latency per span. If spans are missing, fix propagation first.
+
+![Animated: Q11. How do you handle distributed tracing and correlation IDs across services?](images/anim-sec-22-13.svg)
+
+---
+
 ## Quick revision: top 10 microservices questions
 
 1. Monolith vs modular monolith vs microservices

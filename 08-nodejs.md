@@ -217,6 +217,23 @@
 
 ---
 
+## Q11. How do you keep secrets and configuration safe in a Node.js app?
+
+**Short answer:** Load config from environment variables at startup, validate it once, and read secrets from a secret manager in production. Never commit `.env` files, never hard-code keys, and never log them.
+
+**Deep dive:**
+- Validate config at boot with a schema (for example `zod` or `envalid`). Fail fast when a required var is missing.
+- Keep `.env` in `.gitignore`. Commit `.env.example` with names only, no real values.
+- In production, use the platform's secret store (AWS Secrets Manager, Vault) and inject at runtime.
+- Separate config per environment (dev, staging, prod). Do not share prod keys with dev.
+- Rotate secrets on a schedule and after leaks. Support two active keys during rotation.
+- Redact secrets in logs and error reports (`authorization`, cookies, tokens).
+- Remember: config in client bundles is public. Anything in `NEXT_PUBLIC_*` ships to the browser.
+
+![Animated: Q11. How do you keep secrets and configuration safe in a Node.js app?](images/anim-sec-08-13.svg)
+
+---
+
 ## Quick revision: top 10 Node.js questions
 
 1. Event loop phases and microtasks

@@ -308,6 +308,23 @@ ORDER BY n DESC;
 
 ---
 
+## Q11. How do you query JSON columns and hierarchical data?
+
+**Short answer:** In Postgres use `jsonb` with operators (`->>`, `@>`, `?`) and a GIN index for containment and key lookups. For trees use a recursive CTE with `UNION ALL`, a depth limit, and a cycle guard.
+
+**Deep dive:**
+- `jsonb` stores binary and supports indexes. `json` keeps the raw text; use it rarely.
+- Index common paths with an expression index (`(data->>'status')`) or use GIN for containment queries.
+- Do not put hot relational fields only inside JSON; columns with constraints and indexes are easier to join and validate.
+- Recursive CTE: anchor rows (`WHERE parent_id IS NULL`), then join children to the parent. Track a path array to stop cycles.
+- Add a depth limit or statement timeout for untrusted data.
+- Materialized path or a closure table works better for frequent tree reads.
+- Check `EXPLAIN ANALYZE`; JSON queries can hide full table scans.
+
+![Animated: Q11. How do you query JSON columns and hierarchical data?](images/anim-sec-15-13.svg)
+
+---
+
 ## Quick revision: top 10 SQL questions
 
 1. Logical query order

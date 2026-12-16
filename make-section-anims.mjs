@@ -242,13 +242,26 @@ for (const file of files) {
     return { k: idx + 1, start, end, heading, block };
   });
 
+  const used = new Set();
+  for (const s of sections) {
+    const m = s.block.join('\n').match(new RegExp(`images/(anim-sec-${nn}-\\d+)\\.svg`));
+    s.existing = m ? m[1] : null;
+    if (s.existing) used.add(s.existing);
+  }
   for (const s of [...sections].reverse()) {
     const { label, summary, items } = buildSection(s.heading, s.block);
     stats[items.length] = (stats[items.length] || 0) + 1;
-    const rel = `images/anim-sec-${nn}-${s.k}.svg`;
+    let name = s.existing;
+    if (!name) {
+      let k = s.k;
+      while (used.has(`anim-sec-${nn}-${k}`)) k++;
+      name = `anim-sec-${nn}-${k}`;
+      used.add(name);
+    }
+    const rel = `images/${name}.svg`;
     fs.writeFileSync(rel, makeSvg(s.heading, label, summary, items));
     total++;
-    if (s.block.join('\n').includes(`anim-sec-${nn}-${s.k}.svg`)) continue;
+    if (s.existing) continue;
     let m = s.end - 1;
     while (m > s.start && (lines[m].trim() === '' || lines[m].trim() === '---')) m--;
     const alt = clean(s.heading).replace(/[\[\]]/g, '').slice(0, 90);

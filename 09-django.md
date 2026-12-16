@@ -220,6 +220,23 @@ books = Book.objects.prefetch_related(
 
 ---
 
+## Q11. How do you run background jobs and scheduled tasks in Django?
+
+**Short answer:** Use a task queue such as Celery, RQ, or Dramatiq with Redis or RabbitMQ as the broker. Enqueue tasks after the database commit, make tasks idempotent, and add retries with backoff.
+
+**Deep dive:**
+- Call `transaction.on_commit(lambda: my_task.delay(id))`. Otherwise the worker may run before the row is visible.
+- Pass IDs, not full objects. The worker reloads fresh data from the database.
+- Make tasks idempotent: use a unique key or status check so a retry does not double-charge or double-send.
+- Set `acks_late`, retry limits, and a dead-letter queue. Monitor queue length and task duration.
+- Use Celery Beat or a separate scheduler for periodic jobs. Run only one scheduler instance.
+- Keep tasks small and short. Split long jobs into steps or chains.
+- Test tasks directly as normal Python functions; mock the broker only at the edges.
+
+![Animated: Q11. How do you run background jobs and scheduled tasks in Django?](images/anim-sec-09-13.svg)
+
+---
+
 ## Quick revision: top 10 Django questions
 
 1. Request lifecycle and middleware order

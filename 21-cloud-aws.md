@@ -209,6 +209,24 @@
 
 ---
 
+## Q11. How do you plan backups and disaster recovery in AWS?
+
+**Short answer:** Define RTO and RPO first. Use multi-AZ for high availability, cross-region backups for disasters, infrastructure as code to rebuild, and test restores on a schedule. A backup you never restored is not a backup.
+
+**Deep dive:**
+- RTO = allowed downtime, RPO = allowed data loss. They drive cost and the architecture.
+- RDS: automated backups and point-in-time recovery. Copy snapshots to another region.
+- S3: enable versioning, block public access, and replicate critical buckets to another region.
+- Keep IaC (Terraform, CDK) in version control so you can rebuild in a new region or account.
+- Store runbooks and access details outside the primary region. Test the access path.
+- Run restore drills: restore a database to a scratch VPC and verify data and app.
+- Protect backups from deletion (S3 Object Lock, separate account, MFA delete). Ransomware deletes both prod and backups.
+- Measure actual restore time; fix the gaps you find.
+
+![Animated: Q11. How do you plan backups and disaster recovery in AWS?](images/anim-sec-21-13.svg)
+
+---
+
 ## Quick revision: top 10 cloud/AWS questions
 
 1. Region, AZ, edge locations; multi-AZ design

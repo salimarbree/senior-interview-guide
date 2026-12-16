@@ -227,6 +227,22 @@ def timed(label):
 
 ---
 
+## Q11. How do you handle dates, times, and time zones in Python?
+
+**Short answer:** Store timestamps in UTC, use timezone-aware `datetime` objects, and convert to the user's local time only at the edges. Use `zoneinfo` from the standard library. Never store naive datetimes or use `datetime.utcnow()`.
+
+**Deep dive:**
+- `datetime.now(timezone.utc)` is aware. `datetime.utcnow()` returns a naive datetime and is deprecated in Python 3.12+.
+- Store UTC in the database (`timestamptz` in Postgres). Convert in the API layer or UI.
+- A date like "2026-03-01" is not a timestamp. Use `date` for birthdays and billing days, not `datetime`.
+- DST changes mean a local hour can be missing or repeated. Do arithmetic in UTC, then format for display.
+- Use ISO 8601 in APIs (`2026-03-01T10:00:00Z`) and parse with `fromisoformat`.
+- Schedule jobs in UTC, then map to the user's zone. Test around DST change dates.
+
+![Animated: Q11. How do you handle dates, times, and time zones in Python?](images/anim-sec-07-13.svg)
+
+---
+
 ## Quick revision: top 10 Python questions
 
 1. GIL and when it matters

@@ -213,6 +213,23 @@
 
 ---
 
+## Q11. How do you find and fix database deadlocks?
+
+**Short answer:** A deadlock happens when two transactions lock rows in opposite order. The database detects it and aborts one transaction. Fix it by keeping transactions short, locking in a consistent order, reducing lock scope with the right indexes, and retrying aborted transactions.
+
+**Deep dive:**
+- Read the database log (Postgres logs the deadlock query and the blocked one).
+- Lock order: always update rows in the same order (for example by primary key) in every code path.
+- Use `SELECT ... FOR UPDATE` only on the rows you need. Add indexes so the query locks fewer rows.
+- Keep transactions small: do HTTP calls and slow work outside the transaction.
+- Lower isolation when safe (read committed) or use optimistic concurrency with a version column.
+- Retry the aborting transaction with a small backoff and a retry limit. Make the unit of work idempotent.
+- Test with concurrent requests in a script.
+
+![Animated: Q11. How do you find and fix database deadlocks?](images/anim-sec-11-13.svg)
+
+---
+
 ## Quick revision: top 10 database questions
 
 1. ACID and how each property is implemented

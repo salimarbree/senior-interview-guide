@@ -249,6 +249,23 @@ type PageInfo { hasNextPage: Boolean!, endCursor: String }
 
 ---
 
+## Q10. How do you version and evolve a GraphQL schema without breaking clients?
+
+**Short answer:** Prefer additive changes. Add new fields and types, deprecate old fields with `@deprecated`, track field usage, and remove a field only after no known clients use it. Avoid renaming or changing types in place.
+
+**Deep dive:**
+- GraphQL has no URL versions. One schema serves all clients, so breaking changes hit all of them at once.
+- Add optional arguments and nullable fields first. Making a field non-null later is a breaking change.
+- Mark old fields `@deprecated(reason: "Use ...")` and keep them working during a migration window.
+- Measure field usage per client (operation name, app version) before removal.
+- Use schema checks in CI (schema diff) to fail breaking changes unless approved.
+- For big changes, expose a new type or new root query field and let clients move over.
+- Document changes in a changelog and give mobile teams time: app store releases are slow.
+
+![Animated: Q10. How do you version and evolve a GraphQL schema without breaking clients?](images/anim-sec-20-12.svg)
+
+---
+
 ## Quick revision: top 10 GraphQL questions
 
 1. GraphQL vs REST trade-offs
