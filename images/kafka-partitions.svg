@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="720" viewBox="0 0 1200 720" font-family="Arial, Helvetica, sans-serif">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#64748b"/></marker>
+  </defs>
+  <rect width="1200" height="720" fill="#ffffff"/>
+  <text x="40" y="50" font-size="26" font-weight="700" fill="#0f172a">Kafka: partitions, keys, and consumer groups</text>
+  <text x="40" y="78" font-size="15" fill="#475569">A partition is an ordered log (cells = offsets). Same key &#8594; same partition. Each partition goes to one consumer per group.</text>
+
+  <!-- Producer -->
+  <rect x="40" y="170" width="185" height="110" rx="10" fill="#dbeafe" stroke="#2563eb" stroke-width="2"/>
+  <text x="132" y="205" font-size="16" font-weight="700" text-anchor="middle" fill="#1e3a8a">Producer</text>
+  <text x="132" y="230" font-size="13" text-anchor="middle" fill="#334155">key = user_id</text>
+  <text x="132" y="252" font-size="12.5" text-anchor="middle" fill="#334155">no key &#8594; spread across</text>
+  <line x1="225" y1="225" x2="276" y2="225" stroke="#64748b" stroke-width="2.5" marker-end="url(#a)"/>
+  <text x="250" y="212" font-size="12" text-anchor="middle" fill="#475569">key % 3</text>
+
+  <!-- Topic -->
+  <rect x="280" y="100" width="880" height="330" rx="14" fill="#f8fafc" stroke="#64748b" stroke-width="2"/>
+  <text x="302" y="134" font-size="18" font-weight="700" fill="#0f172a">Topic: orders</text>
+  <text x="452" y="134" font-size="13.5" fill="#64748b">3 partitions &#183; replication factor 3 &#183; cells = offsets</text>
+
+  <!-- P0 -->
+  <text x="340" y="210" font-size="16" font-weight="700" text-anchor="end" fill="#1d4ed8">P0</text>
+  <g font-size="14" text-anchor="middle" fill="#1e3a8a">
+    <rect x="350" y="180" width="80" height="48" fill="#dbeafe" stroke="#94a3b8"/><text x="390" y="210">0</text>
+    <rect x="430" y="180" width="80" height="48" fill="#dbeafe" stroke="#94a3b8"/><text x="470" y="210">1</text>
+    <rect x="510" y="180" width="80" height="48" fill="#dbeafe" stroke="#94a3b8"/><text x="550" y="210">2</text>
+    <rect x="590" y="180" width="80" height="48" fill="#dbeafe" stroke="#94a3b8"/><text x="630" y="210">3</text>
+    <rect x="670" y="180" width="80" height="48" fill="#dbeafe" stroke="#94a3b8"/><text x="710" y="210">4</text>
+    <rect x="750" y="180" width="80" height="48" fill="#dbeafe" stroke="#94a3b8"/><text x="790" y="210">5</text>
+  </g>
+  <line x1="833" y1="204" x2="865" y2="204" stroke="#64748b" stroke-width="2.5" marker-end="url(#a)"/>
+
+  <!-- P1 -->
+  <text x="340" y="290" font-size="16" font-weight="700" text-anchor="end" fill="#15803d">P1</text>
+  <g font-size="14" text-anchor="middle" fill="#14532d">
+    <rect x="350" y="260" width="80" height="48" fill="#dcfce7" stroke="#94a3b8"/><text x="390" y="290">0</text>
+    <rect x="430" y="260" width="80" height="48" fill="#dcfce7" stroke="#94a3b8"/><text x="470" y="290">1</text>
+    <rect x="510" y="260" width="80" height="48" fill="#dcfce7" stroke="#94a3b8"/><text x="550" y="290">2</text>
+    <rect x="590" y="260" width="80" height="48" fill="#dcfce7" stroke="#94a3b8"/><text x="630" y="290">3</text>
+    <rect x="670" y="260" width="80" height="48" fill="#dcfce7" stroke="#94a3b8"/><text x="710" y="290">4</text>
+    <rect x="750" y="260" width="80" height="48" fill="#dcfce7" stroke="#94a3b8"/><text x="790" y="290">5</text>
+  </g>
+  <line x1="833" y1="284" x2="865" y2="284" stroke="#64748b" stroke-width="2.5" marker-end="url(#a)"/>
+
+  <!-- P2 -->
+  <text x="340" y="370" font-size="16" font-weight="700" text-anchor="end" fill="#b45309">P2</text>
+  <g font-size="14" text-anchor="middle" fill="#78350f">
+    <rect x="350" y="340" width="80" height="48" fill="#fef3c7" stroke="#94a3b8"/><text x="390" y="370">0</text>
+    <rect x="430" y="340" width="80" height="48" fill="#fef3c7" stroke="#94a3b8"/><text x="470" y="370">1</text>
+    <rect x="510" y="340" width="80" height="48" fill="#fef3c7" stroke="#94a3b8"/><text x="550" y="370">2</text>
+    <rect x="590" y="340" width="80" height="48" fill="#fef3c7" stroke="#94a3b8"/><text x="630" y="370">3</text>
+    <rect x="670" y="340" width="80" height="48" fill="#fef3c7" stroke="#94a3b8"/><text x="710" y="370">4</text>
+    <rect x="750" y="340" width="80" height="48" fill="#fef3c7" stroke="#94a3b8"/><text x="790" y="370">5</text>
+  </g>
+  <line x1="833" y1="364" x2="865" y2="364" stroke="#64748b" stroke-width="2.5" marker-end="url(#a)"/>
+
+  <!-- Group A -->
+  <rect x="860" y="166" width="270" height="238" rx="10" fill="none" stroke="#64748b" stroke-width="1.5" stroke-dasharray="6 4"/>
+  <text x="995" y="159" font-size="13" font-weight="700" text-anchor="middle" fill="#334155">Consumer Group A</text>
+  <g font-size="14" font-weight="700" text-anchor="middle" fill="#0f172a">
+    <rect x="872" y="178" width="245" height="52" rx="8" fill="#ffffff" stroke="#475569" stroke-width="1.5"/>
+    <text x="994" y="210">Consumer 1 &#183; Group A</text>
+    <rect x="872" y="258" width="245" height="52" rx="8" fill="#ffffff" stroke="#475569" stroke-width="1.5"/>
+    <text x="994" y="290">Consumer 2 &#183; Group A</text>
+    <rect x="872" y="338" width="245" height="52" rx="8" fill="#ffffff" stroke="#475569" stroke-width="1.5"/>
+    <text x="994" y="370">Consumer 3 &#183; Group A</text>
+  </g>
+
+  <!-- Group B -->
+  <line x1="720" y1="430" x2="720" y2="466" stroke="#64748b" stroke-width="2.5" stroke-dasharray="6 4" marker-end="url(#a)"/>
+  <text x="732" y="454" font-size="12.5" fill="#475569">Group B also reads all 3 partitions</text>
+  <rect x="280" y="470" width="880" height="165" rx="14" fill="#ffffff" stroke="#64748b" stroke-width="2"/>
+  <text x="302" y="502" font-size="16" font-weight="700" fill="#0f172a">Consumer Group B (1 consumer)</text>
+
+  <g font-size="13" text-anchor="middle" fill="#334155">
+    <rect x="300" y="520" width="190" height="52" rx="8" fill="#dbeafe" stroke="#94a3b8" stroke-width="1.5"/>
+    <text x="395" y="551">P0 &#8594; same consumer</text>
+    <rect x="510" y="520" width="190" height="52" rx="8" fill="#dcfce7" stroke="#94a3b8" stroke-width="1.5"/>
+    <text x="605" y="551">P1 &#8594; same consumer</text>
+    <rect x="720" y="520" width="190" height="52" rx="8" fill="#fef3c7" stroke="#94a3b8" stroke-width="1.5"/>
+    <text x="815" y="551">P2 &#8594; same consumer</text>
+    <rect x="930" y="520" width="190" height="52" rx="8" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.5"/>
+    <text x="1025" y="540" font-size="12.5">own offsets</text>
+    <text x="1025" y="558" font-size="12.5">separate from A</text>
+  </g>
+  <text x="302" y="606" font-size="13.5" fill="#475569">A group splits partitions: one partition &#8594; one consumer. Extra consumers stay idle.</text>
+
+  <text x="40" y="672" font-size="14" fill="#334155">Ordering: only inside one partition. Use the entity ID as key (e.g. order_id) so one entity's events stay in order.</text>
+  <text x="40" y="698" font-size="14" fill="#334155">Durability: RF=3 + acks=all + min.insync.replicas=2. Survive 1 broker loss without losing writes.</text>
+</svg>

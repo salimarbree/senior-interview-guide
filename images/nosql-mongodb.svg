@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="700" viewBox="0 0 1200 700" font-family="Arial, Helvetica, sans-serif">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#64748b"/></marker>
+  </defs>
+  <rect width="1200" height="700" fill="#ffffff"/>
+  <text x="40" y="50" font-size="26" font-weight="700" fill="#0f172a">SQL vs document database data model</text>
+  <text x="40" y="78" font-size="15" fill="#475569">SQL splits data into tables and joins them. A document store keeps related data in one document.</text>
+
+  <!-- SQL side -->
+  <rect x="40" y="110" width="540" height="310" rx="12" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+  <text x="62" y="144" font-size="17" font-weight="700" fill="#1d4ed8">SQL (normalized): 3 tables + JOIN</text>
+
+  <rect x="62" y="165" width="225" height="96" rx="8" fill="#ffffff" stroke="#2563eb" stroke-width="1.5"/>
+  <text x="76" y="190" font-size="13" font-weight="700" fill="#0f172a">users</text>
+  <text x="76" y="213" font-size="12" fill="#334155">id | name | email</text>
+
+  <rect x="330" y="165" width="230" height="96" rx="8" fill="#ffffff" stroke="#2563eb" stroke-width="1.5"/>
+  <text x="344" y="190" font-size="13" font-weight="700" fill="#0f172a">orders</text>
+  <text x="344" y="213" font-size="12" fill="#334155">id | user_id | total</text>
+
+  <rect x="62" y="295" width="498" height="96" rx="8" fill="#ffffff" stroke="#2563eb" stroke-width="1.5"/>
+  <text x="76" y="320" font-size="13" font-weight="700" fill="#0f172a">order_items</text>
+  <text x="76" y="343" font-size="12" fill="#334155">id | order_id | product | qty | price</text>
+
+  <line x1="287" y1="213" x2="326" y2="213" stroke="#64748b" stroke-width="2" marker-end="url(#a)"/>
+  <line x1="445" y1="261" x2="400" y2="291" stroke="#64748b" stroke-width="2" marker-end="url(#a)"/>
+
+  <text x="62" y="408" font-size="13" fill="#334155">Read one order = 2 to 3 queries or a JOIN.</text>
+  <text x="62" y="402" font-size="13" fill="#334155"> </text>
+
+  <!-- Mongo side -->
+  <rect x="620" y="110" width="540" height="310" rx="12" fill="#f0fdf4" stroke="#22c55e" stroke-width="1.5"/>
+  <text x="642" y="144" font-size="17" font-weight="700" fill="#15803d">MongoDB (embedded): 1 document + 1 read</text>
+
+  <rect x="642" y="165" width="496" height="225" rx="8" fill="#ffffff" stroke="#22c55e" stroke-width="1.5"/>
+  <g font-size="12.5" fill="#334155" font-family="monospace">
+    <text x="660" y="192">{</text>
+    <text x="678" y="214">"_id": "o_1001",</text>
+    <text x="678" y="236">"userId": "u_42",</text>
+    <text x="678" y="258">"total": 129.90,</text>
+    <text x="678" y="280">"items": [</text>
+    <text x="696" y="302">{ "name": "Mug", "qty": 2, "price": 12.95 },</text>
+    <text x="696" y="324">{ "name": "Tea", "qty": 1, "price": 104.00 }</text>
+    <text x="678" y="346">],</text>
+    <text x="678" y="368">"status": "paid"</text>
+    <text x="660" y="388">}</text>
+  </g>
+
+  <!-- Middle note -->
+  <text x="600" y="462" font-size="14" font-weight="700" fill="#0f172a" text-anchor="middle">The same data, modeled for the read pattern</text>
+  <text x="600" y="486" font-size="13" fill="#475569" text-anchor="middle">SQL: flexible queries and strong constraints. Documents: fast reads of one aggregate, flexible fields.</text>
+
+  <!-- Bottom cards -->
+  <rect x="40" y="515" width="545" height="160" rx="12" fill="#f0fdf4" stroke="#22c55e" stroke-width="1.5"/>
+  <text x="62" y="547" font-size="15" font-weight="700" fill="#15803d">Embed vs reference</text>
+  <g font-size="13" fill="#334155">
+    <text x="62" y="574">Embed: read together, bounded size, child needs parent.</text>
+    <text x="62" y="598">Reference: grows without limit, large, shared, queried alone.</text>
+    <text x="62" y="622">Never embed an unbounded array (16 MB document limit).</text>
+    <text x="62" y="646">Copy fields you show in lists. Price and name in the order</text>
+    <text x="62" y="664">stay as history even if the product changes.</text>
+  </g>
+
+  <rect x="615" y="515" width="545" height="160" rx="12" fill="#fef2f2" stroke="#ef4444" stroke-width="1.5"/>
+  <text x="637" y="547" font-size="15" font-weight="700" fill="#b91c1c">Common mistakes</text>
+  <g font-size="13" fill="#334155">
+    <text x="637" y="574">No index, then COLLSCAN on a big collection.</text>
+    <text x="637" y="598">Passing raw user query objects into find() (injection).</text>
+    <text x="637" y="622">skip() for deep pagination. Use a range on _id or date.</text>
+    <text x="637" y="646">$lookup joins everywhere. Denormalize for reads.</text>
+    <text x="637" y="668">Reading from a secondary and expecting fresh data.</text>
+  </g>
+</svg>

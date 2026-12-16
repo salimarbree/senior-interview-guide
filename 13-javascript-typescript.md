@@ -1,0 +1,326 @@
+# 13. JavaScript and TypeScript for Senior Roles
+
+![JavaScript and TypeScript runtime](images/js-typescript.png)
+
+**Animation** (it loops by itself): sync code runs first, then promise microtasks, then timer macrotasks. The console shows the order.
+
+![Animated: promise and setTimeout order](images/anim-js-async-order.svg)
+
+## In simple words
+
+- JavaScript runs one function at a time on a call stack.
+- Slow work waits in queues. Promises run before timers.
+- A closure is a function that remembers the variables around it.
+- `this` depends on how a function is called, not where it is written.
+- TypeScript checks types at build time. It does not check real user input at runtime.
+- Validate data at the edge. Use `unknown`, not `any`.
+
+**Watch free videos:**
+- [JavaScript closures explained](https://www.youtube.com/results?search_query=javascript+closures+explained)
+- [JavaScript event loop and microtasks](https://www.youtube.com/results?search_query=javascript+event+loop+microtasks+explained)
+- [TypeScript for beginners](https://www.youtube.com/results?search_query=typescript+tutorial+for+beginners)
+
+![Animated: In simple words](images/anim-sec-13-1.svg)
+
+---
+
+## Q1. Explain var, let, const, hoisting, and the temporal dead zone.
+
+**Short answer:** `let` and `const` are block-scoped and cannot be read before their line runs. `var` is function-scoped and is initialized as `undefined` at the top of the function. Use `const` by default, `let` when the value changes, and avoid `var`.
+
+**Deep dive:**
+- **Hoisting:** declarations move to the top of their scope at compile time. `var` declarations become `undefined`; `let`/`const`/`class` are hoisted but not initialized.
+- **Temporal dead zone (TDZ):** the time between scope entry and the declaration line. Reading the name there throws `ReferenceError`.
+- `function` declarations hoist fully and can be called earlier. Function expressions with `const` cannot.
+- `const` stops reassignment of the binding, not mutation of the object:
+```js
+const user = { name: "Ana" };
+user.name = "Bia"; // OK
+user = {};          // TypeError
+```
+- Closures in loops: `let` creates a new binding per iteration; `var` shares one.
+```js
+for (let i = 0; i < 3; i++) setTimeout(() => console.log(i)); // 0 1 2
+for (var i = 0; i < 3; i++) setTimeout(() => console.log(i));  // 3 3 3
+```
+
+![Animated: Q1. Explain var, let, const, hoisting, and the temporal dead zone.](images/anim-sec-13-2.svg)
+
+---
+
+## Q2. What is a closure? Give a real use and a common bug.
+
+**Short answer:** A closure is a function plus the variables from the scope where it was created. The function keeps using those variables after the outer function returns. Closures hide state, but they can keep large data alive or capture old values.
+
+**Deep dive:**
+- Uses: callbacks, event handlers, module pattern (private variables), function factories, memoization.
+```js
+function makeCounter() {
+  let count = 0;                 // private state
+  return { inc: () => ++count, get: () => count };
+}
+```
+- **Stale closure bug:** the callback captured an old value.
+```js
+// BUG: the interval always sees the first value
+useEffect(() => {
+  const id = setInterval(() => console.log(count), 1000);
+  return () => clearInterval(id);
+}, []); // FIX: add count to deps, or read from a ref
+```
+- **Memory:** a closure keeps its whole outer scope alive. A small handler that captures a big array stops it from being freed.
+- In loops with async callbacks, capture the value per iteration with `let` or pass it as an argument:
+```js
+items.forEach((item) => setTimeout(() => send(item), 100)); // safe
+```
+
+![Animated: Q2. What is a closure? Give a real use and a common bug.](images/anim-sec-13-3.svg)
+
+---
+
+## Q3. How does `this` work, and how do arrow functions differ?
+
+**Short answer:** `this` is set when a function is called. A method call sets `this` to the object. A plain call sets it to `undefined` (strict mode) or the global object. Arrow functions do not have their own `this`; they use the outer one.
+
+**Deep dive:**
+- Rules, in order:
+  1. `new Fn()` → the new object.
+  2. `obj.method()` → `obj`.
+  3. `fn.call(x)` / `apply` / `bind` → `x`.
+  4. Plain `fn()` → `undefined` in strict mode.
+- **Lost `this`:**
+```js
+const user = {
+  name: "Ana",
+  greet() { return "Hi " + this.name; },
+};
+setTimeout(user.greet, 10);        // TypeError: cannot read name of undefined
+setTimeout(() => user.greet(), 10); // OK
+setTimeout(user.greet.bind(user), 10); // OK
+```
+- Arrow functions take `this` from where they are written. Do not use them as object methods or constructors.
+- `bind` returns a new function; `call` and `apply` call now. `call` takes args one by one, `apply` takes an array.
+- Classes use strict mode, so methods have no global fallback for `this`.
+
+![Animated: Q3. How does this work, and how do arrow functions differ?](images/anim-sec-13-4.svg)
+
+---
+
+## Q4. Explain prototypes and classes in JavaScript.
+
+**Short answer:** Objects inherit from other objects through a prototype chain. Classes are syntax over prototypes. `class` methods live on the prototype and are shared; instance fields live on each object.
+
+**Deep dive:**
+- Every object has an internal link to a prototype. Lookup walks up the chain until `null`.
+- `Object.create(proto)` makes an object with the given prototype. `Object.getPrototypeOf` reads it. `Object.hasOwn` checks own fields.
+- Class example:
+```js
+class User {
+  #id;                       // private field
+  constructor(id, name) { this.#id = id; this.name = name; }
+  greet() { return `Hi ${this.name}`; }   // on User.prototype
+  static create(name) { return new User(crypto.randomUUID(), name); }
+}
+```
+- `extends` sets the prototype chain. `super()` calls the parent constructor. Without `super()` the subclass cannot use `this`.
+- `instanceof` checks the prototype chain; it fails across realms and with plain objects.
+- Do not pollute `Object.prototype` or other built-in prototypes. That breaks every object.
+- `#private` fields cannot be read from outside. This is clearer than the old `_name` convention.
+
+![Animated: Q4. Explain prototypes and classes in JavaScript.](images/anim-sec-13-5.svg)
+
+---
+
+## Q5. Explain equality and type conversion.
+
+**Short answer:** `===` compares value and type. `==` first converts types. Use `===` always, except `x == null` to check both `null` and `undefined`.
+
+**Deep dive:**
+```js
+"1" == 1        // true  (converts string to number)
+"1" === 1       // false
+0 == ""         // true
+0 == false      // true
+null == undefined // true
+null === undefined // false
+NaN === NaN     // false
+Object.is(NaN, NaN) // true
+[] == ![]       // true (both convert to 0) -> a classic interview trap
+```
+- `+` adds numbers or joins strings. If one side is a string, it joins.
+- Object to primitive uses `valueOf`/`toString`. That is why `[1] + 1 === "11"`.
+- `typeof` returns `"object"` for `null` (a historical bug). Use `x === null`.
+- `typeof` for arrays is `"object"`. Use `Array.isArray(x)`.
+- `Number.isNaN(x)` does no conversion. The older global `isNaN("abc")` is `true` because it converts first.
+- Copying: `{ ...obj }` and `[...arr]` are shallow. Nested objects are shared. Use `structuredClone` for a deep copy of plain data.
+
+![Animated: Q5. Explain equality and type conversion.](images/anim-sec-13-6.svg)
+
+---
+
+## Q6. What is the difference between the microtask and task queues?
+
+**Short answer:** Tasks (macrotasks) come from timers and I/O. Microtasks come from promises and `queueMicrotask`. After each task and each callback, the engine runs all microtasks before the next task and before rendering.
+
+**Deep dive:**
+```js
+console.log("1");
+setTimeout(() => console.log("2"), 0);
+Promise.resolve().then(() => console.log("3"));
+console.log("4");
+// Output: 1, 4, 3, 2
+```
+- A long microtask chain can starve rendering and timers. Keep promise chains short.
+- `await` resumes as a microtask. Code after `await` runs later, not now.
+- Rendering happens between tasks, not between microtasks. A quick microtask loop still blocks paint.
+- Node.js has more phases (timers, poll, check) plus `process.nextTick`, which runs before promises. See [08-nodejs.md](08-nodejs.md).
+- Heavy CPU work blocks the same thread in the browser too. Use a Web Worker for heavy client work.
+
+![Animated: Q6. What is the difference between the microtask and task queues?](images/anim-sec-13-7.svg)
+
+---
+
+## Q7. How do you run async work in parallel, and how do you handle partial failure?
+
+**Short answer:** Use `Promise.all` when all must succeed, `Promise.allSettled` when you want every result, `Promise.race` for the first to finish, and `Promise.any` for the first success. For large batches, limit concurrency.
+
+**Deep dive:**
+```js
+// Parallel, fail fast
+const [user, orders] = await Promise.all([getUser(id), getOrders(id)]);
+
+// Parallel, collect results and errors
+const results = await Promise.allSettled(urls.map(fetchJson));
+const ok = results.filter(r => r.status === "fulfilled").map(r => r.value);
+
+// Sequential when step 2 needs step 1
+const token = await login();
+const data = await load(token);
+
+// Limit concurrency for 1000 URLs
+async function mapLimit(items, limit, fn) {
+  const queue = [...items];
+  const out = [];
+  await Promise.all(Array.from({ length: limit }, async () => {
+    while (queue.length) {
+      const item = queue.shift();
+      out.push(await fn(item));
+    }
+  }));
+  return out;
+}
+```
+- `await` inside a `for` loop runs one at a time. That is correct only when each step depends on the last.
+- `Promise.all` rejects on the first error, but other promises keep running. Cancel them with `AbortController` if needed.
+- Always add timeouts: `fetch(url, { signal: AbortSignal.timeout(3000) })`.
+- Never forget error handling: an unhandled rejection can crash Node.
+
+![Animated: Q7. How do you run async work in parallel, and how do you handle partial failure?](images/anim-sec-13-8.svg)
+
+---
+
+## Q8. TypeScript: what do types check, and why is runtime validation still needed?
+
+**Short answer:** TypeScript checks types at compile time and then removes them. JavaScript at runtime has no types. Data from APIs, forms, files, and env vars can be anything, so validate it at the edge.
+
+**Deep dive:**
+- `strict: true` turns on `strictNullChecks`, `noImplicitAny`, and more. Always enable it for new code.
+- `any` disables checks. `unknown` is safe: you must narrow it before use.
+```ts
+function parse(input: unknown) {
+  if (typeof input === "string") return input.trim();
+  throw new Error("Expected a string");
+}
+```
+- Validate at boundaries with Zod or Valibot, then infer the type:
+```ts
+const UserSchema = z.object({ id: z.string(), email: z.string().email() });
+type User = z.infer<typeof UserSchema>;
+const user = UserSchema.parse(await res.json()); // throws on bad data
+```
+- `as User` is a promise, not a check. It causes bugs when the data shape is wrong.
+- `@ts-expect-error` hides a real error. Use it only with a comment and a good reason.
+- Types are fully erased: no runtime checks, no classes at runtime for `interface`/`type`.
+
+![Animated: Q8. TypeScript: what do types check, and why is runtime validation still needed?](images/anim-sec-13-9.svg)
+
+---
+
+## Q9. Explain generics, unions, narrowing, and utility types.
+
+**Short answer:** Generics write one function that works with many types and keeps the types linked. Unions allow several types. Narrowing checks which one you have. Utility types transform existing types.
+
+**Deep dive:**
+```ts
+function first<T>(arr: T[]): T | undefined { return arr[0]; }
+
+type Result<T> =
+  | { ok: true; data: T }
+  | { ok: false; error: string };
+
+function show(r: Result<string>) {
+  if (r.ok) return r.data;    // narrowed to ok: true
+  return r.error;             // narrowed to ok: false
+}
+```
+- **Narrowing:** `typeof`, `instanceof`, `in`, `===` on a literal, custom type guards `x is User`, and exhaustive `never` checks.
+- **Discriminated unions** with a literal `kind`/`status` field are the cleanest way to model states (loading, success, error).
+- **Utility types:** `Partial<T>`, `Required<T>`, `Pick`, `Omit`, `Record`, `Readonly`, `ReturnType`, `Awaited`.
+- **`as const`** keeps literal types and makes arrays readonly.
+- Avoid `enum` if you want small output; string unions or `as const` objects are simpler.
+- Readonly arrays and objects (`readonly T[]`, `Readonly<T>`) prevent accidental mutation. Use them in shared APIs.
+
+![Animated: Q9. Explain generics, unions, narrowing, and utility types.](images/anim-sec-13-10.svg)
+
+---
+
+## Q10. interface vs type, and what does "structural typing" mean?
+
+**Short answer:** Both describe object shapes. `interface` is open (you can merge it) and common for public APIs. `type` can also make unions, tuples, and mapped or conditional types. TypeScript compares shapes, not names.
+
+**Deep dive:**
+- Structural typing: an object matches a type if it has the needed shape. Class or interface names do not matter.
+```ts
+interface Point { x: number; y: number }
+const p = { x: 1, y: 2, z: 3 };
+const q: Point = p; // OK: extra fields are allowed for a variable
+const r: Point = { x: 1, y: 2, z: 3 }; // Error: excess property check on a literal
+```
+- `interface` can be extended and declaration-merged (useful for library types).
+- `type` is better for unions (`type Id = string | number`), function types, tuples, and mapped types.
+- Same-name duplicate interfaces merge silently. That can be useful or a bug.
+- In practice, pick one style for your team and stay consistent.
+- Branded types stop mixing IDs: `type UserId = string & { __brand: "UserId" }`.
+
+![Animated: Q10. interface vs type, and what does "structural typing" mean?](images/anim-sec-13-11.svg)
+
+---
+
+## Q11. Scenario: a callback logs the wrong value, or a method throws "cannot read properties of undefined". How do you debug it?
+
+**Answer structure:**
+1. For a wrong value, suspect a stale closure: the function captured an old variable.
+2. Check where the callback was created. Does it read state/props from an outer scope?
+3. Reproduce with a breakpoint or `console.log` inside the callback. Log both the captured and current values.
+4. Fixes: read from a ref (`useRef` in React), pass the value as an argument, add the right dependency, or use a functional state update (`setCount(c => c + 1)`).
+5. For `this` errors, check how the method is called. `obj.method` passed as a callback loses `obj`. Fix with an arrow wrapper or `.bind(obj)`.
+6. Add a test that calls the callback after the outer value changes, so the bug cannot come back.
+
+![Animated: Q11. Scenario: a callback logs the wrong value, or a method throws "cannot read properties](images/anim-sec-13-12.svg)
+
+---
+
+## Quick revision: top 10 JavaScript/TypeScript questions
+
+1. `var` / `let` / `const`, hoisting, TDZ
+2. Closures and stale closures
+3. `this` rules and arrow functions
+4. Prototypes and classes
+5. `==` vs `===` and conversion traps
+6. Microtasks vs tasks
+7. `Promise.all` vs `allSettled`, concurrency limit
+8. Types erased at runtime; validate input
+9. Generics, unions, narrowing
+10. Structural typing and `interface` vs `type`
+
+![Animated: Quick revision: top 10 JavaScript/TypeScript questions](images/anim-sec-13-13.svg)

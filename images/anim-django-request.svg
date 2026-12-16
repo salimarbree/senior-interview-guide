@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="520" viewBox="0 0 1200 520" font-family="Arial, Helvetica, sans-serif">
+  <style>
+    .h1, .h2, .h3, .h4, .h5, .h6 { fill: none; stroke: #f59e0b; stroke-width: 3; }
+    .h1 { animation: h1 10s linear infinite; }
+    .h2 { animation: h2 10s linear infinite; }
+    .h3 { animation: h3 10s linear infinite; }
+    .h4 { animation: h4 10s linear infinite; }
+    .h5 { animation: h5 10s linear infinite; }
+    .h6 { animation: h6 10s linear infinite; }
+    @keyframes h1 { 0%, 2% { opacity: 0; } 4%, 9% { opacity: 1; } 11%, 100% { opacity: 0; } }
+    @keyframes h2 { 0%, 10% { opacity: 0; } 12%, 17% { opacity: 1; } 19%, 100% { opacity: 0; } }
+    @keyframes h3 { 0%, 18% { opacity: 0; } 20%, 25% { opacity: 1; } 27%, 100% { opacity: 0; } }
+    @keyframes h4 { 0%, 26% { opacity: 0; } 28%, 33% { opacity: 1; } 35%, 100% { opacity: 0; } }
+    @keyframes h5 { 0%, 34% { opacity: 0; } 36%, 41% { opacity: 1; } 43%, 100% { opacity: 0; } }
+    @keyframes h6 { 0%, 42% { opacity: 0; } 44%, 50% { opacity: 1; } 52%, 100% { opacity: 0; } }
+  </style>
+  <rect width="1200" height="520" fill="#ffffff"/>
+  <text x="40" y="42" font-size="26" font-weight="700" fill="#0f172a">Animated: Django request lifecycle</text>
+  <text x="40" y="68" font-size="15" fill="#475569">A request passes Nginx, Gunicorn, middleware, view, ORM, and the database. The response travels back the same way.</text>
+
+  <!-- Boxes -->
+  <rect x="40" y="190" width="160" height="100" rx="12" fill="#fff7ed" stroke="#ea580c" stroke-width="1.5"/>
+  <text x="120" y="228" font-size="14" font-weight="700" fill="#c2410c" text-anchor="middle">Nginx</text>
+  <text x="120" y="256" font-size="12" fill="#334155" text-anchor="middle">TLS, static files</text>
+
+  <rect x="230" y="190" width="160" height="100" rx="12" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+  <text x="310" y="228" font-size="14" font-weight="700" fill="#1d4ed8" text-anchor="middle">Gunicorn</text>
+  <text x="310" y="256" font-size="12" fill="#334155" text-anchor="middle">worker process</text>
+
+  <rect x="420" y="190" width="160" height="100" rx="12" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.5"/>
+  <text x="500" y="228" font-size="14" font-weight="700" fill="#6d28d9" text-anchor="middle">Middleware</text>
+  <text x="500" y="256" font-size="12" fill="#334155" text-anchor="middle">auth, session</text>
+
+  <rect x="610" y="190" width="160" height="100" rx="12" fill="#ecfdf5" stroke="#16a34a" stroke-width="1.5"/>
+  <text x="690" y="228" font-size="14" font-weight="700" fill="#15803d" text-anchor="middle">View / service</text>
+  <text x="690" y="256" font-size="12" fill="#334155" text-anchor="middle">business logic</text>
+
+  <rect x="800" y="190" width="160" height="100" rx="12" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+  <text x="880" y="228" font-size="14" font-weight="700" fill="#1d4ed8" text-anchor="middle">ORM</text>
+  <text x="880" y="256" font-size="12" fill="#334155" text-anchor="middle">builds SQL</text>
+
+  <rect x="990" y="190" width="160" height="100" rx="12" fill="#fef2f2" stroke="#ef4444" stroke-width="1.5"/>
+  <text x="1070" y="228" font-size="14" font-weight="700" fill="#b91c1c" text-anchor="middle">PostgreSQL</text>
+  <text x="1070" y="256" font-size="12" fill="#334155" text-anchor="middle">rows + locks</text>
+
+  <!-- Arrows -->
+  <line x1="200" y1="240" x2="226" y2="240" stroke="#94a3b8" stroke-width="1.5"/>
+  <line x1="390" y1="240" x2="416" y2="240" stroke="#94a3b8" stroke-width="1.5"/>
+  <line x1="580" y1="240" x2="606" y2="240" stroke="#94a3b8" stroke-width="1.5"/>
+  <line x1="770" y1="240" x2="796" y2="240" stroke="#94a3b8" stroke-width="1.5"/>
+  <line x1="960" y1="240" x2="986" y2="240" stroke="#94a3b8" stroke-width="1.5"/>
+
+  <!-- Highlight rings -->
+  <rect class="h1" x="36" y="186" width="168" height="108" rx="14"/>
+  <rect class="h2" x="226" y="186" width="168" height="108" rx="14"/>
+  <rect class="h3" x="416" y="186" width="168" height="108" rx="14"/>
+  <rect class="h4" x="606" y="186" width="168" height="108" rx="14"/>
+  <rect class="h5" x="796" y="186" width="168" height="108" rx="14"/>
+  <rect class="h6" x="986" y="186" width="168" height="108" rx="14"/>
+
+  <!-- Rails -->
+  <line x1="120" y1="330" x2="1070" y2="330" stroke="#cbd5e1" stroke-width="3"/>
+  <line x1="120" y1="360" x2="1070" y2="360" stroke="#cbd5e1" stroke-width="3"/>
+  <text x="120" y="318" font-size="12" fill="#2563eb">request</text>
+  <text x="120" y="382" font-size="12" fill="#16a34a">response</text>
+  <circle cx="120" cy="330" r="4" fill="#94a3b8"/>
+  <circle cx="310" cy="330" r="4" fill="#94a3b8"/>
+  <circle cx="500" cy="330" r="4" fill="#94a3b8"/>
+  <circle cx="690" cy="330" r="4" fill="#94a3b8"/>
+  <circle cx="880" cy="330" r="4" fill="#94a3b8"/>
+  <circle cx="1070" cy="330" r="4" fill="#94a3b8"/>
+  <circle cx="120" cy="360" r="4" fill="#94a3b8"/>
+  <circle cx="310" cy="360" r="4" fill="#94a3b8"/>
+  <circle cx="500" cy="360" r="4" fill="#94a3b8"/>
+  <circle cx="690" cy="360" r="4" fill="#94a3b8"/>
+  <circle cx="880" cy="360" r="4" fill="#94a3b8"/>
+  <circle cx="1070" cy="360" r="4" fill="#94a3b8"/>
+
+  <!-- Moving dots (10s loop) -->
+  <circle r="7" fill="#2563eb">
+    <animateMotion dur="10s" repeatCount="indefinite" calcMode="linear" path="M120,330 L1070,330" keyPoints="0;0;1;1" keyTimes="0;0.02;0.50;1"/>
+    <animate attributeName="opacity" dur="10s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.016;0.024;0.496;0.504;1"/>
+  </circle>
+  <circle r="7" fill="#16a34a">
+    <animateMotion dur="10s" repeatCount="indefinite" calcMode="linear" path="M1070,360 L120,360" keyPoints="0;0;1;1" keyTimes="0;0.52;0.96;1"/>
+    <animate attributeName="opacity" dur="10s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.516;0.524;0.956;0.964;1"/>
+  </circle>
+
+  <!-- Note -->
+  <rect x="40" y="400" width="1120" height="80" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+  <text x="60" y="428" font-size="12.5" fill="#334155">The view stays thin: validate input, call a service, return a response.</text>
+  <text x="60" y="452" font-size="12.5" fill="#334155">The ORM turns Python calls into SQL. Use select_related / prefetch_related to avoid N+1 queries.</text>
+</svg>

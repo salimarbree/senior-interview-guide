@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="700" viewBox="0 0 1200 700" font-family="Arial, Helvetica, sans-serif">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#64748b"/></marker>
+  </defs>
+  <rect width="1200" height="700" fill="#ffffff"/>
+  <text x="40" y="50" font-size="26" font-weight="700" fill="#0f172a">SQL joins at a glance</text>
+  <text x="40" y="78" font-size="15" fill="#475569">users: ids 1, 2, 3. orders: user ids 2, 3, 4. A join makes one row per matching pair. Missing sides become NULL.</text>
+
+  <!-- INNER -->
+  <rect x="40" y="115" width="255" height="225" rx="12" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+  <text x="60" y="150" font-size="18" font-weight="700" fill="#1d4ed8">INNER JOIN</text>
+  <g font-size="13.5" fill="#334155">
+    <text x="60" y="180">Matches on both sides</text>
+    <text x="60" y="212">user 2 + order 2</text>
+    <text x="60" y="236">user 3 + order 3</text>
+    <text x="60" y="268" font-weight="700" fill="#0f172a">Result: 2 rows</text>
+    <text x="60" y="296">user 1 and order 4: gone</text>
+  </g>
+
+  <!-- LEFT -->
+  <rect x="315" y="115" width="255" height="225" rx="12" fill="#f0fdf4" stroke="#22c55e" stroke-width="1.5"/>
+  <text x="335" y="150" font-size="18" font-weight="700" fill="#15803d">LEFT JOIN</text>
+  <g font-size="13.5" fill="#334155">
+    <text x="335" y="180">All users + matches</text>
+    <text x="335" y="212">user 1 + NULL</text>
+    <text x="335" y="236">user 2 + order 2</text>
+    <text x="335" y="260">user 3 + order 3</text>
+    <text x="335" y="292" font-weight="700" fill="#0f172a">Result: 3 rows</text>
+  </g>
+
+  <!-- RIGHT -->
+  <rect x="590" y="115" width="255" height="225" rx="12" fill="#fff7ed" stroke="#ea580c" stroke-width="1.5"/>
+  <text x="610" y="150" font-size="18" font-weight="700" fill="#c2410c">RIGHT JOIN</text>
+  <g font-size="13.5" fill="#334155">
+    <text x="610" y="180">All orders + matches</text>
+    <text x="610" y="212">user 2 + order 2</text>
+    <text x="610" y="236">user 3 + order 3</text>
+    <text x="610" y="260">NULL + order 4</text>
+    <text x="610" y="292" font-weight="700" fill="#0f172a">Result: 3 rows</text>
+  </g>
+
+  <!-- FULL -->
+  <rect x="865" y="115" width="255" height="225" rx="12" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.5"/>
+  <text x="885" y="150" font-size="18" font-weight="700" fill="#6d28d9">FULL OUTER</text>
+  <g font-size="13.5" fill="#334155">
+    <text x="885" y="180">Keep both sides</text>
+    <text x="885" y="212">user 1 + NULL</text>
+    <text x="885" y="236">users 2, 3 matched</text>
+    <text x="885" y="260">NULL + order 4</text>
+    <text x="885" y="292" font-weight="700" fill="#0f172a">Result: 4 rows</text>
+  </g>
+
+  <!-- Execution order -->
+  <rect x="40" y="365" width="1120" height="58" rx="10" fill="#f1f5f9" stroke="#64748b" stroke-width="1.5"/>
+  <text x="600" y="400" font-size="15" font-weight="700" fill="#0f172a" text-anchor="middle">FROM / JOIN → WHERE → GROUP BY → HAVING → SELECT → DISTINCT → ORDER BY → LIMIT</text>
+
+  <text x="62" y="456" font-size="13.5" fill="#334155"><tspan font-weight="700">WHERE</tspan> filters rows before grouping.</text>
+  <text x="62" y="482" font-size="13.5" fill="#334155"><tspan font-weight="700">HAVING</tspan> filters groups after aggregation.</text>
+  <text x="620" y="456" font-size="13.5" fill="#334155"><tspan font-weight="700">SELECT</tspan> aliases work in ORDER BY, not in WHERE.</text>
+  <text x="620" y="482" font-size="13.5" fill="#334155"><tspan font-weight="700">LEFT JOIN ... WHERE right.id IS NULL</tspan> finds missing rows.</text>
+
+  <!-- Bottom -->
+  <rect x="40" y="515" width="545" height="160" rx="12" fill="#f0fdf4" stroke="#22c55e" stroke-width="1.5"/>
+  <text x="62" y="547" font-size="15" font-weight="700" fill="#15803d">Useful patterns</text>
+  <g font-size="13.5" fill="#334155">
+    <text x="62" y="574">Latest row per user: ROW_NUMBER() OVER</text>
+    <text x="62" y="595">(PARTITION BY user_id ORDER BY created_at DESC).</text>
+    <text x="62" y="619">Duplicates: GROUP BY col HAVING COUNT(*) &gt; 1.</text>
+    <text x="62" y="643">Running total: SUM(amount) OVER (ORDER BY day).</text>
+    <text x="62" y="665">Count per group: COUNT(*), SUM(CASE WHEN ... THEN 1 END).</text>
+  </g>
+
+  <rect x="615" y="515" width="545" height="160" rx="12" fill="#fef2f2" stroke="#ef4444" stroke-width="1.5"/>
+  <text x="637" y="547" font-size="15" font-weight="700" fill="#b91c1c">Common mistakes</text>
+  <g font-size="13.5" fill="#334155">
+    <text x="637" y="574">JOIN on a non-unique column multiplies rows.</text>
+    <text x="637" y="598">NULL = NULL is unknown. Use IS NULL.</text>
+    <text x="637" y="622">NOT IN with a NULL in the list returns no rows.</text>
+    <text x="637" y="644">Use NOT EXISTS instead.</text>
+    <text x="637" y="668">OFFSET pagination is slow on deep pages. Use keyset.</text>
+  </g>
+</svg>

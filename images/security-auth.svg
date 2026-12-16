@@ -1,0 +1,99 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="740" viewBox="0 0 1200 740" font-family="Arial, Helvetica, sans-serif">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#64748b"/></marker>
+  </defs>
+  <rect width="1200" height="740" fill="#ffffff"/>
+  <text x="40" y="50" font-size="26" font-weight="700" fill="#0f172a">Security layers around a web app</text>
+  <text x="40" y="78" font-size="15" fill="#475569">Security is built in layers. If one layer fails, the next layer still protects the data.</text>
+
+  <!-- Layers row 1 -->
+  <rect x="40" y="125" width="200" height="130" rx="10" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+  <text x="140" y="160" font-size="15" font-weight="700" fill="#1d4ed8" text-anchor="middle">1. Edge</text>
+  <text x="140" y="186" font-size="12.5" fill="#334155" text-anchor="middle">TLS, HSTS, WAF</text>
+  <text x="140" y="208" font-size="12.5" fill="#334155" text-anchor="middle">rate limiting</text>
+  <text x="140" y="230" font-size="12.5" fill="#334155" text-anchor="middle">CORS allowlist</text>
+
+  <rect x="270" y="125" width="200" height="130" rx="10" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+  <text x="370" y="160" font-size="15" font-weight="700" fill="#1d4ed8" text-anchor="middle">2. Login</text>
+  <text x="370" y="186" font-size="12.5" fill="#334155" text-anchor="middle">Argon2 or bcrypt</text>
+  <text x="370" y="208" font-size="12.5" fill="#334155" text-anchor="middle">MFA when possible</text>
+  <text x="370" y="230" font-size="12.5" fill="#334155" text-anchor="middle">no secrets in logs</text>
+
+  <rect x="500" y="125" width="200" height="130" rx="10" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+  <text x="600" y="160" font-size="15" font-weight="700" fill="#1d4ed8" text-anchor="middle">3. Session / token</text>
+  <text x="600" y="186" font-size="12.5" fill="#334155" text-anchor="middle">httpOnly, Secure cookie</text>
+  <text x="600" y="208" font-size="12.5" fill="#334155" text-anchor="middle">or short JWT + refresh</text>
+  <text x="600" y="230" font-size="12.5" fill="#334155" text-anchor="middle">plan for revocation</text>
+
+  <rect x="730" y="125" width="200" height="130" rx="10" fill="#f0fdf4" stroke="#22c55e" stroke-width="1.5"/>
+  <text x="830" y="160" font-size="15" font-weight="700" fill="#15803d" text-anchor="middle">4. Access</text>
+  <text x="830" y="186" font-size="12.5" fill="#334155" text-anchor="middle">check role AND owner</text>
+  <text x="830" y="208" font-size="12.5" fill="#334155" text-anchor="middle">deny by default</text>
+  <text x="830" y="230" font-size="12.5" fill="#334155" text-anchor="middle">no IDOR</text>
+
+  <rect x="960" y="125" width="200" height="130" rx="10" fill="#f0fdf4" stroke="#22c55e" stroke-width="1.5"/>
+  <text x="1060" y="160" font-size="15" font-weight="700" fill="#15803d" text-anchor="middle">5. Data</text>
+  <text x="1060" y="186" font-size="12.5" fill="#334155" text-anchor="middle">validate input schema</text>
+  <text x="1060" y="208" font-size="12.5" fill="#334155" text-anchor="middle">parameterized SQL</text>
+  <text x="1060" y="230" font-size="12.5" fill="#334155" text-anchor="middle">escape HTML output</text>
+
+  <!-- Secrets and deps -->
+  <rect x="40" y="285" width="1120" height="62" rx="10" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5"/>
+  <text x="62" y="312" font-size="14.5" font-weight="700" fill="#0f172a">Secrets and dependencies (around every layer)</text>
+  <text x="62" y="334" font-size="13" fill="#334155">Secret manager, least-privilege roles, lockfile, npm audit / pip-audit, review new packages, rotate keys.</text>
+
+  <!-- Login flow -->
+  <text x="40" y="392" font-size="16" font-weight="700" fill="#0f172a">Login and session flow</text>
+
+  <rect x="40" y="410" width="200" height="92" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+  <text x="140" y="442" font-size="13" font-weight="700" fill="#0f172a" text-anchor="middle">1. Send password</text>
+  <text x="140" y="465" font-size="12" fill="#334155" text-anchor="middle">over HTTPS only</text>
+  <text x="140" y="484" font-size="12" fill="#334155" text-anchor="middle">rate limit attempts</text>
+
+  <rect x="270" y="410" width="200" height="92" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+  <text x="370" y="442" font-size="13" font-weight="700" fill="#0f172a" text-anchor="middle">2. Verify hash</text>
+  <text x="370" y="465" font-size="12" fill="#334155" text-anchor="middle">argon2 verify</text>
+  <text x="370" y="484" font-size="12" fill="#334155" text-anchor="middle">same error for all fails</text>
+
+  <rect x="500" y="410" width="200" height="92" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+  <text x="600" y="442" font-size="13" font-weight="700" fill="#0f172a" text-anchor="middle">3. Create session</text>
+  <text x="600" y="465" font-size="12" fill="#334155" text-anchor="middle">random ID in Redis</text>
+  <text x="600" y="484" font-size="12" fill="#334155" text-anchor="middle">or JWT + refresh</text>
+
+  <rect x="730" y="410" width="200" height="92" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+  <text x="830" y="442" font-size="13" font-weight="700" fill="#0f172a" text-anchor="middle">4. Set cookie</text>
+  <text x="830" y="465" font-size="12" fill="#334155" text-anchor="middle">httpOnly, Secure,</text>
+  <text x="830" y="484" font-size="12" fill="#334155" text-anchor="middle">SameSite=Lax/Strict</text>
+
+  <rect x="960" y="410" width="200" height="92" rx="8" fill="#f0fdf4" stroke="#22c55e" stroke-width="1.5"/>
+  <text x="1060" y="442" font-size="13" font-weight="700" fill="#0f172a" text-anchor="middle">5. Every request</text>
+  <text x="1060" y="465" font-size="12" fill="#334155" text-anchor="middle">verify session</text>
+  <text x="1060" y="484" font-size="12" fill="#334155" text-anchor="middle">then check role + owner</text>
+
+  <line x1="240" y1="456" x2="266" y2="456" stroke="#64748b" stroke-width="2.5" marker-end="url(#a)"/>
+  <line x1="470" y1="456" x2="496" y2="456" stroke="#64748b" stroke-width="2.5" marker-end="url(#a)"/>
+  <line x1="700" y1="456" x2="726" y2="456" stroke="#64748b" stroke-width="2.5" marker-end="url(#a)"/>
+  <line x1="930" y1="456" x2="956" y2="456" stroke="#64748b" stroke-width="2.5" marker-end="url(#a)"/>
+
+  <!-- Bottom boxes -->
+  <rect x="40" y="535" width="545" height="175" rx="12" fill="#fef2f2" stroke="#ef4444" stroke-width="1.5"/>
+  <text x="62" y="567" font-size="15" font-weight="700" fill="#b91c1c">Top attacks to know</text>
+  <g font-size="13" fill="#334155">
+    <text x="62" y="592">SQL injection: built query strings. Fix: parameters.</text>
+    <text x="62" y="616">XSS: untrusted HTML in page. Fix: escape + CSP.</text>
+    <text x="62" y="640">CSRF: other site sends your cookie. Fix: SameSite</text>
+    <text x="62" y="660">+ CSRF token.</text>
+    <text x="62" y="684">SSRF: server fetches user URL. Fix: allowlist, block</text>
+    <text x="62" y="702">cloud metadata IPs.</text>
+  </g>
+
+  <rect x="615" y="535" width="545" height="175" rx="12" fill="#fffbeb" stroke="#d97706" stroke-width="1.5"/>
+  <text x="637" y="567" font-size="15" font-weight="700" fill="#92400e">Incident quick steps</text>
+  <g font-size="13" fill="#334155">
+    <text x="637" y="592">1. Revoke sessions and tokens. Rotate keys.</text>
+    <text x="637" y="616">2. Block the attack path (rate limit, WAF, IP).</text>
+    <text x="637" y="640">3. Find the scope with logs and request IDs.</text>
+    <text x="637" y="664">4. Fix the root cause. Add a regression test.</text>
+    <text x="637" y="688">5. Notify the team or users if private data leaked.</text>
+  </g>
+</svg>

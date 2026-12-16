@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="700" viewBox="0 0 1200 700" font-family="Arial, Helvetica, sans-serif">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#64748b"/></marker>
+  </defs>
+  <rect width="1200" height="700" fill="#ffffff"/>
+  <text x="40" y="50" font-size="26" font-weight="700" fill="#0f172a">FastAPI request flow</text>
+  <text x="40" y="78" font-size="15" fill="#475569">One request: route, dependencies, validation, endpoint, response model. Bad input gives a clean 422 JSON error.</text>
+
+  <!-- Row 1 -->
+  <rect x="40" y="125" width="150" height="110" rx="10" fill="#f1f5f9" stroke="#64748b" stroke-width="1.5"/>
+  <text x="115" y="176" font-size="15" font-weight="700" fill="#0f172a" text-anchor="middle">Client</text>
+  <text x="115" y="200" font-size="12.5" fill="#334155" text-anchor="middle">HTTP request</text>
+
+  <rect x="225" y="125" width="170" height="110" rx="10" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+  <text x="310" y="170" font-size="15" font-weight="700" fill="#0f172a" text-anchor="middle">Router</text>
+  <text x="310" y="196" font-size="12.5" fill="#334155" text-anchor="middle">path + method</text>
+  <text x="310" y="216" font-size="12.5" fill="#334155" text-anchor="middle">matches route</text>
+
+  <rect x="430" y="125" width="220" height="110" rx="10" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+  <text x="540" y="164" font-size="15" font-weight="700" fill="#0f172a" text-anchor="middle">Dependencies</text>
+  <text x="540" y="190" font-size="12.5" fill="#334155" text-anchor="middle">auth (current user)</text>
+  <text x="540" y="210" font-size="12.5" fill="#334155" text-anchor="middle">DB session, settings</text>
+  <text x="540" y="230" font-size="12.5" fill="#334155" text-anchor="middle">Depends(...)</text>
+
+  <rect x="685" y="125" width="220" height="110" rx="10" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+  <text x="795" y="164" font-size="15" font-weight="700" fill="#0f172a" text-anchor="middle">Validation</text>
+  <text x="795" y="190" font-size="12.5" fill="#334155" text-anchor="middle">Pydantic models</text>
+  <text x="795" y="210" font-size="12.5" fill="#334155" text-anchor="middle">types, limits, formats</text>
+  <text x="795" y="230" font-size="12.5" fill="#334155" text-anchor="middle">bad input gives 422</text>
+
+  <rect x="940" y="125" width="220" height="110" rx="10" fill="#dcfce7" stroke="#16a34a" stroke-width="2"/>
+  <text x="1050" y="164" font-size="15" font-weight="700" fill="#0f172a" text-anchor="middle">Endpoint</text>
+  <text x="1050" y="190" font-size="12.5" fill="#334155" text-anchor="middle">async def or def</text>
+  <text x="1050" y="210" font-size="12.5" fill="#334155" text-anchor="middle">calls service code</text>
+  <text x="1050" y="230" font-size="12.5" fill="#334155" text-anchor="middle">returns model or dict</text>
+
+  <line x1="190" y1="180" x2="221" y2="180" stroke="#64748b" stroke-width="2.5" marker-end="url(#a)"/>
+  <line x1="395" y1="180" x2="426" y2="180" stroke="#64748b" stroke-width="2.5" marker-end="url(#a)"/>
+  <line x1="650" y1="180" x2="681" y2="180" stroke="#64748b" stroke-width="2.5" marker-end="url(#a)"/>
+  <line x1="905" y1="180" x2="936" y2="180" stroke="#64748b" stroke-width="2.5" marker-end="url(#a)"/>
+
+  <!-- Row 2 -->
+  <line x1="1050" y1="235" x2="1050" y2="296" stroke="#64748b" stroke-width="2.5" marker-end="url(#a)"/>
+  <text x="1064" y="270" font-size="12" fill="#475569">queries</text>
+
+  <rect x="910" y="300" width="250" height="100" rx="10" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+  <text x="1035" y="334" font-size="14.5" font-weight="700" fill="#0f172a" text-anchor="middle">PostgreSQL / Redis</text>
+  <text x="1035" y="358" font-size="12.5" fill="#334155" text-anchor="middle">async driver: asyncpg, redis</text>
+  <text x="1035" y="378" font-size="12.5" fill="#334155" text-anchor="middle">keep sessions short</text>
+
+  <line x1="906" y1="350" x2="846" y2="350" stroke="#64748b" stroke-width="2.5" marker-end="url(#a)"/>
+
+  <rect x="580" y="300" width="262" height="100" rx="10" fill="#f0fdf4" stroke="#22c55e" stroke-width="1.5"/>
+  <text x="711" y="334" font-size="14.5" font-weight="700" fill="#0f172a" text-anchor="middle">Response model</text>
+  <text x="711" y="358" font-size="12.5" fill="#334155" text-anchor="middle">filters fields + checks shape</text>
+  <text x="711" y="378" font-size="12.5" fill="#334155" text-anchor="middle">hides secret fields</text>
+
+  <line x1="576" y1="350" x2="400" y2="350" stroke="#64748b" stroke-width="2.5" marker-end="url(#a)"/>
+
+  <rect x="40" y="300" width="356" height="100" rx="10" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5"/>
+  <text x="60" y="334" font-size="14.5" font-weight="700" fill="#0f172a">JSON response + error paths</text>
+  <text x="60" y="358" font-size="12.5" fill="#334155">200 OK. HTTPException(404) gives {detail: ...}.</text>
+  <text x="60" y="378" font-size="12.5" fill="#334155">Validation errors give 422 with field details.</text>
+
+  <!-- Bottom panels -->
+  <rect x="40" y="440" width="545" height="230" rx="12" fill="#fffbeb" stroke="#d97706" stroke-width="1.5"/>
+  <text x="62" y="474" font-size="16" font-weight="700" fill="#92400e">async def vs def</text>
+  <g font-size="13.5" fill="#334155">
+    <text x="62" y="504">async def: runs on the event loop. Use async libraries</text>
+    <text x="62" y="526">(asyncpg, httpx, aioredis).</text>
+    <text x="62" y="556">def: FastAPI runs it in a thread pool. Good for sync</text>
+    <text x="62" y="578">libraries (requests, psycopg2).</text>
+    <text x="62" y="608" font-weight="700" fill="#b45309">A blocking call in async def freezes ALL requests.</text>
+    <text x="62" y="634">Use await asyncio.to_thread(fn) for quick blocking calls.</text>
+  </g>
+
+  <rect x="615" y="440" width="545" height="230" rx="12" fill="#f0fdf4" stroke="#22c55e" stroke-width="1.5"/>
+  <text x="637" y="474" font-size="16" font-weight="700" fill="#15803d">Production checklist</text>
+  <g font-size="13.5" fill="#334155">
+    <text x="637" y="504">Run: Gunicorn with Uvicorn workers behind Nginx.</text>
+    <text x="637" y="530">Health check: /health that also tests the DB.</text>
+    <text x="637" y="556">Timeouts on DB and every external call.</text>
+    <text x="637" y="582">Dependencies with yield close sessions on exit.</text>
+    <text x="637" y="608">Tests: TestClient or httpx, dependency_overrides,</text>
+    <text x="637" y="630">and a real Postgres in CI.</text>
+    <text x="637" y="656">Docs: OpenAPI at /docs (turn off or protect in prod).</text>
+  </g>
+</svg>

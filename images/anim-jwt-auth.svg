@@ -1,0 +1,108 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="600" viewBox="0 0 1200 600" font-family="Arial, Helvetica, sans-serif">
+  <style>
+    .saved { animation: saved 12s linear infinite; }
+    .verify { animation: verify 12s linear infinite; }
+    .ok { animation: ok 12s linear infinite; }
+    @keyframes saved { 0%, 32% { opacity: 0; } 35%, 94% { opacity: 1; } 97%, 100% { opacity: 0; } }
+    @keyframes verify { 0%, 45% { opacity: 0; } 47%, 58% { opacity: 1; } 62%, 100% { opacity: 0; } }
+    @keyframes ok { 0%, 79% { opacity: 0; } 82%, 95% { opacity: 1; } 98%, 100% { opacity: 0; } }
+  </style>
+  <rect width="1200" height="600" fill="#ffffff"/>
+  <text x="40" y="42" font-size="26" font-weight="700" fill="#0f172a">Animated: login, JWT, and a protected API call</text>
+  <text x="40" y="68" font-size="15" fill="#475569">The auth server signs a short-lived token after login. The API checks the token itself.</text>
+
+  <!-- Client -->
+  <rect x="50" y="130" width="210" height="300" rx="12" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+  <text x="155" y="165" font-size="15" font-weight="700" fill="#1d4ed8" text-anchor="middle">Client / Browser</text>
+  <text x="155" y="200" font-size="12.5" fill="#334155" text-anchor="middle">1. login (email, pass)</text>
+  <text x="155" y="228" font-size="12.5" fill="#334155" text-anchor="middle">3. stores JWT</text>
+  <text x="155" y="252" font-size="12.5" fill="#334155" text-anchor="middle">in httpOnly cookie</text>
+  <text x="155" y="300" font-size="12.5" fill="#334155" text-anchor="middle">4. GET /orders</text>
+  <text x="155" y="324" font-size="12.5" fill="#334155" text-anchor="middle">Authorization:</text>
+  <text x="155" y="346" font-size="12.5" fill="#334155" text-anchor="middle">Bearer &lt;JWT&gt;</text>
+  <g class="saved">
+    <rect x="66" y="372" width="178" height="38" rx="19" fill="#dcfce7" stroke="#22c55e" stroke-width="1.5"/>
+    <text x="155" y="396" font-size="12.5" font-weight="700" fill="#166534" text-anchor="middle">token saved</text>
+  </g>
+
+  <!-- Auth server -->
+  <rect x="390" y="120" width="270" height="140" rx="12" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.5"/>
+  <text x="525" y="152" font-size="15" font-weight="700" fill="#6d28d9" text-anchor="middle">Auth server</text>
+  <text x="525" y="186" font-size="12.5" fill="#334155" text-anchor="middle">2. load user, check hash</text>
+  <text x="525" y="210" font-size="12.5" fill="#334155" text-anchor="middle">3. sign JWT</text>
+  <text x="525" y="232" font-size="12.5" fill="#475569" text-anchor="middle">exp: 15 min</text>
+
+  <!-- Users DB -->
+  <rect x="800" y="120" width="300" height="140" rx="12" fill="#f8fafc" stroke="#64748b" stroke-width="1.5"/>
+  <text x="950" y="152" font-size="15" font-weight="700" fill="#334155" text-anchor="middle">Users DB</text>
+  <text x="950" y="186" font-size="12.5" fill="#334155" text-anchor="middle">email, password_hash</text>
+  <text x="950" y="210" font-size="12.5" fill="#334155" text-anchor="middle">Argon2 or bcrypt</text>
+  <text x="950" y="232" font-size="12" fill="#475569" text-anchor="middle">never plain passwords</text>
+
+  <!-- API server -->
+  <rect x="390" y="340" width="270" height="150" rx="12" fill="#fff7ed" stroke="#ea580c" stroke-width="1.5"/>
+  <text x="525" y="372" font-size="15" font-weight="700" fill="#c2410c" text-anchor="middle">API server</text>
+  <text x="525" y="402" font-size="12.5" fill="#334155" text-anchor="middle">5. verify signature</text>
+  <text x="525" y="424" font-size="12.5" fill="#334155" text-anchor="middle">6. check exp + role</text>
+  <text x="525" y="448" font-size="12.5" font-weight="700" fill="#15803d" text-anchor="middle">no call to auth server</text>
+
+  <!-- Protected resource -->
+  <rect x="800" y="340" width="300" height="150" rx="12" fill="#ecfdf5" stroke="#16a34a" stroke-width="1.5"/>
+  <text x="950" y="372" font-size="15" font-weight="700" fill="#15803d" text-anchor="middle">Orders data (protected)</text>
+  <text x="950" y="402" font-size="12.5" fill="#334155" text-anchor="middle">returns data only if valid</text>
+  <text x="950" y="426" font-size="12.5" fill="#b91c1c" text-anchor="middle">else 401 Unauthorized</text>
+
+  <!-- Connectors -->
+  <line x1="260" y1="175" x2="386" y2="175" stroke="#94a3b8" stroke-width="1.5"/>
+  <text x="323" y="163" font-size="12" fill="#475569" text-anchor="middle">1 login</text>
+  <line x1="660" y1="160" x2="796" y2="160" stroke="#94a3b8" stroke-width="1.5"/>
+  <text x="728" y="148" font-size="12" fill="#475569" text-anchor="middle">2 check hash</text>
+  <line x1="796" y1="200" x2="660" y2="200" stroke="#94a3b8" stroke-width="1.5"/>
+  <line x1="390" y1="225" x2="264" y2="225" stroke="#94a3b8" stroke-width="1.5"/>
+  <text x="327" y="244" font-size="12" fill="#475569" text-anchor="middle">3 signed JWT</text>
+  <line x1="260" y1="390" x2="386" y2="390" stroke="#94a3b8" stroke-width="1.5"/>
+  <text x="323" y="378" font-size="12" fill="#475569" text-anchor="middle">4 API + token</text>
+  <line x1="660" y1="400" x2="796" y2="400" stroke="#94a3b8" stroke-width="1.5"/>
+  <text x="728" y="388" font-size="12" fill="#475569" text-anchor="middle">5 valid?</text>
+  <line x1="796" y1="440" x2="660" y2="440" stroke="#94a3b8" stroke-width="1.5"/>
+  <text x="728" y="458" font-size="12" fill="#475569" text-anchor="middle">6 data</text>
+
+  <!-- Verify ring and OK badge -->
+  <rect class="verify" x="386" y="336" width="278" height="158" rx="16" fill="none" stroke="#f59e0b" stroke-width="4"/>
+  <g class="ok">
+    <rect x="405" y="505" width="240" height="36" rx="18" fill="#dcfce7" stroke="#22c55e" stroke-width="2"/>
+    <text x="525" y="528" font-size="13" font-weight="700" fill="#166534" text-anchor="middle">200 OK: token verified</text>
+  </g>
+
+  <!-- Moving dots (12s loop) -->
+  <circle r="6.5" fill="#2563eb">
+    <animateMotion dur="12s" repeatCount="indefinite" calcMode="linear" path="M260,175 L386,175" keyPoints="0;0;1;1" keyTimes="0;0.03;0.09;1"/>
+    <animate attributeName="opacity" dur="12s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.026;0.034;0.086;0.094;1"/>
+  </circle>
+  <circle r="6.5" fill="#2563eb">
+    <animateMotion dur="12s" repeatCount="indefinite" calcMode="linear" path="M660,160 L796,160" keyPoints="0;0;1;1" keyTimes="0;0.11;0.16;1"/>
+    <animate attributeName="opacity" dur="12s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.106;0.114;0.156;0.164;1"/>
+  </circle>
+  <circle r="6.5" fill="#16a34a">
+    <animateMotion dur="12s" repeatCount="indefinite" calcMode="linear" path="M796,200 L660,200" keyPoints="0;0;1;1" keyTimes="0;0.17;0.22;1"/>
+    <animate attributeName="opacity" dur="12s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.166;0.174;0.216;0.224;1"/>
+  </circle>
+  <g>
+    <animateMotion dur="12s" repeatCount="indefinite" calcMode="linear" path="M390,225 L264,225" keyPoints="0;0;1;1" keyTimes="0;0.24;0.32;1"/>
+    <animate attributeName="opacity" dur="12s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.236;0.244;0.314;0.322;1"/>
+    <rect x="-42" y="-16" width="84" height="32" rx="8" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/>
+    <text x="0" y="5" font-size="12.5" font-weight="700" fill="#92400e" text-anchor="middle">JWT</text>
+  </g>
+  <circle r="6.5" fill="#2563eb">
+    <animateMotion dur="12s" repeatCount="indefinite" calcMode="linear" path="M260,390 L386,390" keyPoints="0;0;1;1" keyTimes="0;0.38;0.45;1"/>
+    <animate attributeName="opacity" dur="12s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.376;0.384;0.446;0.454;1"/>
+  </circle>
+  <circle r="6.5" fill="#2563eb">
+    <animateMotion dur="12s" repeatCount="indefinite" calcMode="linear" path="M660,400 L796,400" keyPoints="0;0;1;1" keyTimes="0;0.64;0.70;1"/>
+    <animate attributeName="opacity" dur="12s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.636;0.644;0.696;0.704;1"/>
+  </circle>
+  <circle r="6.5" fill="#16a34a">
+    <animateMotion dur="12s" repeatCount="indefinite" calcMode="linear" path="M796,440 L660,440" keyPoints="0;0;1;1" keyTimes="0;0.72;0.78;1"/>
+    <animate attributeName="opacity" dur="12s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.716;0.724;0.776;0.784;1"/>
+  </circle>
+</svg>

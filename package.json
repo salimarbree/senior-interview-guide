@@ -1,0 +1,12 @@
+{
+  "name": "senior-interview-guide",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Senior developer interview guide (Markdown + static HTML with PDF option)",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "dependencies": {
+    "marked": "^12.0.2"
+  }
+}

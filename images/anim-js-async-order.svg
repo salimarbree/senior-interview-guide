@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="560" viewBox="0 0 1200 560" font-family="Arial, Helvetica, sans-serif">
+  <style>
+    .r1, .r2, .r3 { fill: none; stroke: #f59e0b; stroke-width: 3; }
+    .r1 { animation: r1 10s linear infinite; }
+    .r2 { animation: r2 10s linear infinite; }
+    .r3 { animation: r3 10s linear infinite; }
+    .o1 { animation: o1 10s linear infinite; }
+    .o2 { animation: o2 10s linear infinite; }
+    .o3 { animation: o3 10s linear infinite; }
+    @keyframes r1 { 0%, 1% { opacity: 0; } 3%, 17% { opacity: 1; } 20%, 100% { opacity: 0; } }
+    @keyframes r2 { 0%, 25% { opacity: 0; } 27%, 43% { opacity: 1; } 46%, 100% { opacity: 0; } }
+    @keyframes r3 { 0%, 51% { opacity: 0; } 53%, 71% { opacity: 1; } 74%, 100% { opacity: 0; } }
+    @keyframes o1 { 0%, 13% { opacity: 0; } 15%, 95% { opacity: 1; } 98%, 100% { opacity: 0; } }
+    @keyframes o2 { 0%, 37% { opacity: 0; } 39%, 95% { opacity: 1; } 98%, 100% { opacity: 0; } }
+    @keyframes o3 { 0%, 65% { opacity: 0; } 67%, 95% { opacity: 1; } 98%, 100% { opacity: 0; } }
+  </style>
+  <rect width="1200" height="560" fill="#ffffff"/>
+  <text x="40" y="42" font-size="26" font-weight="700" fill="#0f172a">Animated: promise and setTimeout order</text>
+  <text x="40" y="68" font-size="15" fill="#475569">Sync code runs first. Then microtasks (promises). Then macrotasks (timers).</text>
+
+  <!-- Code -->
+  <rect x="40" y="130" width="330" height="170" rx="12" fill="#0f172a" stroke="#334155" stroke-width="1.5"/>
+  <text x="58" y="164" font-size="12.5" font-family="Courier New, monospace" fill="#e2e8f0">console.log("A")</text>
+  <text x="58" y="194" font-size="12.5" font-family="Courier New, monospace" fill="#e2e8f0">Promise.resolve().then(() =&gt;</text>
+  <text x="58" y="220" font-size="12.5" font-family="Courier New, monospace" fill="#e2e8f0">  console.log("B"))</text>
+  <text x="58" y="250" font-size="12.5" font-family="Courier New, monospace" fill="#e2e8f0">setTimeout(() =&gt;</text>
+  <text x="58" y="276" font-size="12.5" font-family="Courier New, monospace" fill="#e2e8f0">  console.log("C"), 0)</text>
+
+  <!-- Runner boxes -->
+  <rect x="420" y="130" width="300" height="70" rx="12" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+  <text x="570" y="158" font-size="14" font-weight="700" fill="#1d4ed8" text-anchor="middle">1. Call stack</text>
+  <text x="570" y="182" font-size="12" fill="#334155" text-anchor="middle">sync code runs now</text>
+
+  <rect x="420" y="220" width="300" height="70" rx="12" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.5"/>
+  <text x="570" y="248" font-size="14" font-weight="700" fill="#6d28d9" text-anchor="middle">2. Microtask queue</text>
+  <text x="570" y="272" font-size="12" fill="#334155" text-anchor="middle">promises (.then)</text>
+
+  <rect x="420" y="310" width="300" height="70" rx="12" fill="#fff7ed" stroke="#ea580c" stroke-width="1.5"/>
+  <text x="570" y="338" font-size="14" font-weight="700" fill="#c2410c" text-anchor="middle">3. Macrotask queue</text>
+  <text x="570" y="362" font-size="12" fill="#334155" text-anchor="middle">timers (setTimeout)</text>
+
+  <rect class="r1" x="416" y="126" width="308" height="78" rx="14"/>
+  <rect class="r2" x="416" y="216" width="308" height="78" rx="14"/>
+  <rect class="r3" x="416" y="306" width="308" height="78" rx="14"/>
+
+  <!-- Console -->
+  <rect x="790" y="130" width="370" height="250" rx="12" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+  <text x="810" y="162" font-size="14" font-weight="700" fill="#334155">Console output</text>
+  <g class="o1">
+    <text x="820" y="205" font-size="15" font-weight="700" font-family="Courier New, monospace" fill="#1d4ed8">A</text>
+    <text x="870" y="205" font-size="12" fill="#64748b">sync</text>
+  </g>
+  <g class="o2">
+    <text x="820" y="245" font-size="15" font-weight="700" font-family="Courier New, monospace" fill="#6d28d9">B</text>
+    <text x="870" y="245" font-size="12" fill="#64748b">microtask</text>
+  </g>
+  <g class="o3">
+    <text x="820" y="285" font-size="15" font-weight="700" font-family="Courier New, monospace" fill="#c2410c">C</text>
+    <text x="870" y="285" font-size="12" fill="#64748b">macrotask</text>
+  </g>
+
+  <!-- Dots -->
+  <circle r="6.5" fill="#2563eb">
+    <animateMotion dur="10s" repeatCount="indefinite" calcMode="linear" path="M370,165 L416,165" keyPoints="0;0;1;1" keyTimes="0;0.01;0.05;1"/>
+    <animate attributeName="opacity" dur="10s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.006;0.014;0.046;0.054;1"/>
+  </circle>
+  <circle r="6.5" fill="#2563eb">
+    <animateMotion dur="10s" repeatCount="indefinite" calcMode="linear" path="M720,165 L760,165 L760,195 L786,195" keyPoints="0;0;1;1" keyTimes="0;0.06;0.12;1"/>
+    <animate attributeName="opacity" dur="10s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.056;0.064;0.116;0.124;1"/>
+  </circle>
+  <circle r="6.5" fill="#2563eb">
+    <animateMotion dur="10s" repeatCount="indefinite" calcMode="linear" path="M370,255 L416,255" keyPoints="0;0;1;1" keyTimes="0;0.22;0.26;1"/>
+    <animate attributeName="opacity" dur="10s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.216;0.224;0.256;0.264;1"/>
+  </circle>
+  <circle r="6.5" fill="#2563eb">
+    <animateMotion dur="10s" repeatCount="indefinite" calcMode="linear" path="M720,255 L786,255" keyPoints="0;0;1;1" keyTimes="0;0.27;0.33;1"/>
+    <animate attributeName="opacity" dur="10s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.266;0.274;0.326;0.334;1"/>
+  </circle>
+  <circle r="6.5" fill="#2563eb">
+    <animateMotion dur="10s" repeatCount="indefinite" calcMode="linear" path="M370,345 L416,345" keyPoints="0;0;1;1" keyTimes="0;0.48;0.52;1"/>
+    <animate attributeName="opacity" dur="10s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.476;0.484;0.516;0.524;1"/>
+  </circle>
+  <circle r="6.5" fill="#2563eb">
+    <animateMotion dur="10s" repeatCount="indefinite" calcMode="linear" path="M720,345 L786,345" keyPoints="0;0;1;1" keyTimes="0;0.53;0.59;1"/>
+    <animate attributeName="opacity" dur="10s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.526;0.534;0.586;0.594;1"/>
+  </circle>
+
+  <rect x="40" y="415" width="1120" height="95" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+  <text x="60" y="443" font-size="12.5" fill="#334155">Microtasks run before timers, even when the timer delay is 0.</text>
+  <text x="60" y="467" font-size="12.5" fill="#334155">Do not block the call stack: slow sync code delays both queues.</text>
+  <text x="60" y="491" font-size="12.5" fill="#334155">await pauses only the async function. Other work can run.</text>
+</svg>

@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="680" viewBox="0 0 1200 680" font-family="Arial, Helvetica, sans-serif">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#64748b"/></marker>
+  </defs>
+  <rect width="1200" height="680" fill="#ffffff"/>
+  <text x="40" y="50" font-size="26" font-weight="700" fill="#0f172a">JavaScript and TypeScript: how your code runs</text>
+  <text x="40" y="78" font-size="15" fill="#475569">JavaScript runs on a call stack and an event loop. TypeScript adds checks at build time, then becomes plain JavaScript.</text>
+
+  <!-- JS runtime -->
+  <rect x="40" y="115" width="600" height="300" rx="12" fill="#eff6ff" stroke="#2563eb" stroke-width="2"/>
+  <text x="62" y="150" font-size="17" font-weight="700" fill="#1d4ed8">JavaScript runtime (browser or Node)</text>
+
+  <rect x="62" y="168" width="250" height="80" rx="8" fill="#ffffff" stroke="#93c5fd" stroke-width="1.5"/>
+  <text x="78" y="198" font-size="14.5" font-weight="700" fill="#0f172a">Call stack</text>
+  <text x="78" y="222" font-size="13" fill="#334155">Runs one function at a time.</text>
+
+  <rect x="350" y="168" width="268" height="80" rx="8" fill="#ffffff" stroke="#93c5fd" stroke-width="1.5"/>
+  <text x="366" y="198" font-size="14.5" font-weight="700" fill="#0f172a">Web APIs / libuv</text>
+  <text x="366" y="222" font-size="13" fill="#334155">Timers, network, files run here.</text>
+
+  <line x1="312" y1="208" x2="346" y2="208" stroke="#64748b" stroke-width="2.5" marker-end="url(#a)"/>
+  <text x="329" y="199" font-size="11" fill="#475569" text-anchor="middle">wait</text>
+
+  <line x1="484" y1="248" x2="484" y2="266" stroke="#64748b" stroke-width="2.5" marker-end="url(#a)"/>
+
+  <rect x="350" y="270" width="268" height="62" rx="8" fill="#e0e7ff" stroke="#6366f1" stroke-width="1.5"/>
+  <text x="366" y="296" font-size="14" font-weight="700" fill="#3730a3">Task queue (macrotasks)</text>
+  <text x="366" y="318" font-size="12.5" fill="#334155">setTimeout, I/O callbacks</text>
+
+  <rect x="62" y="270" width="250" height="62" rx="8" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
+  <text x="78" y="296" font-size="14" font-weight="700" fill="#15803d">Microtasks (run first)</text>
+  <text x="78" y="318" font-size="12.5" fill="#334155">Promise callbacks, queueMicrotask</text>
+
+  <text x="62" y="366" font-size="13.5" fill="#334155">Event loop: when the stack is empty, run all microtasks,</text>
+  <text x="62" y="389" font-size="13.5" fill="#334155">then take one task. Render the page between turns.</text>
+
+  <!-- TypeScript -->
+  <rect x="670" y="115" width="490" height="300" rx="12" fill="#f0fdf4" stroke="#22c55e" stroke-width="2"/>
+  <text x="692" y="150" font-size="17" font-weight="700" fill="#15803d">TypeScript adds checks at build time</text>
+
+  <rect x="692" y="168" width="120" height="54" rx="8" fill="#ffffff" stroke="#86efac" stroke-width="1.5"/>
+  <text x="752" y="200" font-size="14" font-weight="700" fill="#0f172a" text-anchor="middle">app.ts</text>
+
+  <rect x="842" y="168" width="140" height="54" rx="8" fill="#ffffff" stroke="#86efac" stroke-width="1.5"/>
+  <text x="912" y="192" font-size="14" font-weight="700" fill="#0f172a" text-anchor="middle">tsc check</text>
+  <text x="912" y="211" font-size="11.5" fill="#475569" text-anchor="middle">strict mode</text>
+
+  <rect x="1012" y="168" width="128" height="54" rx="8" fill="#ffffff" stroke="#86efac" stroke-width="1.5"/>
+  <text x="1076" y="200" font-size="14" font-weight="700" fill="#0f172a" text-anchor="middle">app.js</text>
+
+  <line x1="812" y1="195" x2="838" y2="195" stroke="#64748b" stroke-width="2.5" marker-end="url(#a)"/>
+  <line x1="982" y1="195" x2="1008" y2="195" stroke="#64748b" stroke-width="2.5" marker-end="url(#a)"/>
+
+  <g font-size="13.5" fill="#334155">
+    <text x="692" y="258">Types are erased. JavaScript at runtime does not know them.</text>
+    <text x="692" y="286">Real input (body, query, env) still needs runtime validation:</text>
+    <text x="692" y="309">Zod, class-validator, or Pydantic in Python.</text>
+    <text x="692" y="343">Use unknown, not any. Enable strict mode. Prefer unions</text>
+    <text x="692" y="366">and narrowing over type casts.</text>
+  </g>
+
+  <!-- Bottom boxes -->
+  <rect x="40" y="445" width="545" height="175" rx="12" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5"/>
+  <text x="62" y="477" font-size="15" font-weight="700" fill="#0f172a">Key ideas to remember</text>
+  <g font-size="13.5" fill="#334155">
+    <text x="62" y="505">Closure: a function keeps access to its outer scope.</text>
+    <text x="62" y="531">this depends on how a function is called. Arrow functions</text>
+    <text x="62" y="552">take this from the outer scope.</text>
+    <text x="62" y="578">Prototype chain: objects inherit from other objects.</text>
+    <text x="62" y="604">== converts types. === compares value and type. Use ===.</text>
+  </g>
+
+  <rect x="615" y="445" width="545" height="175" rx="12" fill="#fffbeb" stroke="#d97706" stroke-width="1.5"/>
+  <text x="637" y="477" font-size="15" font-weight="700" fill="#92400e">Typical bugs</text>
+  <g font-size="13.5" fill="#334155">
+    <text x="637" y="505">Stale closure: a callback sees an old variable value.</text>
+    <text x="637" y="531">Lost this: passing obj.method as a callback.</text>
+    <text x="637" y="557">Types lie at the edge: user input is not typed until you</text>
+    <text x="637" y="578">check it at runtime.</text>
+    <text x="637" y="604">NaN !== NaN. Use Number.isNaN() for checks.</text>
+  </g>
+</svg>

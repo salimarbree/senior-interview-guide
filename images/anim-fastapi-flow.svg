@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="560" viewBox="0 0 1200 560" font-family="Arial, Helvetica, sans-serif">
+  <style>
+    .h1, .h2, .h3, .h4, .h5 { fill: none; stroke: #f59e0b; stroke-width: 3; }
+    .h1 { animation: h1 10s linear infinite; }
+    .h2 { animation: h2 10s linear infinite; }
+    .h3 { animation: h3 10s linear infinite; }
+    .h4 { animation: h4 10s linear infinite; }
+    .h5 { animation: h5 10s linear infinite; }
+    @keyframes h1 { 0%, 1% { opacity: 0; } 2%, 8% { opacity: 1; } 10%, 100% { opacity: 0; } }
+    @keyframes h2 { 0%, 10% { opacity: 0; } 11%, 17% { opacity: 1; } 20%, 100% { opacity: 0; } }
+    @keyframes h3 { 0%, 22% { opacity: 0; } 23%, 29% { opacity: 1; } 32%, 100% { opacity: 0; } }
+    @keyframes h4 { 0%, 34% { opacity: 0; } 35%, 41% { opacity: 1; } 44%, 100% { opacity: 0; } }
+    @keyframes h5 { 0%, 46% { opacity: 0; } 47%, 53% { opacity: 1; } 56%, 100% { opacity: 0; } }
+  </style>
+  <rect width="1200" height="560" fill="#ffffff"/>
+  <text x="40" y="42" font-size="26" font-weight="700" fill="#0f172a">Animated: FastAPI request flow</text>
+  <text x="40" y="68" font-size="15" fill="#475569">A request passes Uvicorn, dependencies, validation, and the endpoint. The response goes back as JSON.</text>
+
+  <rect x="40" y="200" width="180" height="100" rx="12" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+  <text x="130" y="238" font-size="14" font-weight="700" fill="#1d4ed8" text-anchor="middle">Client</text>
+  <text x="130" y="266" font-size="12" fill="#334155" text-anchor="middle">POST /items</text>
+
+  <rect x="265" y="200" width="180" height="100" rx="12" fill="#fff7ed" stroke="#ea580c" stroke-width="1.5"/>
+  <text x="355" y="238" font-size="14" font-weight="700" fill="#c2410c" text-anchor="middle">Uvicorn</text>
+  <text x="355" y="266" font-size="12" fill="#334155" text-anchor="middle">ASGI worker</text>
+
+  <rect x="490" y="200" width="180" height="100" rx="12" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.5"/>
+  <text x="580" y="238" font-size="14" font-weight="700" fill="#6d28d9" text-anchor="middle">Depends()</text>
+  <text x="580" y="266" font-size="12" fill="#334155" text-anchor="middle">DB session, user</text>
+
+  <rect x="715" y="200" width="180" height="100" rx="12" fill="#ecfdf5" stroke="#16a34a" stroke-width="1.5"/>
+  <text x="805" y="238" font-size="14" font-weight="700" fill="#15803d" text-anchor="middle">Pydantic</text>
+  <text x="805" y="266" font-size="12" fill="#334155" text-anchor="middle">validate input</text>
+
+  <rect x="940" y="200" width="180" height="100" rx="12" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+  <text x="1030" y="238" font-size="14" font-weight="700" fill="#1d4ed8" text-anchor="middle">Endpoint</text>
+  <text x="1030" y="266" font-size="12" fill="#334155" text-anchor="middle">async def + DB</text>
+
+  <line x1="220" y1="250" x2="261" y2="250" stroke="#94a3b8" stroke-width="1.5"/>
+  <line x1="445" y1="250" x2="486" y2="250" stroke="#94a3b8" stroke-width="1.5"/>
+  <line x1="670" y1="250" x2="711" y2="250" stroke="#94a3b8" stroke-width="1.5"/>
+  <line x1="895" y1="250" x2="936" y2="250" stroke="#94a3b8" stroke-width="1.5"/>
+
+  <rect class="h1" x="36" y="196" width="188" height="108" rx="14"/>
+  <rect class="h2" x="261" y="196" width="188" height="108" rx="14"/>
+  <rect class="h3" x="486" y="196" width="188" height="108" rx="14"/>
+  <rect class="h4" x="711" y="196" width="188" height="108" rx="14"/>
+  <rect class="h5" x="936" y="196" width="188" height="108" rx="14"/>
+
+  <line x1="130" y1="340" x2="1030" y2="340" stroke="#cbd5e1" stroke-width="3"/>
+  <line x1="130" y1="370" x2="1030" y2="370" stroke="#cbd5e1" stroke-width="3"/>
+  <text x="130" y="328" font-size="12" fill="#2563eb">request</text>
+  <text x="130" y="392" font-size="12" fill="#16a34a">response</text>
+  <circle cx="130" cy="340" r="4" fill="#94a3b8"/>
+  <circle cx="355" cy="340" r="4" fill="#94a3b8"/>
+  <circle cx="580" cy="340" r="4" fill="#94a3b8"/>
+  <circle cx="805" cy="340" r="4" fill="#94a3b8"/>
+  <circle cx="1030" cy="340" r="4" fill="#94a3b8"/>
+  <circle cx="130" cy="370" r="4" fill="#94a3b8"/>
+  <circle cx="355" cy="370" r="4" fill="#94a3b8"/>
+  <circle cx="580" cy="370" r="4" fill="#94a3b8"/>
+  <circle cx="805" cy="370" r="4" fill="#94a3b8"/>
+  <circle cx="1030" cy="370" r="4" fill="#94a3b8"/>
+
+  <circle r="7" fill="#2563eb">
+    <animateMotion dur="10s" repeatCount="indefinite" calcMode="linear" path="M130,340 L1030,340" keyPoints="0;0;1;1" keyTimes="0;0.02;0.50;1"/>
+    <animate attributeName="opacity" dur="10s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.016;0.024;0.496;0.504;1"/>
+  </circle>
+  <circle r="7" fill="#16a34a">
+    <animateMotion dur="10s" repeatCount="indefinite" calcMode="linear" path="M1030,370 L130,370" keyPoints="0;0;1;1" keyTimes="0;0.52;0.96;1"/>
+    <animate attributeName="opacity" dur="10s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.516;0.524;0.956;0.964;1"/>
+  </circle>
+
+  <rect x="40" y="420" width="1080" height="100" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+  <text x="60" y="448" font-size="12.5" fill="#334155">async def + await for I/O (DB, HTTP).</text>
+  <text x="60" y="474" font-size="12.5" fill="#334155">def runs in a thread pool. Pick one, and do not block the event loop.</text>
+  <text x="60" y="500" font-size="12.5" fill="#334155">A validation error returns 422 before your code runs.</text>
+</svg>

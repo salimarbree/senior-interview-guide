@@ -1,0 +1,114 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="810" viewBox="0 0 1200 810" font-family="Arial, Helvetica, sans-serif">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#64748b"/></marker>
+  </defs>
+  <rect width="1200" height="810" fill="#ffffff"/>
+  <text x="40" y="50" font-size="26" font-weight="700" fill="#0f172a">Kubernetes architecture and the path of kubectl apply</text>
+  <text x="40" y="78" font-size="15" fill="#475569">Controllers compare desired state with actual state in a loop. All changes go through the API server.</text>
+
+  <!-- Control plane -->
+  <rect x="40" y="110" width="1120" height="205" rx="14" fill="#eff6ff" stroke="#2563eb" stroke-width="2"/>
+  <text x="62" y="142" font-size="18" font-weight="700" fill="#1d4ed8">Control Plane (the cluster brain)</text>
+
+  <g font-size="14" fill="#334155">
+    <rect x="62" y="162" width="255" height="132" rx="10" fill="#ffffff" stroke="#93c5fd" stroke-width="1.5"/>
+    <text x="78" y="194" font-size="16" font-weight="700" fill="#0f172a">kube-apiserver</text>
+    <text x="78" y="224">Only entry point for changes</text>
+    <text x="78" y="248">Auth, validation, state</text>
+
+    <rect x="337" y="162" width="255" height="132" rx="10" fill="#ffffff" stroke="#93c5fd" stroke-width="1.5"/>
+    <text x="353" y="194" font-size="16" font-weight="700" fill="#0f172a">etcd</text>
+    <text x="353" y="224">Stores all cluster state</text>
+    <text x="353" y="248">Back it up regularly</text>
+    <text x="353" y="272">Losing it loses the cluster</text>
+
+    <rect x="612" y="162" width="255" height="132" rx="10" fill="#ffffff" stroke="#93c5fd" stroke-width="1.5"/>
+    <text x="628" y="194" font-size="16" font-weight="700" fill="#0f172a">kube-scheduler</text>
+    <text x="628" y="224">Picks a node for each Pod</text>
+    <text x="628" y="248">Filters by resources, taints</text>
+    <text x="628" y="272">and affinity</text>
+
+    <rect x="887" y="162" width="255" height="132" rx="10" fill="#ffffff" stroke="#93c5fd" stroke-width="1.5"/>
+    <text x="903" y="194" font-size="16" font-weight="700" fill="#0f172a">controller-manager</text>
+    <text x="903" y="224">Control loops compare</text>
+    <text x="903" y="248">desired vs actual state</text>
+    <text x="903" y="272">(Deployment, ReplicaSet...)</text>
+  </g>
+
+  <!-- kubectl -->
+  <rect x="40" y="390" width="200" height="90" rx="10" fill="#f1f5f9" stroke="#64748b" stroke-width="2"/>
+  <text x="140" y="425" font-size="16" font-weight="700" text-anchor="middle" fill="#0f172a">kubectl / clients</text>
+  <text x="140" y="450" font-size="14" text-anchor="middle" fill="#334155">apply, watch, logs</text>
+  <line x1="140" y1="390" x2="140" y2="321" stroke="#64748b" stroke-width="2.5" marker-end="url(#a)"/>
+  <text x="152" y="352" font-size="12.5" fill="#475569">HTTPS to API server</text>
+
+  <!-- Worker node -->
+  <rect x="270" y="365" width="890" height="250" rx="14" fill="#f0fdf4" stroke="#22c55e" stroke-width="2"/>
+  <text x="290" y="393" font-size="17" font-weight="700" fill="#15803d">Worker Node</text>
+  <line x1="420" y1="315" x2="420" y2="419" stroke="#64748b" stroke-width="2.5" marker-end="url(#a)"/>
+  <text x="432" y="348" font-size="12.5" fill="#475569">Sends Pod spec</text>
+
+  <g text-anchor="middle">
+    <rect x="295" y="425" width="185" height="150" rx="10" fill="#ffffff" stroke="#86efac" stroke-width="1.5"/>
+    <text x="387" y="460" font-size="16" font-weight="700" fill="#0f172a">kubelet</text>
+    <text x="387" y="490" font-size="14" fill="#334155">Watches Pods</text>
+    <text x="387" y="514" font-size="14" fill="#334155">Runs probes</text>
+    <text x="387" y="538" font-size="14" fill="#334155">Reports status</text>
+
+    <rect x="510" y="425" width="185" height="150" rx="10" fill="#ffffff" stroke="#86efac" stroke-width="1.5"/>
+    <text x="602" y="460" font-size="16" font-weight="700" fill="#0f172a">containerd</text>
+    <text x="602" y="490" font-size="14" fill="#334155">Pulls image</text>
+    <text x="602" y="514" font-size="14" fill="#334155">Starts containers</text>
+    <text x="602" y="538" font-size="14" fill="#334155">(CRI runtime)</text>
+
+    <rect x="725" y="425" width="205" height="150" rx="10" fill="#dcfce7" stroke="#16a34a" stroke-width="2"/>
+    <text x="827" y="460" font-size="16" font-weight="700" fill="#0f172a">Pod</text>
+    <text x="827" y="490" font-size="13.5" fill="#334155">containers A, B</text>
+    <text x="827" y="514" font-size="13.5" fill="#334155">shared network + volumes</text>
+    <text x="827" y="538" font-size="13.5" fill="#334155">gets a Pod IP</text>
+
+    <rect x="960" y="425" width="175" height="150" rx="10" fill="#ffffff" stroke="#86efac" stroke-width="1.5"/>
+    <text x="1047" y="460" font-size="16" font-weight="700" fill="#0f172a">kube-proxy</text>
+    <text x="1047" y="490" font-size="13.5" fill="#334155">Service traffic</text>
+    <text x="1047" y="514" font-size="13.5" fill="#334155">&#8594; Pods</text>
+    <text x="1047" y="538" font-size="13.5" fill="#334155">iptables / IPVS</text>
+  </g>
+
+  <line x1="481" y1="500" x2="507" y2="500" stroke="#64748b" stroke-width="2.5" marker-end="url(#a)"/>
+  <text x="494" y="491" font-size="11" text-anchor="middle" fill="#475569">CRI</text>
+  <line x1="696" y1="500" x2="722" y2="500" stroke="#64748b" stroke-width="2.5" marker-end="url(#a)"/>
+  <text x="709" y="491" font-size="11" text-anchor="middle" fill="#475569">run</text>
+
+  <!-- apply flow strip -->
+  <rect x="40" y="645" width="1120" height="140" rx="14" fill="#fffbeb" stroke="#f59e0b" stroke-width="2"/>
+  <text x="62" y="678" font-size="16" font-weight="700" fill="#92400e">What happens when you run:  kubectl apply -f deploy.yaml</text>
+
+  <g font-size="12.5" text-anchor="middle" fill="#334155">
+    <rect x="60" y="698" width="196" height="72" rx="8" fill="#ffffff" stroke="#f59e0b" stroke-width="1.5"/>
+    <text x="158" y="728">1. API server saves</text>
+    <text x="158" y="747">Deployment to etcd</text>
+
+    <rect x="280" y="698" width="196" height="72" rx="8" fill="#ffffff" stroke="#f59e0b" stroke-width="1.5"/>
+    <text x="378" y="728">2. Deployment ctrl</text>
+    <text x="378" y="747">creates ReplicaSet</text>
+
+    <rect x="500" y="698" width="196" height="72" rx="8" fill="#ffffff" stroke="#f59e0b" stroke-width="1.5"/>
+    <text x="598" y="728">3. ReplicaSet ctrl</text>
+    <text x="598" y="747">creates Pods</text>
+
+    <rect x="720" y="698" width="196" height="72" rx="8" fill="#ffffff" stroke="#f59e0b" stroke-width="1.5"/>
+    <text x="818" y="728">4. Scheduler picks</text>
+    <text x="818" y="747">a node for each Pod</text>
+
+    <rect x="940" y="698" width="196" height="72" rx="8" fill="#ffffff" stroke="#f59e0b" stroke-width="1.5"/>
+    <text x="1038" y="720">5. kubelet starts</text>
+    <text x="1038" y="738">containers; ready probe</text>
+    <text x="1038" y="756">adds Pod to Service</text>
+  </g>
+  <g stroke="#64748b" stroke-width="2.5" fill="none" marker-end="url(#a)">
+    <line x1="258" y1="734" x2="276" y2="734"/>
+    <line x1="478" y1="734" x2="496" y2="734"/>
+    <line x1="698" y1="734" x2="716" y2="734"/>
+    <line x1="918" y1="734" x2="936" y2="734"/>
+  </g>
+</svg>

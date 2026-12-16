@@ -1,0 +1,110 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="600" viewBox="0 0 1200 600" font-family="Arial, Helvetica, sans-serif">
+  <style>
+    .lp1, .lp2, .lp3, .ldb, .rbatch, .rdb, .rres { fill: none; stroke: #f59e0b; stroke-width: 3; }
+    .lp1 { animation: lp1 12s linear infinite; }
+    .lp2 { animation: lp2 12s linear infinite; }
+    .lp3 { animation: lp3 12s linear infinite; }
+    .ldb { animation: ldb 12s linear infinite; }
+    .rbatch { animation: rbatch 12s linear infinite; }
+    .rdb { animation: rdb 12s linear infinite; }
+    .rres { animation: rres 12s linear infinite; }
+    .res { animation: res 12s linear infinite; }
+    @keyframes lp1 { 0%, 3% { opacity: 0; } 5%, 13% { opacity: 1; } 16%, 100% { opacity: 0; } }
+    @keyframes lp2 { 0%, 19% { opacity: 0; } 21%, 29% { opacity: 1; } 32%, 100% { opacity: 0; } }
+    @keyframes lp3 { 0%, 35% { opacity: 0; } 37%, 45% { opacity: 1; } 48%, 100% { opacity: 0; } }
+    @keyframes ldb { 0%, 13% { opacity: 0; } 15%, 19% { opacity: 1; } 22%, 29% { opacity: 0; } 31%, 35% { opacity: 1; } 38%, 45% { opacity: 0; } 47%, 51% { opacity: 1; } 54%, 100% { opacity: 0; } }
+    @keyframes rbatch { 0%, 57% { opacity: 0; } 59%, 70% { opacity: 1; } 73%, 100% { opacity: 0; } }
+    @keyframes rdb { 0%, 71% { opacity: 0; } 73%, 80% { opacity: 1; } 83%, 100% { opacity: 0; } }
+    @keyframes rres { 0%, 85% { opacity: 0; } 87%, 95% { opacity: 1; } 98%, 100% { opacity: 0; } }
+    @keyframes res { 0%, 85% { opacity: 0; } 87%, 95% { opacity: 1; } 98%, 100% { opacity: 0; } }
+  </style>
+  <rect width="1200" height="600" fill="#ffffff"/>
+  <text x="40" y="42" font-size="26" font-weight="700" fill="#0f172a">Animated: GraphQL N+1 problem and DataLoader batching</text>
+  <text x="40" y="68" font-size="15" fill="#475569">One GraphQL query hits one endpoint. Without batching it makes one DB query per parent row. DataLoader batches them into one call.</text>
+
+  <!-- Left panel -->
+  <rect x="40" y="110" width="540" height="430" rx="14" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+  <text x="60" y="142" font-size="14.5" font-weight="700" fill="#334155">Without DataLoader: N+1 queries</text>
+  <line x1="210" y1="201" x2="346" y2="260" stroke="#cbd5e1" stroke-width="1.5"/>
+  <line x1="210" y1="271" x2="346" y2="285" stroke="#cbd5e1" stroke-width="1.5"/>
+  <line x1="210" y1="341" x2="346" y2="310" stroke="#cbd5e1" stroke-width="1.5"/>
+  <rect x="60" y="175" width="150" height="52" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+  <text x="135" y="206" font-size="13.5" font-weight="700" fill="#1d4ed8" text-anchor="middle">Post 1</text>
+  <rect x="60" y="245" width="150" height="52" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+  <text x="135" y="276" font-size="13.5" font-weight="700" fill="#1d4ed8" text-anchor="middle">Post 2</text>
+  <rect x="60" y="315" width="150" height="52" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+  <text x="135" y="346" font-size="13.5" font-weight="700" fill="#1d4ed8" text-anchor="middle">Post 3</text>
+  <rect x="350" y="235" width="200" height="100" rx="12" fill="#ffffff" stroke="#64748b" stroke-width="1.5"/>
+  <text x="450" y="272" font-size="14" font-weight="700" fill="#334155" text-anchor="middle">Database</text>
+  <text x="450" y="298" font-size="12" fill="#334155" text-anchor="middle">1 query per post</text>
+  <rect class="lp1" x="56" y="171" width="158" height="60" rx="12"/>
+  <rect class="lp2" x="56" y="241" width="158" height="60" rx="12"/>
+  <rect class="lp3" x="56" y="311" width="158" height="60" rx="12"/>
+  <rect class="ldb" x="346" y="231" width="208" height="108" rx="16"/>
+  <text x="60" y="496" font-size="12.5" font-weight="700" fill="#b91c1c">3 posts → 3 extra queries.</text>
+  <text x="60" y="520" font-size="12" fill="#64748b">100 posts → 101 queries.</text>
+
+  <!-- Right panel -->
+  <rect x="620" y="110" width="540" height="430" rx="14" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+  <text x="640" y="142" font-size="14.5" font-weight="700" fill="#334155">With DataLoader: 1 batched query</text>
+  <line x1="780" y1="201" x2="816" y2="265" stroke="#cbd5e1" stroke-width="1.5"/>
+  <line x1="780" y1="271" x2="816" y2="281" stroke="#cbd5e1" stroke-width="1.5"/>
+  <line x1="780" y1="341" x2="816" y2="297" stroke="#cbd5e1" stroke-width="1.5"/>
+  <line x1="960" y1="281" x2="981" y2="281" stroke="#cbd5e1" stroke-width="1.5"/>
+  <line x1="1062" y1="310" x2="1062" y2="376" stroke="#cbd5e1" stroke-width="1.5"/>
+  <rect x="640" y="175" width="140" height="52" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+  <text x="710" y="206" font-size="13.5" font-weight="700" fill="#1d4ed8" text-anchor="middle">Post 1</text>
+  <rect x="640" y="245" width="140" height="52" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+  <text x="710" y="276" font-size="13.5" font-weight="700" fill="#1d4ed8" text-anchor="middle">Post 2</text>
+  <rect x="640" y="315" width="140" height="52" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+  <text x="710" y="346" font-size="13.5" font-weight="700" fill="#1d4ed8" text-anchor="middle">Post 3</text>
+  <rect x="820" y="245" width="140" height="72" rx="10" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.5"/>
+  <text x="890" y="274" font-size="13" font-weight="700" fill="#6d28d9" text-anchor="middle">batch ids</text>
+  <text x="890" y="298" font-size="12.5" fill="#334155" text-anchor="middle">[1, 2, 3]</text>
+  <rect x="985" y="252" width="160" height="58" rx="10" fill="#ffffff" stroke="#64748b" stroke-width="1.5"/>
+  <text x="1065" y="276" font-size="13" font-weight="700" fill="#334155" text-anchor="middle">1 query</text>
+  <text x="1065" y="297" font-size="10.5" fill="#334155" text-anchor="middle">WHERE id IN (1,2,3)</text>
+  <g class="res">
+    <rect x="820" y="380" width="320" height="52" rx="10" fill="#dcfce7" stroke="#22c55e" stroke-width="1.5"/>
+    <text x="980" y="412" font-size="12.5" font-weight="700" fill="#166534" text-anchor="middle">returns 3 authors to 3 posts</text>
+  </g>
+  <rect class="rbatch" x="816" y="241" width="148" height="80" rx="14"/>
+  <rect class="rdb" x="981" y="248" width="168" height="66" rx="14"/>
+  <rect class="rres" x="816" y="376" width="328" height="60" rx="14"/>
+  <text x="640" y="496" font-size="12.5" font-weight="700" fill="#15803d">3 posts → 1 batched query.</text>
+  <text x="640" y="520" font-size="12" fill="#64748b">DataLoader collects ids in one tick.</text>
+
+  <!-- Dots (12s loop) -->
+  <circle r="6" fill="#2563eb">
+    <animateMotion dur="12s" repeatCount="indefinite" calcMode="linear" path="M210,201 L346,260" keyPoints="0;0;1;1" keyTimes="0;0.04;0.14;1"/>
+    <animate attributeName="opacity" dur="12s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.036;0.044;0.136;0.144;1"/>
+  </circle>
+  <circle r="6" fill="#2563eb">
+    <animateMotion dur="12s" repeatCount="indefinite" calcMode="linear" path="M210,271 L346,285" keyPoints="0;0;1;1" keyTimes="0;0.20;0.30;1"/>
+    <animate attributeName="opacity" dur="12s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.196;0.204;0.296;0.304;1"/>
+  </circle>
+  <circle r="6" fill="#2563eb">
+    <animateMotion dur="12s" repeatCount="indefinite" calcMode="linear" path="M210,341 L346,310" keyPoints="0;0;1;1" keyTimes="0;0.36;0.46;1"/>
+    <animate attributeName="opacity" dur="12s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.356;0.364;0.456;0.464;1"/>
+  </circle>
+  <circle r="6" fill="#2563eb">
+    <animateMotion dur="12s" repeatCount="indefinite" calcMode="linear" path="M780,201 L816,265" keyPoints="0;0;1;1" keyTimes="0;0.56;0.66;1"/>
+    <animate attributeName="opacity" dur="12s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.556;0.564;0.656;0.664;1"/>
+  </circle>
+  <circle r="6" fill="#2563eb">
+    <animateMotion dur="12s" repeatCount="indefinite" calcMode="linear" path="M780,271 L816,281" keyPoints="0;0;1;1" keyTimes="0;0.56;0.66;1"/>
+    <animate attributeName="opacity" dur="12s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.556;0.564;0.656;0.664;1"/>
+  </circle>
+  <circle r="6" fill="#2563eb">
+    <animateMotion dur="12s" repeatCount="indefinite" calcMode="linear" path="M780,341 L816,297" keyPoints="0;0;1;1" keyTimes="0;0.56;0.66;1"/>
+    <animate attributeName="opacity" dur="12s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.556;0.564;0.656;0.664;1"/>
+  </circle>
+  <circle r="6" fill="#d97706">
+    <animateMotion dur="12s" repeatCount="indefinite" calcMode="linear" path="M960,281 L981,281" keyPoints="0;0;1;1" keyTimes="0;0.70;0.76;1"/>
+    <animate attributeName="opacity" dur="12s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.696;0.704;0.756;0.764;1"/>
+  </circle>
+  <circle r="6" fill="#16a34a">
+    <animateMotion dur="12s" repeatCount="indefinite" calcMode="linear" path="M1062,310 L1062,376" keyPoints="0;0;1;1" keyTimes="0;0.80;0.86;1"/>
+    <animate attributeName="opacity" dur="12s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.796;0.804;0.856;0.864;1"/>
+  </circle>
+</svg>

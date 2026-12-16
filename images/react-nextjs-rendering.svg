@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="720" viewBox="0 0 1200 720" font-family="Arial, Helvetica, sans-serif">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#64748b"/></marker>
+  </defs>
+  <rect width="1200" height="720" fill="#ffffff"/>
+  <text x="40" y="50" font-size="26" font-weight="700" fill="#0f172a">React and Next.js: which rendering mode when?</text>
+  <text x="40" y="78" font-size="15" fill="#475569">Choose for each page. SEO and fast first load want server HTML. Rich interaction wants the client.</text>
+
+  <!-- CSR -->
+  <rect x="40" y="115" width="260" height="250" rx="12" fill="#f8fafc" stroke="#64748b" stroke-width="1.5"/>
+  <text x="60" y="150" font-size="18" font-weight="700" fill="#0f172a">CSR</text>
+  <g font-size="13.5" fill="#334155">
+    <text x="60" y="184">HTML made in the browser</text>
+    <text x="60" y="222" font-weight="700" fill="#0f172a">Good for</text>
+    <text x="60" y="246">Dashboards behind login</text>
+    <text x="60" y="284" font-weight="700" fill="#0f172a">Trade-off</text>
+    <text x="60" y="308">Blank first paint,</text>
+    <text x="60" y="330">weaker SEO</text>
+  </g>
+
+  <!-- SSR -->
+  <rect x="320" y="115" width="260" height="250" rx="12" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+  <text x="340" y="150" font-size="18" font-weight="700" fill="#1d4ed8">SSR</text>
+  <g font-size="13.5" fill="#334155">
+    <text x="340" y="184">HTML made on each request</text>
+    <text x="340" y="222" font-weight="700" fill="#0f172a">Good for</text>
+    <text x="340" y="246">SEO and fresh data</text>
+    <text x="340" y="284" font-weight="700" fill="#0f172a">Trade-off</text>
+    <text x="340" y="308">Server cost and</text>
+    <text x="340" y="330">slower first byte</text>
+  </g>
+
+  <!-- SSG -->
+  <rect x="600" y="115" width="260" height="250" rx="12" fill="#f0fdf4" stroke="#22c55e" stroke-width="1.5"/>
+  <text x="620" y="150" font-size="18" font-weight="700" fill="#15803d">SSG</text>
+  <g font-size="13.5" fill="#334155">
+    <text x="620" y="184">HTML made at build time</text>
+    <text x="620" y="222" font-weight="700" fill="#0f172a">Good for</text>
+    <text x="620" y="246">Docs, blogs, marketing</text>
+    <text x="620" y="284" font-weight="700" fill="#0f172a">Trade-off</text>
+    <text x="620" y="308">Stale until</text>
+    <text x="620" y="330">the next rebuild</text>
+  </g>
+
+  <!-- ISR -->
+  <rect x="880" y="115" width="260" height="250" rx="12" fill="#fff7ed" stroke="#ea580c" stroke-width="1.5"/>
+  <text x="900" y="150" font-size="18" font-weight="700" fill="#c2410c">ISR</text>
+  <g font-size="13.5" fill="#334155">
+    <text x="900" y="184">Static + refresh in background</text>
+    <text x="900" y="222" font-weight="700" fill="#0f172a">Good for</text>
+    <text x="900" y="246">Content that changes,</text>
+    <text x="900" y="268">but not per request</text>
+    <text x="900" y="306" font-weight="700" fill="#0f172a">Trade-off</text>
+    <text x="900" y="330">Briefly stale data</text>
+  </g>
+
+  <!-- Server vs Client components -->
+  <rect x="40" y="400" width="520" height="140" rx="12" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+  <text x="62" y="434" font-size="16" font-weight="700" fill="#1d4ed8">Server Component (default)</text>
+  <text x="62" y="464" font-size="14" fill="#334155">Runs on the server. Can query the DB and read secrets.</text>
+  <text x="62" y="490" font-size="14" fill="#334155">Ships no JavaScript. No hooks or click handlers.</text>
+  <text x="62" y="518" font-size="13" fill="#64748b">Use it for data loading and page structure.</text>
+
+  <line x1="564" y1="470" x2="616" y2="470" stroke="#64748b" stroke-width="2.5" marker-end="url(#a)"/>
+  <text x="590" y="456" font-size="12" fill="#475569" text-anchor="middle">props</text>
+
+  <rect x="620" y="400" width="520" height="140" rx="12" fill="#f0fdf4" stroke="#22c55e" stroke-width="1.5"/>
+  <text x="642" y="434" font-size="16" font-weight="700" fill="#15803d">Client Component ("use client")</text>
+  <text x="642" y="464" font-size="14" fill="#334155">Runs in the browser. useState, useEffect, onClick.</text>
+  <text x="642" y="490" font-size="14" fill="#334155">Its code and props are public. Never put secrets here.</text>
+  <text x="642" y="518" font-size="13" fill="#64748b">Use it for forms, menus, and interactive widgets.</text>
+
+  <!-- Two rules -->
+  <rect x="40" y="570" width="530" height="110" rx="12" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5"/>
+  <text x="62" y="602" font-size="15" font-weight="700" fill="#0f172a">Auth: check on the server</text>
+  <text x="62" y="630" font-size="13.5" fill="#334155">Middleware redirects for user experience. It is not enough.</text>
+  <text x="62" y="654" font-size="13.5" fill="#334155">Verify the user and role in layout, page, action, or API route.</text>
+
+  <rect x="610" y="570" width="530" height="110" rx="12" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5"/>
+  <text x="632" y="602" font-size="15" font-weight="700" fill="#0f172a">Caching: know which layer is stale</text>
+  <text x="632" y="630" font-size="13.5" fill="#334155">Browser, router, fetch cache, full route, CDN, or DB replica.</text>
+  <text x="632" y="654" font-size="13.5" fill="#334155">After a write, revalidate the path or tag.</text>
+</svg>

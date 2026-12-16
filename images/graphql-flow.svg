@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="700" viewBox="0 0 1200 700" font-family="Arial, Helvetica, sans-serif">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#64748b"/></marker>
+  </defs>
+  <rect width="1200" height="700" fill="#ffffff"/>
+  <text x="40" y="50" font-size="26" font-weight="700" fill="#0f172a">GraphQL request flow and the N+1 fix</text>
+  <text x="40" y="78" font-size="15" fill="#475569">One endpoint. The client sends a query. Resolvers fetch each field. DataLoader batches the lookups.</text>
+
+  <!-- Flow -->
+  <rect x="40" y="115" width="230" height="150" rx="10" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+  <text x="155" y="148" font-size="15" font-weight="700" fill="#1d4ed8" text-anchor="middle">Client</text>
+  <text x="155" y="174" font-size="12.5" fill="#334155" text-anchor="middle">Sends a query</text>
+  <text x="155" y="196" font-size="12.5" fill="#334155" text-anchor="middle">POST /graphql</text>
+  <text x="155" y="218" font-size="12.5" fill="#334155" text-anchor="middle">asks only for fields</text>
+  <text x="155" y="240" font-size="12.5" fill="#334155" text-anchor="middle">it needs</text>
+
+  <rect x="320" y="115" width="240" height="150" rx="10" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.5"/>
+  <text x="440" y="148" font-size="15" font-weight="700" fill="#6d28d9" text-anchor="middle">GraphQL server</text>
+  <text x="440" y="174" font-size="12.5" fill="#334155" text-anchor="middle">Validate against schema</text>
+  <text x="440" y="196" font-size="12.5" fill="#334155" text-anchor="middle">Check auth in context</text>
+  <text x="440" y="218" font-size="12.5" fill="#334155" text-anchor="middle">Run resolvers</text>
+  <text x="440" y="240" font-size="12.5" fill="#334155" text-anchor="middle">Check query depth/cost</text>
+
+  <rect x="610" y="115" width="250" height="150" rx="10" fill="#fffbeb" stroke="#d97706" stroke-width="1.5"/>
+  <text x="735" y="148" font-size="15" font-weight="700" fill="#92400e" text-anchor="middle">Resolvers + DataLoader</text>
+  <text x="735" y="174" font-size="12.5" fill="#334155" text-anchor="middle">Collect IDs in one tick</text>
+  <text x="735" y="196" font-size="12.5" fill="#334155" text-anchor="middle">Batch into one query</text>
+  <text x="735" y="218" font-size="12.5" fill="#334155" text-anchor="middle">Cache per request</text>
+  <text x="735" y="240" font-size="12.5" fill="#334155" text-anchor="middle">Created in context</text>
+
+  <rect x="910" y="115" width="250" height="150" rx="10" fill="#f0fdf4" stroke="#22c55e" stroke-width="1.5"/>
+  <text x="1035" y="148" font-size="15" font-weight="700" fill="#15803d" text-anchor="middle">Database</text>
+  <text x="1035" y="174" font-size="12.5" fill="#334155" text-anchor="middle">1 query for posts</text>
+  <text x="1035" y="196" font-size="12.5" fill="#334155" text-anchor="middle">1 batched query</text>
+  <text x="1035" y="218" font-size="12.5" fill="#334155" text-anchor="middle">for all authors</text>
+  <text x="1035" y="240" font-size="12.5" fill="#334155" text-anchor="middle">No per-row calls</text>
+
+  <line x1="270" y1="190" x2="316" y2="190" stroke="#64748b" stroke-width="2.5" marker-end="url(#a)"/>
+  <line x1="560" y1="190" x2="606" y2="190" stroke="#64748b" stroke-width="2.5" marker-end="url(#a)"/>
+  <line x1="860" y1="190" x2="906" y2="190" stroke="#64748b" stroke-width="2.5" marker-end="url(#a)"/>
+
+  <!-- Query / result -->
+  <rect x="40" y="295" width="545" height="180" rx="10" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5"/>
+  <text x="62" y="325" font-size="15" font-weight="700" fill="#0f172a">The client asks</text>
+  <g font-size="12.5" fill="#334155" font-family="monospace">
+    <text x="62" y="352">query {</text>
+    <text x="80" y="372">feed(limit: 20) {</text>
+    <text x="98" y="392">title</text>
+    <text x="98" y="412">author { name }</text>
+    <text x="80" y="432">}</text>
+    <text x="62" y="452">}</text>
+  </g>
+
+  <rect x="615" y="295" width="545" height="180" rx="10" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5"/>
+  <text x="637" y="325" font-size="15" font-weight="700" fill="#0f172a">N+1 vs batched</text>
+  <g font-size="13" fill="#334155">
+    <text x="637" y="352">Naive: 1 query for 20 posts</text>
+    <text x="637" y="374">+ 20 queries for authors = 21 queries.</text>
+    <text x="637" y="400">DataLoader: 1 query for posts + 1</text>
+    <text x="637" y="422">query for all 20 authors = 2 queries.</text>
+    <text x="637" y="450" fill="#b91c1c">New loader per request. Never shared, or data leaks.</text>
+  </g>
+
+  <!-- Bottom -->
+  <rect x="40" y="505" width="545" height="170" rx="12" fill="#fef2f2" stroke="#ef4444" stroke-width="1.5"/>
+  <text x="62" y="537" font-size="15" font-weight="700" fill="#b91c1c">Guardrails for public GraphQL</text>
+  <g font-size="13" fill="#334155">
+    <text x="62" y="564">Max depth and query cost limit per request.</text>
+    <text x="62" y="588">Paginate every list field. Cap page size.</text>
+    <text x="62" y="612">Check auth in every resolver (role AND owner).</text>
+    <text x="62" y="636">Timeout per request and per resolver.</text>
+    <text x="62" y="660">Disable GraphiQL in production. Rate limit.</text>
+  </g>
+
+  <rect x="615" y="505" width="545" height="170" rx="12" fill="#f0fdf4" stroke="#22c55e" stroke-width="1.5"/>
+  <text x="637" y="537" font-size="15" font-weight="700" fill="#15803d">Production checklist</text>
+  <g font-size="13" fill="#334155">
+    <text x="637" y="564">Schema check in CI. No silent breaking changes.</text>
+    <text x="637" y="588">Persisted queries for trusted clients.</text>
+    <text x="637" y="612">Trace resolvers and DB queries. Count queries.</text>
+    <text x="637" y="636">Log operation name and hash, not secrets.</text>
+    <text x="637" y="660">Deprecate fields before removing them.</text>
+  </g>
+</svg>

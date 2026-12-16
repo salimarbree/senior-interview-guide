@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="570" viewBox="0 0 1200 570" font-family="Arial, Helvetica, sans-serif">
+  <style>
+    @keyframes h0 { 0%, 23.0% { opacity: 1; } 25.0%, 100% { opacity: 0; } }
+    .h0 { animation: h0 8s linear infinite; }
+    @keyframes h1 { 0%, 25.0% { opacity: 0; } 27.0%, 48.0% { opacity: 1; } 50.0%, 100% { opacity: 0; } }
+    .h1 { animation: h1 8s linear infinite; }
+    @keyframes h2 { 0%, 50.0% { opacity: 0; } 52.0%, 73.0% { opacity: 1; } 75.0%, 100% { opacity: 0; } }
+    .h2 { animation: h2 8s linear infinite; }
+    @keyframes h3 { 0%, 75.0% { opacity: 0; } 77.0%, 98.0% { opacity: 1; } 100.0%, 100% { opacity: 0; } }
+    .h3 { animation: h3 8s linear infinite; }
+  </style>
+  <rect width="1200" height="570" fill="#ffffff"/>
+  <text x="40" y="46" font-size="21" font-weight="700" fill="#0f172a">Animated: Q1. What is the GIL, and how does it affect concurrency?</text>
+  <rect x="40" y="76" width="1120" height="124" rx="12" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+  <text x="62" y="102" font-size="12" font-weight="700" fill="#2563eb">SHORT ANSWER</text>
+  <text x="62" y="132" font-size="14.5" fill="#0f172a">The Global Interpreter Lock lets only one thread run Python bytecode at a time. Threads are good for I/O-bound</text>
+  <text x="62" y="154" font-size="14.5" fill="#0f172a">work because the lock is released during I/O. CPU-bound work needs multiprocessing or native code that releases</text>
+  <text x="62" y="176" font-size="14.5" fill="#0f172a">the lock.</text>
+  <rect x="40" y="226" width="262" height="246" rx="12" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+  <circle cx="74" cy="258" r="16" fill="#1d4ed8"/>
+  <text x="74" y="263" font-size="14" font-weight="700" fill="#ffffff" text-anchor="middle">1</text>
+  <text x="56" y="300" font-size="13" fill="#1e293b">The GIL protects CPython's</text>
+    <text x="56" y="321" font-size="13" fill="#1e293b">internal objects (reference</text>
+    <text x="56" y="342" font-size="13" fill="#1e293b">counts, dicts). It is an</text>
+    <text x="56" y="363" font-size="13" fill="#1e293b">implementation detail of</text>
+    <text x="56" y="384" font-size="13" fill="#1e293b">CPython, not a language rule.</text>
+  <rect class="h0" x="36" y="222" width="270" height="254" rx="14" fill="none" stroke="#f59e0b" stroke-width="3"/>
+  <rect x="326" y="226" width="262" height="246" rx="12" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.5"/>
+  <circle cx="360" cy="258" r="16" fill="#6d28d9"/>
+  <text x="360" y="263" font-size="14" font-weight="700" fill="#ffffff" text-anchor="middle">2</text>
+  <text x="342" y="300" font-size="13" fill="#1e293b">Threads fit I/O: HTTP calls, DB</text>
+    <text x="342" y="321" font-size="13" fill="#1e293b">queries, file reads. Each</text>
+    <text x="342" y="342" font-size="13" fill="#1e293b">blocked thread releases the GIL</text>
+    <text x="342" y="363" font-size="13" fill="#1e293b">while it waits on the OS.</text>
+  <rect class="h1" x="322" y="222" width="270" height="254" rx="14" fill="none" stroke="#f59e0b" stroke-width="3"/>
+  <rect x="612" y="226" width="262" height="246" rx="12" fill="#fff7ed" stroke="#ea580c" stroke-width="1.5"/>
+  <circle cx="646" cy="258" r="16" fill="#c2410c"/>
+  <text x="646" y="263" font-size="14" font-weight="700" fill="#ffffff" text-anchor="middle">3</text>
+  <text x="628" y="300" font-size="13" fill="#1e293b">CPU work options:</text>
+    <text x="628" y="321" font-size="13" fill="#1e293b">multiprocessing,</text>
+    <text x="628" y="342" font-size="13" fill="#1e293b">concurrent.futures.ProcessPoolExecutor,</text>
+    <text x="628" y="363" font-size="13" fill="#1e293b">C extensions (NumPy releases the</text>
+    <text x="628" y="384" font-size="13" fill="#1e293b">GIL), or separate services.</text>
+  <rect class="h2" x="608" y="222" width="270" height="254" rx="14" fill="none" stroke="#f59e0b" stroke-width="3"/>
+  <rect x="898" y="226" width="262" height="246" rx="12" fill="#ecfdf5" stroke="#16a34a" stroke-width="1.5"/>
+  <circle cx="932" cy="258" r="16" fill="#15803d"/>
+  <text x="932" y="263" font-size="14" font-weight="700" fill="#ffffff" text-anchor="middle">4</text>
+  <text x="914" y="300" font-size="13" fill="#1e293b">Python 3.13+ ships an</text>
+    <text x="914" y="321" font-size="13" fill="#1e293b">experimental free-threaded build</text>
+    <text x="914" y="342" font-size="13" fill="#1e293b">with no GIL. It is not the</text>
+    <text x="914" y="363" font-size="13" fill="#1e293b">default and many extensions are</text>
+    <text x="914" y="384" font-size="13" fill="#1e293b">not ready. Be careful about</text>
+    <text x="914" y="405" font-size="13" fill="#1e293b">claiming it is solved.</text>
+  <rect class="h3" x="894" y="222" width="270" height="254" rx="14" fill="none" stroke="#f59e0b" stroke-width="3"/>
+  <line x1="40" y1="502" x2="1160" y2="502" stroke="#cbd5e1" stroke-width="3"/>
+  <circle r="7" fill="#2563eb">
+    <animateMotion dur="8s" repeatCount="indefinite" calcMode="linear" path="M40,502 L1160,502"/>
+  </circle>
+  <rect x="40" y="524" width="1120" height="26" fill="#ffffff"/>
+  <text x="40" y="542" font-size="12" fill="#64748b">Loops by itself. Each card is one key point. Read the full answer in the section above.</text>
+</svg>

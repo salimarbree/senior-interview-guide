@@ -1,0 +1,133 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="620" viewBox="0 0 1200 620" font-family="Arial, Helvetica, sans-serif">
+  <style>
+    .b-ok { animation: b_ok 10s linear infinite; }
+    .b-fail { opacity: 0; animation: b_fail 10s linear infinite; }
+    .b-ghost { opacity: 0; animation: b_ghost 10s linear infinite; }
+    .d-pod { opacity: 0; animation: d_pod 10s linear infinite; }
+    @keyframes b_ok {
+      0%, 26% { opacity: 1; }
+      30%, 88% { opacity: 0; }
+      93%, 100% { opacity: 1; }
+    }
+    @keyframes b_fail {
+      0%, 26% { opacity: 0; }
+      30%, 44% { opacity: 1; }
+      49%, 100% { opacity: 0; }
+    }
+    @keyframes b_ghost {
+      0%, 47% { opacity: 0; }
+      52%, 87% { opacity: 0.55; }
+      92%, 100% { opacity: 0; }
+    }
+    @keyframes d_pod {
+      0%, 46% { opacity: 0; }
+      53%, 88% { opacity: 1; }
+      94%, 100% { opacity: 0; }
+    }
+    .loop-ring { animation: loopring 1.8s ease-in-out infinite; }
+    @keyframes loopring {
+      0%, 100% { opacity: 0.25; }
+      50% { opacity: 1; }
+    }
+  </style>
+  <rect width="1200" height="620" fill="#ffffff"/>
+  <text x="40" y="48" font-size="26" font-weight="700" fill="#0f172a">Animated: Kubernetes replaces a failed Pod</text>
+  <text x="40" y="76" font-size="15" fill="#475569">You ask for 3 Pods. A controller keeps watching, comparing, and fixing the difference.</text>
+
+  <!-- Left control path -->
+  <rect x="40" y="110" width="320" height="120" rx="10" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+  <text x="60" y="142" font-size="15" font-weight="700" fill="#1d4ed8">Deployment</text>
+  <text x="60" y="166" font-size="13" fill="#334155">desired state: replicas: 3</text>
+  <text x="60" y="188" font-size="13" fill="#334155">rolling update settings</text>
+
+  <line x1="200" y1="230" x2="200" y2="270" stroke="#64748b" stroke-width="2.5"/>
+  <polygon points="193,268 207,268 200,280" fill="#64748b"/>
+
+  <rect x="40" y="282" width="320" height="100" rx="10" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.5"/>
+  <text x="60" y="314" font-size="15" font-weight="700" fill="#6d28d9">ReplicaSet</text>
+  <text x="60" y="338" font-size="13" fill="#334155">asks for 3 Pods</text>
+  <text x="60" y="360" font-size="13" fill="#334155">gives each Pod a name</text>
+
+  <line x1="200" y1="382" x2="200" y2="420" stroke="#64748b" stroke-width="2.5"/>
+  <polygon points="193,418 207,418 200,430" fill="#64748b"/>
+
+  <rect x="40" y="432" width="320" height="128" rx="10" fill="#fffbeb" stroke="#d97706" stroke-width="1.5"/>
+  <rect class="loop-ring" x="34" y="426" width="332" height="140" rx="14" fill="none" stroke="#f59e0b" stroke-width="3"/>
+  <text x="60" y="462" font-size="15" font-weight="700" fill="#92400e">Controller loop</text>
+  <text x="60" y="488" font-size="13" fill="#334155">1. watch current state</text>
+  <text x="60" y="510" font-size="13" fill="#334155">2. compare with desired state</text>
+  <text x="60" y="532" font-size="13" fill="#334155">3. create or delete a Pod</text>
+
+  <!-- Pods panel -->
+  <rect x="390" y="110" width="770" height="360" rx="12" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5"/>
+  <text x="414" y="142" font-size="15" font-weight="700" fill="#0f172a">Pods (kubelet runs them on nodes)</text>
+
+  <!-- Pod A -->
+  <g>
+    <rect x="420" y="180" width="170" height="215" rx="10" fill="#ffffff" stroke="#22c55e" stroke-width="1.5"/>
+    <circle cx="505" cy="240" r="32" fill="#dcfce7" stroke="#22c55e" stroke-width="1.5"/>
+    <text x="505" y="246" font-size="13" font-weight="700" fill="#15803d" text-anchor="middle">Pod</text>
+    <text x="505" y="304" font-size="13" font-weight="700" fill="#0f172a" text-anchor="middle">api-a</text>
+    <text x="505" y="330" font-size="13" font-weight="700" fill="#15803d" text-anchor="middle">Running</text>
+    <text x="505" y="356" font-size="12" fill="#475569" text-anchor="middle">Ready 1/1</text>
+    <text x="505" y="378" font-size="12" fill="#475569" text-anchor="middle">node-1</text>
+  </g>
+
+  <!-- Pod B: normal -->
+  <g class="b-ok">
+    <rect x="610" y="180" width="170" height="215" rx="10" fill="#ffffff" stroke="#22c55e" stroke-width="1.5"/>
+    <circle cx="695" cy="240" r="32" fill="#dcfce7" stroke="#22c55e" stroke-width="1.5"/>
+    <text x="695" y="246" font-size="13" font-weight="700" fill="#15803d" text-anchor="middle">Pod</text>
+    <text x="695" y="304" font-size="13" font-weight="700" fill="#0f172a" text-anchor="middle">api-b</text>
+    <text x="695" y="330" font-size="13" font-weight="700" fill="#15803d" text-anchor="middle">Running</text>
+    <text x="695" y="356" font-size="12" fill="#475569" text-anchor="middle">Ready 1/1</text>
+    <text x="695" y="378" font-size="12" fill="#475569" text-anchor="middle">node-1</text>
+  </g>
+
+  <!-- Pod B: failed -->
+  <g class="b-fail">
+    <rect x="610" y="180" width="170" height="215" rx="10" fill="#ffffff" stroke="#ef4444" stroke-width="2"/>
+    <circle cx="695" cy="240" r="32" fill="#fee2e2" stroke="#ef4444" stroke-width="1.5"/>
+    <text x="695" y="246" font-size="13" font-weight="700" fill="#b91c1c" text-anchor="middle">Pod</text>
+    <text x="695" y="304" font-size="13" font-weight="700" fill="#0f172a" text-anchor="middle">api-b</text>
+    <text x="695" y="330" font-size="13" font-weight="700" fill="#b91c1c" text-anchor="middle">CrashLoopBackOff</text>
+    <text x="695" y="356" font-size="12" fill="#475569" text-anchor="middle">exit code 1</text>
+    <text x="695" y="378" font-size="12" fill="#475569" text-anchor="middle">restart failed</text>
+  </g>
+
+  <!-- Pod B: ghost -->
+  <g class="b-ghost">
+    <rect x="610" y="180" width="170" height="215" rx="10" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="6 4"/>
+    <text x="695" y="270" font-size="13" font-weight="700" fill="#64748b" text-anchor="middle">api-b</text>
+    <text x="695" y="296" font-size="12.5" fill="#64748b" text-anchor="middle">terminated</text>
+    <text x="695" y="320" font-size="12" fill="#64748b" text-anchor="middle">pod deleted</text>
+  </g>
+
+  <!-- Pod C -->
+  <g>
+    <rect x="800" y="180" width="170" height="215" rx="10" fill="#ffffff" stroke="#22c55e" stroke-width="1.5"/>
+    <circle cx="885" cy="240" r="32" fill="#dcfce7" stroke="#22c55e" stroke-width="1.5"/>
+    <text x="885" y="246" font-size="13" font-weight="700" fill="#15803d" text-anchor="middle">Pod</text>
+    <text x="885" y="304" font-size="13" font-weight="700" fill="#0f172a" text-anchor="middle">api-c</text>
+    <text x="885" y="330" font-size="13" font-weight="700" fill="#15803d" text-anchor="middle">Running</text>
+    <text x="885" y="356" font-size="12" fill="#475569" text-anchor="middle">Ready 1/1</text>
+    <text x="885" y="378" font-size="12" fill="#475569" text-anchor="middle">node-2</text>
+  </g>
+
+  <!-- Pod D: replacement -->
+  <g class="d-pod">
+    <rect x="990" y="180" width="150" height="215" rx="10" fill="#ffffff" stroke="#22c55e" stroke-width="2"/>
+    <circle cx="1065" cy="240" r="32" fill="#dcfce7" stroke="#22c55e" stroke-width="1.5"/>
+    <text x="1065" y="246" font-size="13" font-weight="700" fill="#15803d" text-anchor="middle">NEW</text>
+    <text x="1065" y="304" font-size="13" font-weight="700" fill="#0f172a" text-anchor="middle">api-d</text>
+    <text x="1065" y="330" font-size="13" font-weight="700" fill="#15803d" text-anchor="middle">Running</text>
+    <text x="1065" y="356" font-size="12" fill="#475569" text-anchor="middle">Ready 1/1</text>
+    <text x="1065" y="378" font-size="12" fill="#475569" text-anchor="middle">node-2</text>
+  </g>
+
+  <!-- Bottom bar -->
+  <rect x="390" y="492" width="770" height="88" rx="10" fill="#fffbeb" stroke="#d97706" stroke-width="1.5"/>
+  <text x="414" y="522" font-size="14.5" font-weight="700" fill="#92400e">What the loop does</text>
+  <text x="414" y="548" font-size="13" fill="#334155">Desired = 3, actual = 2. The controller creates a new Pod with a new name. It does not restart the old one.</text>
+  <text x="414" y="570" font-size="13" fill="#334155">The Service sends traffic only to Ready Pods. A failed Pod is removed from its endpoints.</text>
+</svg>

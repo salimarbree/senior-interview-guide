@@ -1,0 +1,126 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="440" viewBox="0 0 1200 440" font-family="Arial, Helvetica, sans-serif">
+  <style>
+    .bbox { animation: bbox 12s linear infinite; }
+    .bslow { animation: bslow 12s linear infinite; }
+    .bok { animation: bok 12s linear infinite; }
+    .closed { animation: closed 12s linear infinite; }
+    .open { animation: open 12s linear infinite; }
+    .half { animation: half 12s linear infinite; }
+    .to { animation: to 12s linear infinite; }
+    .ff { animation: ff 12s linear infinite; }
+    @keyframes bbox { 0%, 14% { fill: #f0fdf4; } 16%, 62% { fill: #fef2f2; } 65%, 100% { fill: #f0fdf4; } }
+    @keyframes bslow { 0%, 14% { opacity: 0; } 16%, 62% { opacity: 1; } 65%, 100% { opacity: 0; } }
+    @keyframes bok { 0%, 13% { opacity: 1; } 15%, 63% { opacity: 0; } 66%, 100% { opacity: 1; } }
+    @keyframes closed { 0%, 44% { opacity: 1; } 46%, 81% { opacity: 0; } 83%, 100% { opacity: 1; } }
+    @keyframes open { 0%, 44% { opacity: 0; } 46%, 63% { opacity: 1; } 65%, 100% { opacity: 0; } }
+    @keyframes half { 0%, 63% { opacity: 0; } 65%, 80% { opacity: 1; } 82%, 100% { opacity: 0; } }
+    @keyframes to { 0%, 20% { opacity: 0; } 22%, 25% { opacity: 1; } 28%, 30% { opacity: 0; } 32%, 35% { opacity: 1; } 38%, 40% { opacity: 0; } 42%, 45% { opacity: 1; } 47%, 100% { opacity: 0; } }
+    @keyframes ff { 0%, 45% { opacity: 0; } 47%, 60% { opacity: 1; } 62%, 100% { opacity: 0; } }
+  </style>
+  <rect width="1200" height="440" fill="#ffffff"/>
+  <text x="40" y="42" font-size="26" font-weight="700" fill="#0f172a">Animated: timeout, retry, and circuit breaker</text>
+  <text x="40" y="68" font-size="15" fill="#475569">A slow service gets a timeout. Retries wait longer each time. After many failures, the circuit opens and calls fail fast.</text>
+
+  <!-- Client -->
+  <rect x="50" y="230" width="170" height="100" rx="12" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+  <text x="135" y="266" font-size="15" font-weight="700" fill="#1d4ed8" text-anchor="middle">Client</text>
+  <text x="135" y="294" font-size="12.5" fill="#334155" text-anchor="middle">calls Service A</text>
+
+  <!-- Service A -->
+  <rect x="310" y="220" width="200" height="120" rx="12" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.5"/>
+  <text x="410" y="252" font-size="15" font-weight="700" fill="#6d28d9" text-anchor="middle">Service A</text>
+  <g class="closed">
+    <rect x="335" y="278" width="150" height="32" rx="16" fill="#dcfce7" stroke="#22c55e" stroke-width="1.5"/>
+    <text x="410" y="299" font-size="12" font-weight="700" fill="#166534" text-anchor="middle">breaker: closed</text>
+  </g>
+  <g class="open">
+    <rect x="335" y="278" width="150" height="32" rx="16" fill="#fee2e2" stroke="#ef4444" stroke-width="1.5"/>
+    <text x="410" y="299" font-size="12" font-weight="700" fill="#b91c1c" text-anchor="middle">breaker: open</text>
+  </g>
+  <g class="half">
+    <rect x="335" y="278" width="150" height="32" rx="16" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/>
+    <text x="410" y="299" font-size="12" font-weight="700" fill="#92400e" text-anchor="middle">breaker: half-open</text>
+  </g>
+
+  <!-- Service B -->
+  <rect class="bbox" x="760" y="230" width="230" height="110" rx="12" fill="#f0fdf4" stroke="#16a34a" stroke-width="1.5"/>
+  <text x="875" y="266" font-size="15" font-weight="700" fill="#334155" text-anchor="middle">Service B</text>
+  <text class="bok" x="875" y="296" font-size="13" font-weight="700" fill="#15803d" text-anchor="middle">healthy</text>
+  <text class="bslow" x="875" y="296" font-size="13" font-weight="700" fill="#b91c1c" text-anchor="middle">slow / error</text>
+
+  <!-- Connectors -->
+  <line x1="220" y1="270" x2="306" y2="270" stroke="#94a3b8" stroke-width="1.5"/>
+  <line x1="510" y1="270" x2="756" y2="270" stroke="#94a3b8" stroke-width="1.5"/>
+  <text x="633" y="306" font-size="12" fill="#64748b" text-anchor="middle">retry backoff: 1s, 2s, 4s</text>
+
+  <g class="to">
+    <rect x="575" y="214" width="140" height="30" rx="15" fill="#fee2e2" stroke="#ef4444" stroke-width="1.5"/>
+    <text x="645" y="234" font-size="12.5" font-weight="700" fill="#b91c1c" text-anchor="middle">timeout</text>
+  </g>
+  <g class="ff">
+    <rect x="210" y="160" width="170" height="32" rx="16" fill="#fee2e2" stroke="#ef4444" stroke-width="1.5"/>
+    <text x="295" y="181" font-size="12.5" font-weight="700" fill="#b91c1c" text-anchor="middle">fail fast (503)</text>
+  </g>
+
+  <!-- Normal call 1 -->
+  <circle r="6.5" fill="#2563eb">
+    <animateMotion dur="12s" repeatCount="indefinite" calcMode="linear" path="M220,270 L306,270" keyPoints="0;0;1;1" keyTimes="0;0.015;0.045;1"/>
+    <animate attributeName="opacity" dur="12s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.011;0.019;0.041;0.049;1"/>
+  </circle>
+  <circle r="6.5" fill="#16a34a">
+    <animateMotion dur="12s" repeatCount="indefinite" calcMode="linear" path="M510,270 L756,270" keyPoints="0;0;1;1" keyTimes="0;0.05;0.09;1"/>
+    <animate attributeName="opacity" dur="12s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.046;0.054;0.086;0.094;1"/>
+  </circle>
+  <circle r="6.5" fill="#16a34a">
+    <animateMotion dur="12s" repeatCount="indefinite" calcMode="linear" path="M756,285 L514,285" keyPoints="0;0;1;1" keyTimes="0;0.10;0.14;1"/>
+    <animate attributeName="opacity" dur="12s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.096;0.104;0.136;0.144;1"/>
+  </circle>
+
+  <!-- Failing attempts -->
+  <circle r="6.5" fill="#dc2626">
+    <animateMotion dur="12s" repeatCount="indefinite" calcMode="linear" path="M510,270 L750,270" keyPoints="0;0;1;1" keyTimes="0;0.16;0.205;1"/>
+    <animate attributeName="opacity" dur="12s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.156;0.164;0.201;0.209;1"/>
+  </circle>
+  <circle r="6.5" fill="#dc2626">
+    <animateMotion dur="12s" repeatCount="indefinite" calcMode="linear" path="M510,270 L750,270" keyPoints="0;0;1;1" keyTimes="0;0.26;0.305;1"/>
+    <animate attributeName="opacity" dur="12s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.256;0.264;0.301;0.309;1"/>
+  </circle>
+  <circle r="6.5" fill="#dc2626">
+    <animateMotion dur="12s" repeatCount="indefinite" calcMode="linear" path="M510,270 L750,270" keyPoints="0;0;1;1" keyTimes="0;0.36;0.405;1"/>
+    <animate attributeName="opacity" dur="12s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.356;0.364;0.401;0.409;1"/>
+  </circle>
+
+  <!-- Open: fail fast -->
+  <circle r="6.5" fill="#2563eb">
+    <animateMotion dur="12s" repeatCount="indefinite" calcMode="linear" path="M220,285 L306,285" keyPoints="0;0;1;1" keyTimes="0;0.48;0.51;1"/>
+    <animate attributeName="opacity" dur="12s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.476;0.484;0.506;0.514;1"/>
+  </circle>
+  <circle r="6.5" fill="#dc2626">
+    <animateMotion dur="12s" repeatCount="indefinite" calcMode="linear" path="M306,300 L224,300" keyPoints="0;0;1;1" keyTimes="0;0.53;0.57;1"/>
+    <animate attributeName="opacity" dur="12s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.526;0.534;0.566;0.574;1"/>
+  </circle>
+
+  <!-- Half-open trial -->
+  <circle r="6.5" fill="#2563eb">
+    <animateMotion dur="12s" repeatCount="indefinite" calcMode="linear" path="M510,270 L756,270" keyPoints="0;0;1;1" keyTimes="0;0.66;0.70;1"/>
+    <animate attributeName="opacity" dur="12s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.656;0.664;0.696;0.704;1"/>
+  </circle>
+  <circle r="6.5" fill="#16a34a">
+    <animateMotion dur="12s" repeatCount="indefinite" calcMode="linear" path="M756,285 L514,285" keyPoints="0;0;1;1" keyTimes="0;0.72;0.76;1"/>
+    <animate attributeName="opacity" dur="12s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.716;0.724;0.756;0.764;1"/>
+  </circle>
+
+  <!-- Closed again -->
+  <circle r="6.5" fill="#2563eb">
+    <animateMotion dur="12s" repeatCount="indefinite" calcMode="linear" path="M220,270 L306,270" keyPoints="0;0;1;1" keyTimes="0;0.84;0.87;1"/>
+    <animate attributeName="opacity" dur="12s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.836;0.844;0.866;0.874;1"/>
+  </circle>
+  <circle r="6.5" fill="#16a34a">
+    <animateMotion dur="12s" repeatCount="indefinite" calcMode="linear" path="M510,270 L756,270" keyPoints="0;0;1;1" keyTimes="0;0.88;0.915;1"/>
+    <animate attributeName="opacity" dur="12s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.876;0.884;0.911;0.919;1"/>
+  </circle>
+  <circle r="6.5" fill="#16a34a">
+    <animateMotion dur="12s" repeatCount="indefinite" calcMode="linear" path="M756,285 L514,285" keyPoints="0;0;1;1" keyTimes="0;0.925;0.965;1"/>
+    <animate attributeName="opacity" dur="12s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.921;0.929;0.961;0.969;1"/>
+  </circle>
+</svg>

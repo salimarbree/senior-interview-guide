@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="580" viewBox="0 0 1200 580" font-family="Arial, Helvetica, sans-serif">
+  <style>
+    .s1, .s2, .s3, .s4 { fill: none; stroke: #f59e0b; stroke-width: 3; }
+    .s1 { animation: s1 9s linear infinite; }
+    .s2 { animation: s2 9s linear infinite; }
+    .s3 { animation: s3 9s linear infinite; }
+    .s4 { animation: s4 9s linear infinite; }
+    @keyframes s1 { 0%, 2% { opacity: 0; } 4%, 14% { opacity: 1; } 17%, 100% { opacity: 0; } }
+    @keyframes s2 { 0%, 15% { opacity: 0; } 18%, 32% { opacity: 1; } 35%, 100% { opacity: 0; } }
+    @keyframes s3 { 0%, 33% { opacity: 0; } 36%, 52% { opacity: 1; } 55%, 100% { opacity: 0; } }
+    @keyframes s4 { 0%, 53% { opacity: 0; } 56%, 82% { opacity: 1; } 86%, 100% { opacity: 0; } }
+  </style>
+  <rect width="1200" height="580" fill="#ffffff"/>
+  <text x="40" y="42" font-size="26" font-weight="700" fill="#0f172a">Animated: full table scan vs index lookup</text>
+  <text x="40" y="68" font-size="15" fill="#475569">A full scan reads every row. An index finds the row in a few steps.</text>
+
+  <!-- Full scan -->
+  <text x="60" y="118" font-size="14.5" font-weight="700" fill="#334155">Without an index: full table scan</text>
+  <rect x="60" y="145" width="320" height="34" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+  <text x="76" y="167" font-size="13" fill="#334155">row 1</text>
+  <rect x="60" y="181" width="320" height="34" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+  <text x="76" y="203" font-size="13" fill="#334155">row 2</text>
+  <rect x="60" y="217" width="320" height="34" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+  <text x="76" y="239" font-size="13" fill="#334155">row 3</text>
+  <rect x="60" y="253" width="320" height="34" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+  <text x="76" y="275" font-size="13" fill="#334155">row 4</text>
+  <rect x="60" y="289" width="320" height="34" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+  <text x="76" y="311" font-size="13" fill="#334155">row 5</text>
+  <rect x="60" y="325" width="320" height="34" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+  <text x="76" y="347" font-size="13" fill="#334155">row 6</text>
+  <rect x="60" y="361" width="320" height="34" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+  <text x="76" y="383" font-size="13" fill="#334155">row 7: Ada</text>
+  <rect x="60" y="397" width="320" height="34" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+  <text x="76" y="419" font-size="13" fill="#334155">row 8</text>
+  <rect x="60" y="433" width="320" height="34" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+  <text x="76" y="455" font-size="13" fill="#334155">row 9</text>
+  <rect x="56" y="141" width="328" height="42" rx="8" fill="none" stroke="#ef4444" stroke-width="3">
+    <animateTransform attributeName="transform" type="translate" from="0 0" to="0 288" dur="9s" repeatCount="indefinite"/>
+  </rect>
+  <text x="60" y="505" font-size="12.5" font-weight="700" fill="#b91c1c">Reads every row. Slow on big tables.</text>
+
+  <!-- Index lookup -->
+  <text x="700" y="118" font-size="14.5" font-weight="700" fill="#334155">With an index (B-tree) on email</text>
+  <line x1="900" y1="194" x2="805" y2="235" stroke="#94a3b8" stroke-width="1.5"/>
+  <line x1="900" y1="194" x2="995" y2="235" stroke="#94a3b8" stroke-width="1.5"/>
+  <path d="M995,279 L995,298 L900,298 L900,320" fill="none" stroke="#94a3b8" stroke-width="1.5"/>
+  <line x1="900" y1="364" x2="900" y2="405" stroke="#94a3b8" stroke-width="1.5"/>
+  <rect x="810" y="150" width="180" height="44" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+  <text x="900" y="178" font-size="13" font-weight="700" fill="#1d4ed8" text-anchor="middle">root: m..z?</text>
+  <rect x="730" y="235" width="150" height="44" rx="8" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5"/>
+  <text x="805" y="263" font-size="13" fill="#334155" text-anchor="middle">a..l</text>
+  <rect x="920" y="235" width="150" height="44" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+  <text x="995" y="263" font-size="13" font-weight="700" fill="#1d4ed8" text-anchor="middle">m..z</text>
+  <rect x="810" y="320" width="180" height="44" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+  <text x="900" y="348" font-size="12.5" font-weight="700" fill="#1d4ed8" text-anchor="middle">leaf: id=42 → row 7</text>
+  <rect x="790" y="405" width="220" height="44" rx="8" fill="#dcfce7" stroke="#22c55e" stroke-width="1.5"/>
+  <text x="900" y="433" font-size="13.5" font-weight="700" fill="#166534" text-anchor="middle">row 7: Ada</text>
+  <rect class="s1" x="806" y="146" width="188" height="52" rx="12"/>
+  <rect class="s2" x="916" y="231" width="158" height="52" rx="12"/>
+  <rect class="s3" x="806" y="316" width="188" height="52" rx="12"/>
+  <rect class="s4" x="786" y="401" width="228" height="52" rx="12"/>
+  <text x="700" y="505" font-size="12.5" font-weight="700" fill="#15803d">3 index steps, then one row. Fast at any table size.</text>
+</svg>

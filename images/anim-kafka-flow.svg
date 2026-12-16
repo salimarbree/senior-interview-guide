@@ -1,0 +1,153 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="600" viewBox="0 0 1200 600" font-family="Arial, Helvetica, sans-serif">
+  <style>
+    .prod { animation: prod 12s linear infinite; }
+    .m1 { animation: m1 12s linear infinite; }
+    .m2 { animation: m2 12s linear infinite; }
+    .m3 { animation: m3 12s linear infinite; }
+    .m4 { animation: m4 12s linear infinite; }
+    .m5 { animation: m5 12s linear infinite; }
+    .m6 { animation: m6 12s linear infinite; }
+    .o1 { animation: o1 12s linear infinite; }
+    .o2 { animation: o2 12s linear infinite; }
+    .o3 { animation: o3 12s linear infinite; }
+    @keyframes prod { 0%, 3% { opacity: 0.4; } 5%, 9% { opacity: 1; } 12%, 100% { opacity: 0.4; } }
+    @keyframes m1 { 0%, 6.6% { opacity: 0; } 7.2%, 95.5% { opacity: 1; } 98.5%, 100% { opacity: 0; } }
+    @keyframes m2 { 0%, 10.6% { opacity: 0; } 11.2%, 95.5% { opacity: 1; } 98.5%, 100% { opacity: 0; } }
+    @keyframes m3 { 0%, 14.6% { opacity: 0; } 15.2%, 95.5% { opacity: 1; } 98.5%, 100% { opacity: 0; } }
+    @keyframes m4 { 0%, 18.6% { opacity: 0; } 19.2%, 95.5% { opacity: 1; } 98.5%, 100% { opacity: 0; } }
+    @keyframes m5 { 0%, 22.6% { opacity: 0; } 23.2%, 95.5% { opacity: 1; } 98.5%, 100% { opacity: 0; } }
+    @keyframes m6 { 0%, 26.6% { opacity: 0; } 27.2%, 95.5% { opacity: 1; } 98.5%, 100% { opacity: 0; } }
+    @keyframes o1 { 0%, 43% { opacity: 0; } 45%, 52% { opacity: 1; } 54%, 100% { opacity: 0; } }
+    @keyframes o2 { 0%, 53% { opacity: 0; } 55%, 62% { opacity: 1; } 64%, 100% { opacity: 0; } }
+    @keyframes o3 { 0%, 63% { opacity: 0; } 65%, 72% { opacity: 1; } 74%, 100% { opacity: 0; } }
+  </style>
+  <rect width="1200" height="600" fill="#ffffff"/>
+  <text x="40" y="42" font-size="26" font-weight="700" fill="#0f172a">Animated: Kafka producer, partitions, and consumer group</text>
+  <text x="40" y="68" font-size="15" fill="#475569">A key hashes to one partition. Messages stay in order there. Consumers read in parallel and commit offsets.</text>
+
+  <!-- Producer -->
+  <rect class="prod" x="50" y="165" width="212" height="110" rx="12" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+  <text x="156" y="200" font-size="15" font-weight="700" fill="#1d4ed8" text-anchor="middle">Producer</text>
+  <text x="156" y="226" font-size="12.5" fill="#334155" text-anchor="middle">send(key, value)</text>
+  <text x="156" y="252" font-size="12" fill="#475569" text-anchor="middle">key → hash → partition</text>
+
+  <!-- Topic container -->
+  <rect x="330" y="110" width="530" height="330" rx="12" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5"/>
+  <text x="595" y="138" font-size="15" font-weight="700" fill="#334155" text-anchor="middle">Topic: orders (3 partitions)</text>
+
+  <!-- Partition rows -->
+  <rect x="350" y="155" width="490" height="76" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+  <text x="382" y="198" font-size="15" font-weight="700" fill="#334155" text-anchor="middle">P0</text>
+  <rect x="420" y="169" width="92" height="48" rx="6" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>
+  <rect x="520" y="169" width="92" height="48" rx="6" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>
+  <rect x="620" y="169" width="92" height="48" rx="6" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>
+  <rect x="720" y="169" width="92" height="48" rx="6" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>
+
+  <rect x="350" y="245" width="490" height="76" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+  <text x="382" y="288" font-size="15" font-weight="700" fill="#334155" text-anchor="middle">P1</text>
+  <rect x="420" y="259" width="92" height="48" rx="6" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>
+  <rect x="520" y="259" width="92" height="48" rx="6" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>
+  <rect x="620" y="259" width="92" height="48" rx="6" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>
+  <rect x="720" y="259" width="92" height="48" rx="6" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>
+
+  <rect x="350" y="335" width="490" height="76" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+  <text x="382" y="378" font-size="15" font-weight="700" fill="#334155" text-anchor="middle">P2</text>
+  <rect x="420" y="349" width="92" height="48" rx="6" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>
+  <rect x="520" y="349" width="92" height="48" rx="6" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>
+  <rect x="620" y="349" width="92" height="48" rx="6" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>
+  <rect x="720" y="349" width="92" height="48" rx="6" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>
+
+  <!-- Static routes producer to partitions -->
+  <path d="M262,205 L310,205 L310,193 L344,193" fill="none" stroke="#cbd5e1" stroke-width="1.5"/>
+  <path d="M262,220 L310,220 L310,283 L344,283" fill="none" stroke="#cbd5e1" stroke-width="1.5"/>
+  <path d="M262,235 L310,235 L310,373 L344,373" fill="none" stroke="#cbd5e1" stroke-width="1.5"/>
+
+  <!-- Consumer group -->
+  <rect x="900" y="110" width="260" height="330" rx="12" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5"/>
+  <text x="1030" y="140" font-size="14.5" font-weight="700" fill="#334155" text-anchor="middle">Consumer group A</text>
+  <rect x="920" y="175" width="220" height="64" rx="10" fill="#f0fdf4" stroke="#16a34a" stroke-width="1.5"/>
+  <text x="1030" y="202" font-size="13.5" font-weight="700" fill="#166534" text-anchor="middle">Consumer 1</text>
+  <text x="1030" y="224" font-size="12.5" fill="#334155" text-anchor="middle">reads P0</text>
+  <rect x="920" y="250" width="220" height="64" rx="10" fill="#f0fdf4" stroke="#16a34a" stroke-width="1.5"/>
+  <text x="1030" y="277" font-size="13.5" font-weight="700" fill="#166534" text-anchor="middle">Consumer 2</text>
+  <text x="1030" y="299" font-size="12.5" fill="#334155" text-anchor="middle">reads P1</text>
+  <rect x="920" y="325" width="220" height="64" rx="10" fill="#f0fdf4" stroke="#16a34a" stroke-width="1.5"/>
+  <text x="1030" y="352" font-size="13.5" font-weight="700" fill="#166534" text-anchor="middle">Consumer 3</text>
+  <text x="1030" y="374" font-size="12.5" fill="#334155" text-anchor="middle">reads P2</text>
+
+  <!-- Static connectors partitions to consumers -->
+  <path d="M840,193 L880,193 L880,207 L916,207" fill="none" stroke="#cbd5e1" stroke-width="1.5"/>
+  <path d="M840,283 L880,283 L880,282 L916,282" fill="none" stroke="#cbd5e1" stroke-width="1.5"/>
+  <path d="M840,373 L880,373 L880,357 L916,357" fill="none" stroke="#cbd5e1" stroke-width="1.5"/>
+
+  <!-- Messages landing in partitions -->
+  <g class="m1">
+    <rect x="423" y="172" width="86" height="42" rx="6" fill="#dbeafe" stroke="#2563eb" stroke-width="1.2"/>
+    <text x="466" y="198" font-size="12.5" font-weight="700" fill="#1e40af" text-anchor="middle">user-1</text>
+  </g>
+  <g class="m2">
+    <rect x="423" y="262" width="86" height="42" rx="6" fill="#dbeafe" stroke="#2563eb" stroke-width="1.2"/>
+    <text x="466" y="288" font-size="12.5" font-weight="700" fill="#1e40af" text-anchor="middle">user-42</text>
+  </g>
+  <g class="m3">
+    <rect x="523" y="172" width="86" height="42" rx="6" fill="#dbeafe" stroke="#2563eb" stroke-width="1.2"/>
+    <text x="566" y="198" font-size="12.5" font-weight="700" fill="#1e40af" text-anchor="middle">user-1</text>
+  </g>
+  <g class="m4">
+    <rect x="423" y="352" width="86" height="42" rx="6" fill="#dbeafe" stroke="#2563eb" stroke-width="1.2"/>
+    <text x="466" y="378" font-size="12.5" font-weight="700" fill="#1e40af" text-anchor="middle">user-7</text>
+  </g>
+  <g class="m5">
+    <rect x="523" y="262" width="86" height="42" rx="6" fill="#dbeafe" stroke="#2563eb" stroke-width="1.2"/>
+    <text x="566" y="288" font-size="12.5" font-weight="700" fill="#1e40af" text-anchor="middle">user-42</text>
+  </g>
+  <g class="m6">
+    <rect x="623" y="172" width="86" height="42" rx="6" fill="#dbeafe" stroke="#2563eb" stroke-width="1.2"/>
+    <text x="666" y="198" font-size="12.5" font-weight="700" fill="#1e40af" text-anchor="middle">user-1</text>
+  </g>
+
+  <!-- Offset rings advancing in P0 -->
+  <rect class="o1" x="420" y="169" width="92" height="48" rx="8" fill="none" stroke="#16a34a" stroke-width="2.5"/>
+  <rect class="o2" x="520" y="169" width="92" height="48" rx="8" fill="none" stroke="#16a34a" stroke-width="2.5"/>
+  <rect class="o3" x="620" y="169" width="92" height="48" rx="8" fill="none" stroke="#16a34a" stroke-width="2.5"/>
+
+  <!-- Producer to partition dots (12s loop) -->
+  <circle r="6" fill="#2563eb">
+    <animateMotion dur="12s" repeatCount="indefinite" calcMode="linear" path="M262,205 L310,205 L310,193 L344,193" keyPoints="0;0;1;1" keyTimes="0;0.025;0.062;1"/>
+    <animate attributeName="opacity" dur="12s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.022;0.028;0.058;0.064;1"/>
+  </circle>
+  <circle r="6" fill="#2563eb">
+    <animateMotion dur="12s" repeatCount="indefinite" calcMode="linear" path="M262,220 L310,220 L310,283 L344,283" keyPoints="0;0;1;1" keyTimes="0;0.065;0.102;1"/>
+    <animate attributeName="opacity" dur="12s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.062;0.068;0.098;0.104;1"/>
+  </circle>
+  <circle r="6" fill="#2563eb">
+    <animateMotion dur="12s" repeatCount="indefinite" calcMode="linear" path="M262,205 L310,205 L310,193 L344,193" keyPoints="0;0;1;1" keyTimes="0;0.105;0.142;1"/>
+    <animate attributeName="opacity" dur="12s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.102;0.108;0.138;0.144;1"/>
+  </circle>
+  <circle r="6" fill="#2563eb">
+    <animateMotion dur="12s" repeatCount="indefinite" calcMode="linear" path="M262,235 L310,235 L310,373 L344,373" keyPoints="0;0;1;1" keyTimes="0;0.145;0.182;1"/>
+    <animate attributeName="opacity" dur="12s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.142;0.148;0.178;0.184;1"/>
+  </circle>
+  <circle r="6" fill="#2563eb">
+    <animateMotion dur="12s" repeatCount="indefinite" calcMode="linear" path="M262,220 L310,220 L310,283 L344,283" keyPoints="0;0;1;1" keyTimes="0;0.185;0.222;1"/>
+    <animate attributeName="opacity" dur="12s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.182;0.188;0.218;0.224;1"/>
+  </circle>
+  <circle r="6" fill="#2563eb">
+    <animateMotion dur="12s" repeatCount="indefinite" calcMode="linear" path="M262,205 L310,205 L310,193 L344,193" keyPoints="0;0;1;1" keyTimes="0;0.225;0.262;1"/>
+    <animate attributeName="opacity" dur="12s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.222;0.228;0.258;0.264;1"/>
+  </circle>
+
+  <!-- Consumer read dots -->
+  <circle r="6" fill="#16a34a">
+    <animateMotion dur="12s" repeatCount="indefinite" calcMode="linear" path="M840,193 L880,193 L880,207 L916,207" keyPoints="0;0;1;1" keyTimes="0;0.46;0.52;1"/>
+    <animate attributeName="opacity" dur="12s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.456;0.464;0.516;0.524;1"/>
+  </circle>
+  <circle r="6" fill="#16a34a">
+    <animateMotion dur="12s" repeatCount="indefinite" calcMode="linear" path="M840,283 L880,283 L880,282 L916,282" keyPoints="0;0;1;1" keyTimes="0;0.54;0.60;1"/>
+    <animate attributeName="opacity" dur="12s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.536;0.544;0.596;0.604;1"/>
+  </circle>
+  <circle r="6" fill="#16a34a">
+    <animateMotion dur="12s" repeatCount="indefinite" calcMode="linear" path="M840,373 L880,373 L880,357 L916,357" keyPoints="0;0;1;1" keyTimes="0;0.62;0.68;1"/>
+    <animate attributeName="opacity" dur="12s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.616;0.624;0.676;0.684;1"/>
+  </circle>
+</svg>

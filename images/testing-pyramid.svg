@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="720" viewBox="0 0 1200 720" font-family="Arial, Helvetica, sans-serif">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#64748b"/></marker>
+  </defs>
+  <rect width="1200" height="720" fill="#ffffff"/>
+  <text x="40" y="50" font-size="26" font-weight="700" fill="#0f172a">The test pyramid and test types</text>
+  <text x="40" y="78" font-size="15" fill="#475569">Many fast unit tests at the bottom. A few slow end-to-end tests at the top.</text>
+
+  <!-- Pyramid -->
+  <polygon points="190,125 330,125 420,235 100,235" fill="#fee2e2" stroke="#ef4444" stroke-width="1.5"/>
+  <text x="215" y="178" font-size="15" font-weight="700" fill="#b91c1c">E2E</text>
+  <text x="215" y="200" font-size="12.5" fill="#334155">few, slow</text>
+
+  <polygon points="100,245 420,245 515,375 5,375 5,245 100,245" fill="#ffedd5" stroke="#f97316" stroke-width="1.5"/>
+  <polygon points="100,245 420,245 515,375 5,375" fill="#ffedd5" stroke="#f97316" stroke-width="1.5"/>
+  <text x="170" y="298" font-size="15" font-weight="700" fill="#c2410c">Integration</text>
+  <text x="170" y="320" font-size="12.5" fill="#334155">real DB, API calls</text>
+  <text x="170" y="338" font-size="12.5" fill="#334155">slower, high value</text>
+
+  <polygon points="5,385 515,385 565,525 0,525 0,385 5,385" fill="#dcfce7" stroke="#22c55e" stroke-width="1.5"/>
+  <polygon points="5,385 515,385 560,520 0,520" fill="#dcfce7" stroke="#22c55e" stroke-width="1.5"/>
+  <text x="165" y="438" font-size="15" font-weight="700" fill="#15803d">Unit tests</text>
+  <text x="165" y="460" font-size="12.5" fill="#334155">one function, no network</text>
+  <text x="165" y="478" font-size="12.5" fill="#334155">many, milliseconds each</text>
+
+  <!-- Right cards -->
+  <rect x="610" y="125" width="550" height="118" rx="10" fill="#fef2f2" stroke="#ef4444" stroke-width="1.5"/>
+  <text x="632" y="156" font-size="15" font-weight="700" fill="#b91c1c">End-to-end tests</text>
+  <text x="632" y="182" font-size="13" fill="#334155">Drive the full app like a user (browser or full API flow).</text>
+  <text x="632" y="204" font-size="13" fill="#334155">Only critical journeys: signup, login, checkout.</text>
+  <text x="632" y="226" font-size="13" fill="#334155">Failures are often environment or timing problems.</text>
+
+  <rect x="610" y="258" width="550" height="118" rx="10" fill="#fff7ed" stroke="#f97316" stroke-width="1.5"/>
+  <text x="632" y="289" font-size="15" font-weight="700" fill="#c2410c">Integration tests</text>
+  <text x="632" y="315" font-size="13" fill="#334155">App layer + real Postgres/Redis in containers.</text>
+  <text x="632" y="337" font-size="13" fill="#334155">Catches SQL, migration, wiring and serialization bugs.</text>
+  <text x="632" y="359" font-size="13" fill="#334155">Roll back a transaction per test.</text>
+
+  <rect x="610" y="391" width="550" height="118" rx="10" fill="#f0fdf4" stroke="#22c55e" stroke-width="1.5"/>
+  <text x="632" y="422" font-size="15" font-weight="700" fill="#15803d">Unit tests</text>
+  <text x="632" y="448" font-size="13" fill="#334155">One function or class. Mock only external edges.</text>
+  <text x="632" y="470" font-size="13" fill="#334155">Fast and deterministic. No real network or clock.</text>
+  <text x="632" y="492" font-size="13" fill="#334155">Test behavior through public interfaces.</text>
+
+  <!-- Arrow -->
+  <line x1="565" y1="185" x2="606" y2="185" stroke="#64748b" stroke-width="2.5" marker-end="url(#a)"/>
+  <line x1="565" y1="320" x2="606" y2="320" stroke="#64748b" stroke-width="2.5" marker-end="url(#a)"/>
+  <line x1="565" y1="450" x2="606" y2="450" stroke="#64748b" stroke-width="2.5" marker-end="url(#a)"/>
+
+  <!-- Bottom -->
+  <rect x="40" y="555" width="545" height="140" rx="12" fill="#f0fdf4" stroke="#22c55e" stroke-width="1.5"/>
+  <text x="62" y="587" font-size="15" font-weight="700" fill="#15803d">Good test checklist</text>
+  <g font-size="13" fill="#334155">
+    <text x="62" y="614">Fast, deterministic, independent, clear name.</text>
+    <text x="62" y="638">Arrange, Act, Assert. One behavior per test.</text>
+    <text x="62" y="662">Must be able to fail. Strong assertions.</text>
+    <text x="62" y="684">Bug fix first gets a failing test.</text>
+  </g>
+
+  <rect x="615" y="555" width="545" height="140" rx="12" fill="#fef2f2" stroke="#ef4444" stroke-width="1.5"/>
+  <text x="637" y="587" font-size="15" font-weight="700" fill="#b91c1c">Why tests become flaky</text>
+  <g font-size="13" fill="#334155">
+    <text x="637" y="614">Fixed sleeps, async waits, animations.</text>
+    <text x="637" y="638">Shared state, test order, random data.</text>
+    <text x="637" y="662">Real network and real time.</text>
+    <text x="637" y="684">Fix the cause. Never just re-run CI.</text>
+  </g>
+</svg>

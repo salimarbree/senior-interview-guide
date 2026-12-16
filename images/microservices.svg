@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="720" viewBox="0 0 1200 720" font-family="Arial, Helvetica, sans-serif">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#64748b"/></marker>
+  </defs>
+  <rect width="1200" height="720" fill="#ffffff"/>
+  <text x="40" y="50" font-size="26" font-weight="700" fill="#0f172a">Microservices, gRPC and service communication</text>
+  <text x="40" y="78" font-size="15" fill="#475569">A gateway routes to small services. Each service owns its data. Sync calls and async events move information.</text>
+
+  <!-- Monolith -->
+  <rect x="40" y="115" width="230" height="130" rx="10" fill="#f1f5f9" stroke="#64748b" stroke-width="1.5"/>
+  <text x="155" y="148" font-size="15" font-weight="700" fill="#0f172a" text-anchor="middle">Monolith</text>
+  <text x="155" y="174" font-size="12.5" fill="#334155" text-anchor="middle">one deploy, one DB</text>
+  <text x="155" y="196" font-size="12.5" fill="#334155" text-anchor="middle">simple, start here</text>
+  <text x="155" y="218" font-size="12.5" fill="#334155" text-anchor="middle">easy transactions</text>
+
+  <text x="312" y="140" font-size="11.5" fill="#475569" text-anchor="middle">split only</text>
+  <text x="312" y="156" font-size="11.5" fill="#475569" text-anchor="middle">with a reason</text>
+  <line x1="278" y1="186" x2="344" y2="186" stroke="#64748b" stroke-width="2.5" marker-end="url(#a)"/>
+
+  <!-- Gateway -->
+  <rect x="350" y="115" width="200" height="130" rx="10" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+  <text x="450" y="148" font-size="15" font-weight="700" fill="#1d4ed8" text-anchor="middle">API Gateway</text>
+  <text x="450" y="174" font-size="12.5" fill="#334155" text-anchor="middle">TLS, auth, rate limits</text>
+  <text x="450" y="196" font-size="12.5" fill="#334155" text-anchor="middle">routing, WAF</text>
+  <text x="450" y="218" font-size="12.5" fill="#334155" text-anchor="middle">public entry point</text>
+
+  <!-- Services -->
+  <rect x="610" y="115" width="170" height="130" rx="10" fill="#f0fdf4" stroke="#22c55e" stroke-width="1.5"/>
+  <text x="695" y="148" font-size="14" font-weight="700" fill="#15803d" text-anchor="middle">Users service</text>
+  <text x="695" y="174" font-size="12" fill="#334155" text-anchor="middle">gRPC API</text>
+  <text x="695" y="196" font-size="12" fill="#334155" text-anchor="middle">own database</text>
+  <text x="695" y="218" font-size="12" fill="#334155" text-anchor="middle">team owns it</text>
+
+  <rect x="800" y="115" width="170" height="130" rx="10" fill="#f0fdf4" stroke="#22c55e" stroke-width="1.5"/>
+  <text x="885" y="148" font-size="14" font-weight="700" fill="#15803d" text-anchor="middle">Orders service</text>
+  <text x="885" y="174" font-size="12" fill="#334155" text-anchor="middle">gRPC API</text>
+  <text x="885" y="196" font-size="12" fill="#334155" text-anchor="middle">own database</text>
+  <text x="885" y="218" font-size="12" fill="#334155" text-anchor="middle">outbox → events</text>
+
+  <rect x="990" y="115" width="170" height="130" rx="10" fill="#f0fdf4" stroke="#22c55e" stroke-width="1.5"/>
+  <text x="1075" y="148" font-size="14" font-weight="700" fill="#15803d" text-anchor="middle">Payments service</text>
+  <text x="1075" y="174" font-size="12" fill="#334155" text-anchor="middle">gRPC API</text>
+  <text x="1075" y="196" font-size="12" fill="#334155" text-anchor="middle">own database</text>
+  <text x="1075" y="218" font-size="12" fill="#334155" text-anchor="middle">idempotent keys</text>
+
+  <line x1="550" y1="180" x2="606" y2="180" stroke="#64748b" stroke-width="2.5" marker-end="url(#a)"/>
+  <line x1="780" y1="180" x2="796" y2="180" stroke="#64748b" stroke-width="2.5" marker-end="url(#a)"/>
+  <line x1="970" y1="180" x2="986" y2="180" stroke="#64748b" stroke-width="2.5" marker-end="url(#a)"/>
+
+  <!-- Event bus -->
+  <rect x="350" y="285" width="810" height="62" rx="10" fill="#fffbeb" stroke="#d97706" stroke-width="1.5"/>
+  <text x="755" y="312" font-size="14" font-weight="700" fill="#92400e" text-anchor="middle">Event bus (Kafka / SQS): order_placed, payment_captured, user_created</text>
+  <text x="755" y="334" font-size="12.5" fill="#334155" text-anchor="middle">Consumers are idempotent (dedupe by event ID). Outbox publishes events with the DB write. Retry, then DLQ.</text>
+
+  <line x1="885" y1="245" x2="885" y2="281" stroke="#64748b" stroke-width="2.5" marker-end="url(#a)"/>
+  <line x1="695" y1="281" x2="695" y2="249" stroke="#64748b" stroke-width="2.5" marker-end="url(#a)"/>
+  <line x1="1075" y1="281" x2="1075" y2="249" stroke="#64748b" stroke-width="2.5" marker-end="url(#a)"/>
+
+  <!-- gRPC note -->
+  <rect x="40" y="285" width="280" height="62" rx="10" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.5"/>
+  <text x="180" y="312" font-size="14" font-weight="700" fill="#6d28d9" text-anchor="middle">gRPC + Protobuf</text>
+  <text x="180" y="334" font-size="12.5" fill="#334155" text-anchor="middle">typed, fast, HTTP/2, streaming</text>
+
+  <!-- Bottom cards -->
+  <rect x="40" y="385" width="545" height="300" rx="12" fill="#fef2f2" stroke="#ef4444" stroke-width="1.5"/>
+  <text x="62" y="418" font-size="15" font-weight="700" fill="#b91c1c">Make remote calls safe</text>
+  <g font-size="13" fill="#334155">
+    <text x="62" y="446">Every call has a deadline (timeout).</text>
+    <text x="62" y="470">Retry only idempotent calls. Backoff + jitter. Cap 2-3 tries.</text>
+    <text x="62" y="494">Use an idempotency key for writes (pay, book, create).</text>
+    <text x="62" y="518">Circuit breaker: fail fast after N failures, probe later.</text>
+    <text x="62" y="542">Bulkhead: separate pools per dependency.</text>
+    <text x="62" y="566">Fallback: cached data or hide the feature with a message.</text>
+    <text x="62" y="590">Readiness check = can serve. Liveness = process alive.</text>
+    <text x="62" y="614">Never retry in a tight loop without limits.</text>
+    <text x="62" y="638">Add a request ID + trace ID to every call and log.</text>
+    <text x="62" y="662">Alerts: error rate, p95 latency, consumer lag.</text>
+  </g>
+
+  <rect x="615" y="385" width="545" height="300" rx="12" fill="#f0fdf4" stroke="#22c55e" stroke-width="1.5"/>
+  <text x="637" y="418" font-size="15" font-weight="700" fill="#15803d">Data and contracts</text>
+  <g font-size="13" fill="#334155">
+    <text x="637" y="446">Each service owns its data. No shared database tables.</text>
+    <text x="637" y="470">Across services use saga + compensation, not 2PC.</text>
+    <text x="637" y="494">Outbox: save data and event in one transaction.</text>
+    <text x="637" y="518">Consumers dedupe events by ID. Expect duplicates.</text>
+    <text x="637" y="542">Protobuf: never change field numbers. Reserve removed ones.</text>
+    <text x="637" y="566">Version packages (orders.v1, orders.v2). Run both while migrating.</text>
+    <text x="637" y="590">Add optional fields first. Deploy consumers before producers.</text>
+    <text x="637" y="614">Contract tests in CI (Pact or proto checks).</text>
+    <text x="637" y="638">Service identity with mTLS or short-lived tokens.</text>
+    <text x="637" y="662">One owner team, runbook, SLO per service.</text>
+  </g>
+</svg>

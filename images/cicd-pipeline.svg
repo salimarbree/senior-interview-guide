@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="600" viewBox="0 0 1200 600" font-family="Arial, Helvetica, sans-serif">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#64748b"/></marker>
+  </defs>
+  <rect width="1200" height="600" fill="#ffffff"/>
+  <text x="40" y="50" font-size="26" font-weight="700" fill="#0f172a">CI/CD Pipeline: from commit to production</text>
+  <text x="40" y="78" font-size="15" fill="#475569">Build the artifact once. Promote the same artifact through every stage. Make rollback easy.</text>
+
+  <!-- Step boxes -->
+  <g font-size="14" text-anchor="middle">
+    <rect x="40" y="110" width="200" height="150" rx="12" fill="#dbeafe" stroke="#2563eb" stroke-width="2"/>
+    <text x="140" y="150" font-size="17" font-weight="700" fill="#1e3a8a">1. Commit</text>
+    <text x="140" y="182" fill="#1e3a8a">Push / pull request</text>
+    <text x="140" y="206" fill="#334155">Review + CI trigger</text>
+
+    <rect x="275" y="110" width="200" height="150" rx="12" fill="#dcfce7" stroke="#16a34a" stroke-width="2"/>
+    <text x="375" y="150" font-size="17" font-weight="700" fill="#14532d">2. Build &amp; test</text>
+    <text x="375" y="182" fill="#14532d">Lint + unit tests</text>
+    <text x="375" y="206" fill="#334155">Fast feedback</text>
+
+    <rect x="510" y="110" width="200" height="150" rx="12" fill="#fef3c7" stroke="#d97706" stroke-width="2"/>
+    <text x="610" y="150" font-size="17" font-weight="700" fill="#78350f">3. Package</text>
+    <text x="610" y="182" fill="#78350f">Image tagged</text>
+    <text x="610" y="206" fill="#334155">with git SHA</text>
+
+    <rect x="745" y="110" width="200" height="150" rx="12" fill="#ede9fe" stroke="#7c3aed" stroke-width="2"/>
+    <text x="845" y="150" font-size="17" font-weight="700" fill="#3b0764">4. Staging</text>
+    <text x="845" y="182" fill="#3b0764">Integration tests</text>
+    <text x="845" y="206" fill="#334155">Smoke tests</text>
+
+    <rect x="980" y="110" width="200" height="150" rx="12" fill="#fee2e2" stroke="#dc2626" stroke-width="2"/>
+    <text x="1080" y="150" font-size="17" font-weight="700" fill="#7f1d1d">5. Production</text>
+    <text x="1080" y="182" fill="#7f1d1d">Canary &#8594; 100%</text>
+    <text x="1080" y="206" fill="#334155">Auto rollback</text>
+  </g>
+
+  <!-- Arrows between steps -->
+  <g stroke="#64748b" stroke-width="3" fill="none" marker-end="url(#a)">
+    <line x1="242" y1="185" x2="271" y2="185"/>
+    <line x1="477" y1="185" x2="506" y2="185"/>
+    <line x1="712" y1="185" x2="741" y2="185"/>
+    <line x1="947" y1="185" x2="976" y2="185"/>
+  </g>
+
+  <!-- Annotations -->
+  <rect x="275" y="285" width="470" height="42" rx="8" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.5"/>
+  <text x="510" y="312" font-size="14" text-anchor="middle" fill="#334155">Same artifact promoted &#8212; never rebuild per environment</text>
+  <rect x="980" y="285" width="200" height="42" rx="8" fill="#fff1f2" stroke="#fda4af" stroke-width="1.5"/>
+  <text x="1080" y="312" font-size="13.5" text-anchor="middle" fill="#9f1239">Rollback: previous version</text>
+
+  <!-- Delivery vs Deployment -->
+  <rect x="40" y="360" width="545" height="180" rx="12" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+  <text x="62" y="396" font-size="19" font-weight="700" fill="#0f172a">Continuous Delivery</text>
+  <g font-size="14.5" fill="#334155">
+    <text x="62" y="428">&#8226; Every passing build is ready to deploy.</text>
+    <text x="62" y="455">&#8226; A person approves the production deploy.</text>
+    <text x="62" y="482">&#8226; Good when releases need business approval.</text>
+  </g>
+
+  <rect x="615" y="360" width="545" height="180" rx="12" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+  <text x="637" y="396" font-size="19" font-weight="700" fill="#0f172a">Continuous Deployment</text>
+  <g font-size="14.5" fill="#334155">
+    <text x="637" y="428">&#8226; Every passing build goes to production automatically.</text>
+    <text x="637" y="455">&#8226; No person in the loop; fast releases.</text>
+    <text x="637" y="482">&#8226; Needs strong tests, canary, and auto rollback.</text>
+  </g>
+
+  <text x="600" y="576" font-size="14" font-style="italic" text-anchor="middle" fill="#64748b">A red pipeline stops the line. Fix main first.</text>
+</svg>

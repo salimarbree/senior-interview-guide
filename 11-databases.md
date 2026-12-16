@@ -1,0 +1,229 @@
+# 11. Databases for Senior Roles
+
+![Why an index makes a query fast](images/database-index.png)
+
+**Animation** (it loops by itself): a full scan reads every row. An index finds the row in three steps.
+
+![Animated: full table scan vs index lookup](images/anim-db-index.svg)
+
+**Animation** (it loops by itself): a bank transfer commits both changes, or rolls both back. Other users see the old state until commit.
+
+![Animated: ACID transaction — commit and rollback](images/anim-acid-transaction.svg)
+
+## In simple words
+
+- A transaction is all-or-nothing. That is the "A" in ACID.
+- An index is a book index for the database. It finds rows fast.
+- Read `EXPLAIN ANALYZE` to see what the database really does.
+- Replicas are read copies. They can be a little behind.
+- Test your backup restore. An untested backup is not a backup.
+- Pool connections. Set timeouts on every query.
+
+**Watch free videos:**
+- [Database indexes explained](https://www.youtube.com/results?search_query=database+indexes+explained)
+- [SQL EXPLAIN ANALYZE tutorial](https://www.youtube.com/results?search_query=sql+explain+analyze+tutorial)
+- [Database isolation levels explained](https://www.youtube.com/results?search_query=database+isolation+levels+explained)
+
+![Animated: In simple words](images/anim-sec-11-1.svg)
+
+---
+
+## Q1. Explain ACID.
+
+**Short answer:** Atomicity, Consistency, Isolation, Durability. A transaction is all-or-nothing, moves the DB between valid states, is isolated from other transactions, and survives a crash after commit.
+
+**Deep dive:**
+- **Atomicity:** implemented with a transaction log/undo log. Rollback restores the previous state.
+- **Consistency:** constraints (FK, unique, check) and application invariants hold at commit. The DB enforces some; the app enforces the rest.
+- **Isolation:** controlled by the isolation level. Most systems use MVCC to let readers and writers work concurrently.
+- **Durability:** commit is written to a durable log first (WAL in Postgres, redo log/binlog in MySQL). If `fsync` is disabled for speed, durability is weakened.
+- Durability also depends on replication: async replicas can lose recent commits on failover. Synchronous replication trades latency for safety.
+
+![Animated: Q1. Explain ACID.](images/anim-sec-11-2.svg)
+
+---
+
+## Q2. Explain isolation levels and the anomalies they prevent.
+
+| Level | Dirty read | Non-repeatable read | Phantom read | Notes |
+|-------|-----------|---------------------|--------------|-------|
+| Read uncommitted | Yes | Yes | Yes | Rarely used |
+| Read committed | No | Yes | Yes | Postgres default; statement-level snapshot |
+| Repeatable read | No | No | Possible in theory | MySQL InnoDB default; snapshot at first read |
+| Serializable | No | No | No | Detects conflicts; may abort and require retry |
+
+**Deep dive:**
+- **Dirty read:** reading uncommitted data.
+- **Non-repeatable read:** same row read twice gives different values because another transaction committed in between.
+- **Phantom read:** same range query returns new rows.
+- Write skew: two transactions read and write different rows, both commit, together they break an invariant (e.g., two doctors both go off call). Prevent with serializable isolation or explicit row locks/predicates.
+- **MVCC:** each transaction sees a snapshot. Readers do not block writers, writers do not block readers. Postgres keeps old row versions; dead tuples are cleaned by autovacuum.
+- Serializable costs throughput and can throw serialization errors. Handle them with retries. Read committed + explicit locks is common in practice.
+- Locking reads: `SELECT ... FOR UPDATE` locks the selected rows until commit.
+
+![Animated: Q2. Explain isolation levels and the anomalies they prevent.](images/anim-sec-11-3.svg)
+
+---
+
+## Q3. How do indexes work, and how do you design them?
+
+**Short answer:** A B-tree index keeps sorted keys with pointers to rows, so lookups, ranges, and sorting are fast. Index columns used in `WHERE`, `JOIN`, and `ORDER BY`. Every index slows writes and takes space.
+
+**Deep dive:**
+- B-tree supports equality, ranges, prefix matching, and sort order. Hash indexes only support equality. Full-text and vector indexes are separate types.
+- **Composite index order matters.** An index on `(user_id, created_at)` helps `WHERE user_id=?` and `WHERE user_id=? ORDER BY created_at`, but not `WHERE created_at=?` alone (leftmost prefix rule).
+- **Covering index** includes all columns needed by the query, avoiding heap fetches (Postgres `INCLUDE`).
+- **Partial index:** index only relevant rows, e.g., `WHERE status = 'active'`. Smaller and faster.
+- **Expression index:** for `LOWER(email)` or JSON fields.
+- Indexes on low-cardinality columns (boolean, status) are often not used by the planner; combine with another column.
+- Foreign key columns: Postgres does not auto-index them. Add indexes on FK columns used in joins and deletes.
+- Too many indexes slow INSERT/UPDATE and bloat storage. Drop unused indexes.
+- Concurrent index creation on live tables: `CREATE INDEX CONCURRENTLY` (cannot run inside a transaction).
+
+**Scenario — "a query got slow after data grew 10x":**
+1. Run `EXPLAIN (ANALYZE, BUFFERS)` on the real query.
+2. Look for sequential scan on a large table, bad row estimates, nested loops over large sets.
+3. Check for missing/ineffective index, functions on indexed columns that prevent index use, or implicit type casts.
+4. Update statistics (`ANALYZE`), then add the right index or rewrite the query.
+5. Verify with `EXPLAIN ANALYZE` before/after and monitor p95.
+
+![Animated: Q3. How do indexes work, and how do you design them?](images/anim-sec-11-4.svg)
+
+---
+
+## Q4. How do you read a query plan?
+
+**Short answer:** `EXPLAIN ANALYZE` shows the plan and real timings. Look for scans (Seq Scan, Index Scan), join methods (Nested Loop, Hash Join, Merge Join), estimated vs actual rows, and loops.
+
+**Deep dive:**
+- **Seq Scan:** reads the whole table. Fine on small tables, a red flag on large ones.
+- **Index Scan:** uses an index and fetches rows. **Index Only Scan:** answers from the index (needs visibility map). **Bitmap Index Scan:** combines indexes or handles many rows.
+- **Nested Loop:** fast when the outer side is tiny and inner is indexed; terrible if outer has thousands of rows and inner is a seq scan.
+- **Hash Join:** builds a hash table of the smaller relation. Good for large unsorted joins.
+- **Merge Join:** needs sorted inputs; good for large pre-sorted data.
+- **Estimate vs actual rows** far apart → stale statistics, correlation, or bad selectivity. Run `ANALYZE`.
+- High `loops` in nested loops means the child ran many times. Multiply cost by loops.
+- `BUFFERS` shows shared hits vs reads: high `read` means cache misses/IO.
+- Always test with realistic parameters, not a cold empty table.
+
+![Animated: Q4. How do you read a query plan?](images/anim-sec-11-5.svg)
+
+---
+
+## Q5. When do you normalize, and when do you denormalize?
+
+**Short answer:** Normalize to avoid duplication and update anomalies. Denormalize for read-heavy paths where joins or aggregation are too slow. Accept that denormalization adds consistency work.
+
+**Deep dive:**
+- Normal forms: 1NF (atomic values), 2NF (no partial dependency), 3NF (no transitive dependency), BCNF. In practice "3NF plus judgment".
+- Denormalize: counter columns, cached totals, duplicated display fields, precomputed rollups.
+- Keeping denormalized data correct: update in the same transaction, triggers, or a background job with reconciliation. Add a check that detects drift.
+- JSON columns are a middle ground for flexible attributes. Do not use them to avoid schema design for core queryable fields.
+- Document stores push denormalization into the data model; the trade-off is embedded data duplication and update fan-out.
+- Decide by query patterns and measurable latency, not by fashion.
+
+![Animated: Q5. When do you normalize, and when do you denormalize?](images/anim-sec-11-6.svg)
+
+---
+
+## Q6. Explain replication, failover, and replication lag.
+
+**Short answer:** A primary accepts writes and ships its log (WAL/binlog) to replicas. Replicas serve reads and stand by for failover. Asynchronous replication gives lag, so replicas can return stale data.
+
+**Deep dive:**
+- **Async replication:** primary commits immediately; replicas catch up later. Fast, durable for the primary only until failover. Data loss window on primary crash.
+- **Sync replication:** primary waits for at least one replica to confirm. Safer, higher write latency.
+- **Failover:** promote a replica when the primary fails. Needs a manager (Patroni, RDS Multi-AZ, Orchestrator) and a way to route traffic. Split-brain is the danger.
+- **Replication lag causes:** long transactions, heavy write bursts, network, replica applying serially, huge DDL, vacuum.
+- **Read-your-writes:** after a write, route that user's reads to the primary for a short time or use a monotonic token. Otherwise the UI shows stale data.
+- Read replicas help read throughput, not write throughput. Sharding/partitioning helps writes.
+- Monitor lag in seconds and bytes. Alert when it crosses a threshold for critical replicas.
+
+![Animated: Q6. Explain replication, failover, and replication lag.](images/anim-sec-11-7.svg)
+
+---
+
+## Q7. What is sharding and partitioning?
+
+**Short answer:** Partitioning splits one logical table into pieces inside one database (range, list, hash). Sharding splits data across separate databases. Both improve scale at the cost of complexity.
+
+**Deep dive:**
+- **Partitioning (Postgres declarative):** query planner prunes partitions. Good for time-series (monthly partitions) and easy data retention (drop old partition). Unique constraints must include the partition key.
+- **Sharding:** choose a key that distributes load and matches access patterns (tenant_id, user_id). Hot keys and cross-shard queries are the main problems.
+- Cross-shard joins and transactions need application logic, distributed transactions, or a redesign. Avoid if one database handles the load.
+- Resharding plan: consistent hashing or virtual shards to move data without full rehash.
+- Migrate read replicas + indexing + caching + archiving before sharding. Sharding is a last resort for most apps.
+- Archiving cold data is often the cheapest scaling win: move old rows to a cold table/storage.
+
+![Animated: Q7. What is sharding and partitioning?](images/anim-sec-11-8.svg)
+
+---
+
+## Q8. SQL vs NoSQL: how do you choose?
+
+**Short answer:** Choose by access patterns and consistency needs. Relational (Postgres/MySQL) for structured, related, transactional data. Document stores for flexible documents. Key-value for caching/sessions. Wide-column for huge write volumes. Search engines for text search.
+
+**Deep dive:**
+- **Relational:** joins, transactions, constraints, strong consistency, mature tooling. Default choice for most business apps.
+- **Document (MongoDB):** flexible schema, embedded documents, horizontal scaling. Trade-off: weak multi-document transactions historically, harder joins.
+- **Key-value (Redis, DynamoDB):** simple lookups at scale. DynamoDB adds indexes and conditional writes but requires access-pattern modeling.
+- **Wide-column (Cassandra):** high write throughput, tuning by query. Eventual consistency and manual data modeling.
+- **Search (Elasticsearch/OpenSearch):** full-text search and analytics; not the source of truth. Keep the DB authoritative and sync the index (outbox/CDC).
+- **Postgres extensions:** JSONB, full-text search, PostGIS, pgvector cover many "NoSQL" needs with one system.
+- The senior answer: do not choose a database because it is new. Match access patterns, consistency, team skills, and operational cost.
+
+![Animated: Q8. SQL vs NoSQL: how do you choose?](images/anim-sec-11-9.svg)
+
+---
+
+## Q9. How do you manage connections, pooling, and timeouts?
+
+**Short answer:** Use a connection pool in every process and a pooler (PgBouncer) in front of Postgres when there are many app instances. Set pool size relative to DB `max_connections`. Always set statement and lock timeouts.
+
+**Deep dive:**
+- Each Postgres connection is a process with memory cost. 20 replicas × 20 pool connections = 400 connections, which often exceeds limits.
+- Sizing: pool size per instance = (max_connections × 0.8) / replicas; plus reserve for admin/migrations.
+- PgBouncer transaction pooling: connections are shared between transactions. Caveats: server-side prepared statements and session settings need care.
+- Set `statement_timeout`, `lock_timeout`, `idle_in_transaction_session_timeout` to prevent stuck queries from holding resources.
+- Application timeouts must be slightly longer than DB timeouts so the app sees the error and releases resources.
+- Long transactions harm vacuum, replication, and locks. Keep them short.
+- Monitor: active connections, wait events, pool wait time.
+
+![Animated: Q9. How do you manage connections, pooling, and timeouts?](images/anim-sec-11-10.svg)
+
+---
+
+## Q10. How do you plan backups, migrations, and schema changes safely?
+
+**Short answer:** Use point-in-time recovery (WAL archiving/binlog) plus periodic full backups. Test restores. Migrations must be backward compatible, reviewed, and applied with lock-aware tools.
+
+**Deep dive:**
+- RPO/RTO: decide how much data loss and downtime is acceptable. That sets backup frequency and failover design.
+- Backup types: full + incremental + WAL/binlog streaming. Backups must be off-site and encrypted. Restore drills catch broken backups before an incident.
+- Schema migrations:
+  - Expand–contract for zero downtime.
+  - Avoid long exclusive locks: `ALTER TABLE` that rewrites a big table blocks writes.
+  - Add indexes concurrently. Add NOT NULL constraints after backfill.
+  - Run one migration at a time, with a lock timeout, and monitor.
+  - Have a rollback plan; some migrations cannot roll back without data loss.
+- Test on a production-sized copy. Measure migration duration.
+- Data retention and GDPR deletion: design for delete/anonymize requests.
+
+![Animated: Q10. How do you plan backups, migrations, and schema changes safely?](images/anim-sec-11-11.svg)
+
+---
+
+## Quick revision: top 10 database questions
+
+1. ACID and how each property is implemented
+2. Isolation levels and anomalies
+3. MVCC and vacuum
+4. B-tree index design, composite and partial indexes
+5. Reading EXPLAIN ANALYZE
+6. Normalization vs denormalization
+7. Replication lag and read-your-writes
+8. Partitioning vs sharding
+9. Connection pooling and timeouts
+10. Backups, PITR, safe migrations
+
+![Animated: Quick revision: top 10 database questions](images/anim-sec-11-12.svg)

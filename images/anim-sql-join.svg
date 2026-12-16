@@ -1,0 +1,108 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="600" viewBox="0 0 1200 600" font-family="Arial, Helvetica, sans-serif">
+  <style>
+    .r1 { animation: r1 12s linear infinite; }
+    .r2 { animation: r2 12s linear infinite; }
+    .xu { animation: xu 12s linear infinite; }
+    .xo { animation: xo 12s linear infinite; }
+    .d1 { animation: d1 12s linear infinite; }
+    .d2 { animation: d2 12s linear infinite; }
+    .p1 { animation: p1 12s linear infinite; }
+    .p2 { animation: p2 12s linear infinite; }
+    .rr1 { animation: rr1 12s linear infinite; }
+    .rr2 { animation: rr2 12s linear infinite; }
+    @keyframes r1 { 0%, 4% { opacity: 0; } 6%, 29% { opacity: 1; } 32%, 100% { opacity: 0; } }
+    @keyframes r2 { 0%, 34% { opacity: 0; } 36%, 59% { opacity: 1; } 62%, 100% { opacity: 0; } }
+    @keyframes xu { 0%, 65% { opacity: 0; } 67%, 90% { opacity: 1; } 93%, 100% { opacity: 0; } }
+    @keyframes xo { 0%, 73% { opacity: 0; } 75%, 90% { opacity: 1; } 93%, 100% { opacity: 0; } }
+    @keyframes d1 { 0%, 65% { opacity: 0; } 67%, 93% { opacity: 1; } 96%, 100% { opacity: 0; } }
+    @keyframes d2 { 0%, 73% { opacity: 0; } 75%, 93% { opacity: 1; } 96%, 100% { opacity: 0; } }
+    @keyframes p1 { 0%, 14% { opacity: 0; } 16%, 23% { opacity: 1; } 25%, 100% { opacity: 0; } }
+    @keyframes p2 { 0%, 44% { opacity: 0; } 46%, 53% { opacity: 1; } 55%, 100% { opacity: 0; } }
+    @keyframes rr1 { 0%, 29% { opacity: 0; } 31%, 95% { opacity: 1; } 97%, 100% { opacity: 0; } }
+    @keyframes rr2 { 0%, 59% { opacity: 0; } 61%, 95% { opacity: 1; } 97%, 100% { opacity: 0; } }
+  </style>
+  <rect width="1200" height="600" fill="#ffffff"/>
+  <text x="40" y="42" font-size="26" font-weight="700" fill="#0f172a">Animated: INNER JOIN matches rows by key</text>
+  <text x="40" y="68" font-size="15" fill="#475569">The join compares keys from both tables. Matched pairs go to the result. Rows with no match are dropped.</text>
+
+  <rect x="450" y="90" width="300" height="38" rx="19" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+  <text x="600" y="114" font-size="13.5" font-weight="700" fill="#334155" text-anchor="middle">ON users.id = orders.user_id</text>
+
+  <!-- Users table -->
+  <rect x="60" y="150" width="300" height="40" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+  <text x="78" y="176" font-size="14" font-weight="700" fill="#1d4ed8">users: id | name</text>
+  <rect x="60" y="190" width="300" height="48" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+  <text x="78" y="219" font-size="14" fill="#334155">id=1   name=Alice</text>
+  <rect x="60" y="238" width="300" height="48" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+  <text x="78" y="267" font-size="14" fill="#334155">id=2   name=Bob</text>
+  <rect x="60" y="286" width="300" height="48" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+  <text x="78" y="315" font-size="14" fill="#334155">id=3   name=Carol</text>
+
+  <!-- Orders table -->
+  <rect x="840" y="150" width="300" height="40" fill="#fff7ed" stroke="#ea580c" stroke-width="1.5"/>
+  <text x="858" y="176" font-size="14" font-weight="700" fill="#c2410c">orders: user_id | item</text>
+  <rect x="840" y="190" width="300" height="48" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+  <text x="858" y="219" font-size="14" fill="#334155">user_id=1   book</text>
+  <rect x="840" y="238" width="300" height="48" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+  <text x="858" y="267" font-size="14" fill="#334155">user_id=2   pen</text>
+  <rect x="840" y="286" width="300" height="48" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+  <text x="858" y="315" font-size="14" fill="#334155">user_id=4   lamp</text>
+
+  <!-- Result table -->
+  <rect x="400" y="390" width="400" height="42" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.5"/>
+  <text x="600" y="417" font-size="14" font-weight="700" fill="#6d28d9" text-anchor="middle">result (JOIN rows)</text>
+
+  <rect x="56" y="186" width="308" height="56" rx="10" class="r1" fill="none" stroke="#f59e0b" stroke-width="3"/>
+  <rect x="836" y="186" width="308" height="56" rx="10" class="r1" fill="none" stroke="#f59e0b" stroke-width="3"/>
+  <rect x="56" y="234" width="308" height="56" rx="10" class="r2" fill="none" stroke="#f59e0b" stroke-width="3"/>
+  <rect x="836" y="234" width="308" height="56" rx="10" class="r2" fill="none" stroke="#f59e0b" stroke-width="3"/>
+  <rect class="xu" x="56" y="282" width="308" height="56" rx="10" fill="none" stroke="#ef4444" stroke-width="3"/>
+  <rect class="xo" x="836" y="282" width="308" height="56" rx="10" fill="none" stroke="#ef4444" stroke-width="3"/>
+
+  <text class="d1" x="210" y="356" font-size="12.5" font-weight="700" fill="#b91c1c" text-anchor="middle">id=3 has no order → dropped</text>
+  <text class="d2" x="990" y="356" font-size="12.5" font-weight="700" fill="#b91c1c" text-anchor="middle">user_id=4 has no user → dropped</text>
+
+  <g class="p1">
+    <rect x="540" y="198" width="120" height="32" rx="16" fill="#dcfce7" stroke="#22c55e" stroke-width="2"/>
+    <text x="600" y="219" font-size="12.5" font-weight="700" fill="#166534" text-anchor="middle">MATCH id=1</text>
+  </g>
+  <g class="p2">
+    <rect x="540" y="246" width="120" height="32" rx="16" fill="#dcfce7" stroke="#22c55e" stroke-width="2"/>
+    <text x="600" y="267" font-size="12.5" font-weight="700" fill="#166534" text-anchor="middle">MATCH id=2</text>
+  </g>
+
+  <g class="rr1">
+    <rect x="400" y="432" width="400" height="44" fill="#dcfce7" stroke="#22c55e" stroke-width="1.5"/>
+    <text x="600" y="459" font-size="13.5" font-weight="700" fill="#166534" text-anchor="middle">id=1 | Alice | book</text>
+  </g>
+  <g class="rr2">
+    <rect x="400" y="476" width="400" height="44" fill="#dcfce7" stroke="#22c55e" stroke-width="1.5"/>
+    <text x="600" y="503" font-size="13.5" font-weight="700" fill="#166534" text-anchor="middle">id=2 | Bob | pen</text>
+  </g>
+
+  <!-- Moving dots (12s loop) -->
+  <circle r="6" fill="#2563eb">
+    <animateMotion dur="12s" repeatCount="indefinite" calcMode="linear" path="M364,214 L590,214" keyPoints="0;0;1;1" keyTimes="0;0.06;0.15;1"/>
+    <animate attributeName="opacity" dur="12s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.056;0.064;0.146;0.154;1"/>
+  </circle>
+  <circle r="6" fill="#ea580c">
+    <animateMotion dur="12s" repeatCount="indefinite" calcMode="linear" path="M836,214 L610,214" keyPoints="0;0;1;1" keyTimes="0;0.06;0.15;1"/>
+    <animate attributeName="opacity" dur="12s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.056;0.064;0.146;0.154;1"/>
+  </circle>
+  <circle r="6" fill="#16a34a">
+    <animateMotion dur="12s" repeatCount="indefinite" calcMode="linear" path="M600,232 L600,386" keyPoints="0;0;1;1" keyTimes="0;0.24;0.30;1"/>
+    <animate attributeName="opacity" dur="12s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.236;0.244;0.296;0.304;1"/>
+  </circle>
+  <circle r="6" fill="#2563eb">
+    <animateMotion dur="12s" repeatCount="indefinite" calcMode="linear" path="M364,262 L590,262" keyPoints="0;0;1;1" keyTimes="0;0.36;0.45;1"/>
+    <animate attributeName="opacity" dur="12s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.356;0.364;0.446;0.454;1"/>
+  </circle>
+  <circle r="6" fill="#ea580c">
+    <animateMotion dur="12s" repeatCount="indefinite" calcMode="linear" path="M836,262 L610,262" keyPoints="0;0;1;1" keyTimes="0;0.36;0.45;1"/>
+    <animate attributeName="opacity" dur="12s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.356;0.364;0.446;0.454;1"/>
+  </circle>
+  <circle r="6" fill="#16a34a">
+    <animateMotion dur="12s" repeatCount="indefinite" calcMode="linear" path="M600,280 L600,386" keyPoints="0;0;1;1" keyTimes="0;0.54;0.60;1"/>
+    <animate attributeName="opacity" dur="12s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.536;0.544;0.596;0.604;1"/>
+  </circle>
+</svg>

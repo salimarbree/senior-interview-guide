@@ -1,0 +1,120 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="600" viewBox="0 0 1200 600" font-family="Arial, Helvetica, sans-serif">
+  <style>
+    .glow { opacity: 0; animation: glow 12s linear infinite; }
+    .g0 { animation-delay: 0s; }
+    .g1 { animation-delay: 2s; }
+    .g2 { animation-delay: 4s; }
+    .g3 { animation-delay: 6s; }
+    .g4 { animation-delay: 8s; }
+    .g5 { animation-delay: 10s; }
+    @keyframes glow {
+      0%, 100% { opacity: 0; }
+      4%, 13% { opacity: 1; }
+      18%, 100% { opacity: 0; }
+    }
+    .pulse { animation: pulse 2.5s ease-in-out infinite; }
+    @keyframes pulse {
+      0%, 100% { opacity: 0.55; }
+      50% { opacity: 1; }
+    }
+  </style>
+  <rect width="1200" height="600" fill="#ffffff"/>
+  <text x="40" y="48" font-size="26" font-weight="700" fill="#0f172a">Animated: opening https://example.com</text>
+  <text x="40" y="76" font-size="15" fill="#475569">Six steps happen before you see the page. Each step must finish before the next one starts.</text>
+
+  <!-- Cards -->
+  <g>
+    <rect x="40" y="150" width="167" height="180" rx="10" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+    <rect class="glow g0" x="36" y="146" width="175" height="188" rx="12" fill="none" stroke="#f59e0b" stroke-width="4"/>
+    <circle cx="123" cy="188" r="20" fill="#2563eb"/>
+    <text x="123" y="194" font-size="15" font-weight="700" fill="#ffffff" text-anchor="middle">1</text>
+    <text x="123" y="236" font-size="14.5" font-weight="700" fill="#1d4ed8" text-anchor="middle">DNS lookup</text>
+    <text x="123" y="264" font-size="12" fill="#334155" text-anchor="middle">name → IP address</text>
+    <text x="123" y="286" font-size="12" fill="#334155" text-anchor="middle">cached by TTL</text>
+    <text x="123" y="308" font-size="12" fill="#334155" text-anchor="middle">1 RTT on a miss</text>
+  </g>
+  <g>
+    <rect x="227" y="150" width="167" height="180" rx="10" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.5"/>
+    <rect class="glow g1" x="223" y="146" width="175" height="188" rx="12" fill="none" stroke="#f59e0b" stroke-width="4"/>
+    <circle cx="310" cy="188" r="20" fill="#7c3aed"/>
+    <text x="310" y="194" font-size="15" font-weight="700" fill="#ffffff" text-anchor="middle">2</text>
+    <text x="310" y="236" font-size="14.5" font-weight="700" fill="#6d28d9" text-anchor="middle">TCP connect</text>
+    <text x="310" y="264" font-size="12" fill="#334155" text-anchor="middle">SYN, SYN-ACK, ACK</text>
+    <text x="310" y="286" font-size="12" fill="#334155" text-anchor="middle">to the server port</text>
+    <text x="310" y="308" font-size="12" fill="#334155" text-anchor="middle">1 RTT</text>
+  </g>
+  <g>
+    <rect x="414" y="150" width="167" height="180" rx="10" fill="#f0fdf4" stroke="#22c55e" stroke-width="1.5"/>
+    <rect class="glow g2" x="410" y="146" width="175" height="188" rx="12" fill="none" stroke="#f59e0b" stroke-width="4"/>
+    <circle cx="497" cy="188" r="20" fill="#22c55e"/>
+    <text x="497" y="194" font-size="15" font-weight="700" fill="#ffffff" text-anchor="middle">3</text>
+    <text x="497" y="236" font-size="14.5" font-weight="700" fill="#15803d" text-anchor="middle">TLS handshake</text>
+    <text x="497" y="264" font-size="12" fill="#334155" text-anchor="middle">check certificate</text>
+    <text x="497" y="286" font-size="12" fill="#334155" text-anchor="middle">agree on a session key</text>
+    <text x="497" y="308" font-size="12" fill="#334155" text-anchor="middle">TLS 1.3: 1 RTT</text>
+  </g>
+  <g>
+    <rect x="601" y="150" width="167" height="180" rx="10" fill="#fffbeb" stroke="#d97706" stroke-width="1.5"/>
+    <rect class="glow g3" x="597" y="146" width="175" height="188" rx="12" fill="none" stroke="#f59e0b" stroke-width="4"/>
+    <circle cx="684" cy="188" r="20" fill="#d97706"/>
+    <text x="684" y="194" font-size="15" font-weight="700" fill="#ffffff" text-anchor="middle">4</text>
+    <text x="684" y="236" font-size="14.5" font-weight="700" fill="#92400e" text-anchor="middle">HTTP request</text>
+    <text x="684" y="264" font-size="12" fill="#334155" text-anchor="middle">GET / HTTP/1.1</text>
+    <text x="684" y="286" font-size="12" fill="#334155" text-anchor="middle">headers, cookies</text>
+    <text x="684" y="308" font-size="12" fill="#334155" text-anchor="middle">sent encrypted</text>
+  </g>
+  <g>
+    <rect x="788" y="150" width="167" height="180" rx="10" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+    <rect class="glow g4" x="784" y="146" width="175" height="188" rx="12" fill="none" stroke="#f59e0b" stroke-width="4"/>
+    <circle cx="871" cy="188" r="20" fill="#2563eb"/>
+    <text x="871" y="194" font-size="15" font-weight="700" fill="#ffffff" text-anchor="middle">5</text>
+    <text x="871" y="236" font-size="14.5" font-weight="700" fill="#1d4ed8" text-anchor="middle">Server work</text>
+    <text x="871" y="264" font-size="12" fill="#334155" text-anchor="middle">CDN or proxy</text>
+    <text x="871" y="286" font-size="12" fill="#334155" text-anchor="middle">app + DB or cache</text>
+    <text x="871" y="308" font-size="12" fill="#334155" text-anchor="middle">build the response</text>
+  </g>
+  <g>
+    <rect x="975" y="150" width="167" height="180" rx="10" fill="#f0fdf4" stroke="#22c55e" stroke-width="1.5"/>
+    <rect class="glow g5" x="971" y="146" width="175" height="188" rx="12" fill="none" stroke="#f59e0b" stroke-width="4"/>
+    <circle cx="1058" cy="188" r="20" fill="#22c55e"/>
+    <text x="1058" y="194" font-size="15" font-weight="700" fill="#ffffff" text-anchor="middle">6</text>
+    <text x="1058" y="236" font-size="14.5" font-weight="700" fill="#15803d" text-anchor="middle">Response</text>
+    <text x="1058" y="264" font-size="12" fill="#334155" text-anchor="middle">status + HTML/JSON</text>
+    <text x="1058" y="286" font-size="12" fill="#334155" text-anchor="middle">browser parses it</text>
+    <text x="1058" y="308" font-size="12" fill="#334155" text-anchor="middle">more assets load</text>
+  </g>
+
+  <!-- Arrows -->
+  <g stroke="#64748b" stroke-width="2" fill="#64748b">
+    <line x1="207" y1="240" x2="219" y2="240"/><polygon points="217,234 227,240 217,246"/>
+    <line x1="394" y1="240" x2="406" y2="240"/><polygon points="404,234 414,240 404,246"/>
+    <line x1="581" y1="240" x2="593" y2="240"/><polygon points="591,234 601,240 591,246"/>
+    <line x1="768" y1="240" x2="780" y2="240"/><polygon points="778,234 788,240 778,246"/>
+    <line x1="955" y1="240" x2="967" y2="240"/><polygon points="965,234 975,240 965,246"/>
+  </g>
+
+  <!-- Progress track -->
+  <line x1="123" y1="362" x2="1058" y2="362" stroke="#e2e8f0" stroke-width="6" stroke-linecap="round"/>
+  <circle r="10" fill="#1f6feb">
+    <animateMotion dur="12s" repeatCount="indefinite" calcMode="linear" path="M123,362 L1058,362"/>
+  </circle>
+
+  <!-- Bottom cards -->
+  <rect x="40" y="405" width="545" height="155" rx="12" fill="#f0fdf4" stroke="#22c55e" stroke-width="1.5"/>
+  <text x="62" y="437" font-size="15" font-weight="700" fill="#15803d">Why later requests are faster</text>
+  <g font-size="13" fill="#334155">
+    <text x="62" y="464">DNS and TLS results are cached for some time.</text>
+    <text x="62" y="488">Keep-alive reuses the TCP and TLS connection.</text>
+    <text x="62" y="512">CDN serves static files from a nearby edge.</text>
+    <text x="62" y="536">HTTP/2 and HTTP/3 send many files in one connection.</text>
+  </g>
+
+  <rect class="pulse" x="615" y="405" width="545" height="155" rx="12" fill="#fef2f2" stroke="#ef4444" stroke-width="1.5"/>
+  <text x="637" y="437" font-size="15" font-weight="700" fill="#b91c1c">What can go wrong</text>
+  <g font-size="13" fill="#334155">
+    <text x="637" y="464">DNS fails: unknown host. Check the domain and resolver.</text>
+    <text x="637" y="488">TLS fails: expired or wrong certificate. Check the chain.</text>
+    <text x="637" y="512">502: the proxy cannot reach the app. 504: the app is too slow.</text>
+    <text x="637" y="536">Timeouts: one hop took longer than its limit.</text>
+  </g>
+</svg>

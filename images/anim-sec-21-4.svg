@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="570" viewBox="0 0 1200 570" font-family="Arial, Helvetica, sans-serif">
+  <style>
+    @keyframes h0 { 0%, 23.0% { opacity: 1; } 25.0%, 100% { opacity: 0; } }
+    .h0 { animation: h0 8s linear infinite; }
+    @keyframes h1 { 0%, 25.0% { opacity: 0; } 27.0%, 48.0% { opacity: 1; } 50.0%, 100% { opacity: 0; } }
+    .h1 { animation: h1 8s linear infinite; }
+    @keyframes h2 { 0%, 50.0% { opacity: 0; } 52.0%, 73.0% { opacity: 1; } 75.0%, 100% { opacity: 0; } }
+    .h2 { animation: h2 8s linear infinite; }
+    @keyframes h3 { 0%, 75.0% { opacity: 0; } 77.0%, 98.0% { opacity: 1; } 100.0%, 100% { opacity: 0; } }
+    .h3 { animation: h3 8s linear infinite; }
+  </style>
+  <rect width="1200" height="570" fill="#ffffff"/>
+  <text x="40" y="46" font-size="21" font-weight="700" fill="#0f172a">Animated: Q3. Which compute service do you choose: EC2, containers, or Lambda?</text>
+  <rect x="40" y="76" width="1120" height="124" rx="12" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+  <text x="62" y="102" font-size="12" font-weight="700" fill="#2563eb">SHORT ANSWER</text>
+  <text x="62" y="132" font-size="14.5" fill="#0f172a">EC2 is a full virtual machine: full control, you manage the OS. Containers (ECS/Fargate or EKS) run your Docker</text>
+  <text x="62" y="154" font-size="14.5" fill="#0f172a">image with less management. Lambda runs functions on demand with no servers and scales to zero. Pick based on</text>
+  <text x="62" y="176" font-size="14.5" fill="#0f172a">control, traffic pattern, and operating cost.</text>
+  <rect x="40" y="226" width="262" height="246" rx="12" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+  <circle cx="74" cy="258" r="16" fill="#1d4ed8"/>
+  <text x="74" y="263" font-size="14" font-weight="700" fill="#ffffff" text-anchor="middle">1</text>
+  <text x="56" y="300" font-size="13" fill="#1e293b">EC2: long-running apps, custom</text>
+    <text x="56" y="321" font-size="13" fill="#1e293b">software, GPUs, licensing,</text>
+    <text x="56" y="342" font-size="13" fill="#1e293b">legacy systems. You manage</text>
+    <text x="56" y="363" font-size="13" fill="#1e293b">patching, scaling groups, AMIs.</text>
+  <rect class="h0" x="36" y="222" width="270" height="254" rx="14" fill="none" stroke="#f59e0b" stroke-width="3"/>
+  <rect x="326" y="226" width="262" height="246" rx="12" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.5"/>
+  <circle cx="360" cy="258" r="16" fill="#6d28d9"/>
+  <text x="360" y="263" font-size="14" font-weight="700" fill="#ffffff" text-anchor="middle">2</text>
+  <text x="342" y="300" font-size="13" fill="#1e293b">ECS/Fargate: run containers</text>
+    <text x="342" y="321" font-size="13" fill="#1e293b">without managing hosts. Fargate</text>
+    <text x="342" y="342" font-size="13" fill="#1e293b">= serverless containers, pay per</text>
+    <text x="342" y="363" font-size="13" fill="#1e293b">task resource. ECS + EC2 =</text>
+    <text x="342" y="384" font-size="13" fill="#1e293b">cheaper at large steady scale,</text>
+    <text x="342" y="405" font-size="13" fill="#1e293b">more control.</text>
+  <rect class="h1" x="322" y="222" width="270" height="254" rx="14" fill="none" stroke="#f59e0b" stroke-width="3"/>
+  <rect x="612" y="226" width="262" height="246" rx="12" fill="#fff7ed" stroke="#ea580c" stroke-width="1.5"/>
+  <circle cx="646" cy="258" r="16" fill="#c2410c"/>
+  <text x="646" y="263" font-size="14" font-weight="700" fill="#ffffff" text-anchor="middle">3</text>
+  <text x="628" y="300" font-size="13" fill="#1e293b">Lambda: event-driven, short</text>
+    <text x="628" y="321" font-size="13" fill="#1e293b">tasks, unpredictable or spiky</text>
+    <text x="628" y="342" font-size="13" fill="#1e293b">traffic. Limits: max runtime (15</text>
+    <text x="628" y="363" font-size="13" fill="#1e293b">minutes), cold starts,</text>
+    <text x="628" y="384" font-size="13" fill="#1e293b">memory/CPU tied together,</text>
+    <text x="628" y="405" font-size="13" fill="#1e293b">package size. Not good for</text>
+    <text x="628" y="426" font-size="13" fill="#1e293b">long-lived…</text>
+  <rect class="h2" x="608" y="222" width="270" height="254" rx="14" fill="none" stroke="#f59e0b" stroke-width="3"/>
+  <rect x="898" y="226" width="262" height="246" rx="12" fill="#ecfdf5" stroke="#16a34a" stroke-width="1.5"/>
+  <circle cx="932" cy="258" r="16" fill="#15803d"/>
+  <text x="932" y="263" font-size="14" font-weight="700" fill="#ffffff" text-anchor="middle">4</text>
+  <text x="914" y="300" font-size="13" fill="#1e293b">Choose the smallest platform</text>
+    <text x="914" y="321" font-size="13" fill="#1e293b">that fits the workload and the</text>
+    <text x="914" y="342" font-size="13" fill="#1e293b">team's skills. Fewer moving</text>
+    <text x="914" y="363" font-size="13" fill="#1e293b">parts is a feature.</text>
+  <rect class="h3" x="894" y="222" width="270" height="254" rx="14" fill="none" stroke="#f59e0b" stroke-width="3"/>
+  <line x1="40" y1="502" x2="1160" y2="502" stroke="#cbd5e1" stroke-width="3"/>
+  <circle r="7" fill="#2563eb">
+    <animateMotion dur="8s" repeatCount="indefinite" calcMode="linear" path="M40,502 L1160,502"/>
+  </circle>
+  <rect x="40" y="524" width="1120" height="26" fill="#ffffff"/>
+  <text x="40" y="542" font-size="12" fill="#64748b">Loops by itself. Each card is one key point. Read the full answer in the section above.</text>
+</svg>

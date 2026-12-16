@@ -1,0 +1,105 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="740" viewBox="0 0 1200 740" font-family="Arial, Helvetica, sans-serif">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#64748b"/></marker>
+  </defs>
+  <rect width="1200" height="740" fill="#ffffff"/>
+  <text x="40" y="50" font-size="26" font-weight="700" fill="#0f172a">A simple scalable web architecture</text>
+  <text x="40" y="78" font-size="15" fill="#475569">Start simple: one app and one database. Add a component only when you can name the limit it fixes.</text>
+
+  <!-- Row 1 -->
+  <rect x="40" y="125" width="140" height="110" rx="10" fill="#f1f5f9" stroke="#64748b" stroke-width="1.5"/>
+  <text x="110" y="172" font-size="14.5" font-weight="700" fill="#0f172a" text-anchor="middle">Client</text>
+  <text x="110" y="196" font-size="12" fill="#334155" text-anchor="middle">browser / mobile</text>
+
+  <rect x="206" y="125" width="140" height="110" rx="10" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+  <text x="276" y="172" font-size="14.5" font-weight="700" fill="#0f172a" text-anchor="middle">CDN</text>
+  <text x="276" y="196" font-size="12" fill="#334155" text-anchor="middle">static + edge cache</text>
+
+  <rect x="372" y="125" width="160" height="110" rx="10" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+  <text x="452" y="166" font-size="14.5" font-weight="700" fill="#0f172a" text-anchor="middle">Load balancer</text>
+  <text x="452" y="190" font-size="12" fill="#334155" text-anchor="middle">TLS, health checks</text>
+  <text x="452" y="210" font-size="12" fill="#334155" text-anchor="middle">spreads traffic</text>
+
+  <rect x="558" y="125" width="200" height="110" rx="10" fill="#dcfce7" stroke="#16a34a" stroke-width="2"/>
+  <text x="658" y="166" font-size="14.5" font-weight="700" fill="#0f172a" text-anchor="middle">API instances</text>
+  <text x="658" y="190" font-size="12" fill="#334155" text-anchor="middle">stateless, 2 or more</text>
+  <text x="658" y="210" font-size="12" fill="#334155" text-anchor="middle">no local sessions or files</text>
+
+  <rect x="784" y="125" width="160" height="110" rx="10" fill="#fff7ed" stroke="#ea580c" stroke-width="1.5"/>
+  <text x="864" y="166" font-size="14.5" font-weight="700" fill="#0f172a" text-anchor="middle">Queue</text>
+  <text x="864" y="190" font-size="12" fill="#334155" text-anchor="middle">Kafka / SQS / Redis</text>
+  <text x="864" y="210" font-size="12" fill="#334155" text-anchor="middle">buffers spike traffic</text>
+
+  <rect x="970" y="125" width="160" height="110" rx="10" fill="#fff7ed" stroke="#ea580c" stroke-width="1.5"/>
+  <text x="1050" y="166" font-size="14.5" font-weight="700" fill="#0f172a" text-anchor="middle">Workers</text>
+  <text x="1050" y="190" font-size="12" fill="#334155" text-anchor="middle">slow jobs off the</text>
+  <text x="1050" y="210" font-size="12" fill="#334155" text-anchor="middle">request path</text>
+
+  <line x1="180" y1="180" x2="202" y2="180" stroke="#64748b" stroke-width="2.5" marker-end="url(#a)"/>
+  <line x1="346" y1="180" x2="368" y2="180" stroke="#64748b" stroke-width="2.5" marker-end="url(#a)"/>
+  <line x1="532" y1="180" x2="554" y2="180" stroke="#64748b" stroke-width="2.5" marker-end="url(#a)"/>
+  <line x1="758" y1="180" x2="780" y2="180" stroke="#64748b" stroke-width="2.5" marker-end="url(#a)"/>
+  <line x1="944" y1="180" x2="966" y2="180" stroke="#64748b" stroke-width="2.5" marker-end="url(#a)"/>
+
+  <!-- Row 2 -->
+  <line x1="600" y1="235" x2="440" y2="311" stroke="#64748b" stroke-width="2.5" marker-end="url(#a)"/>
+  <text x="455" y="268" font-size="11.5" fill="#475569">cache read</text>
+
+  <line x1="670" y1="235" x2="670" y2="311" stroke="#64748b" stroke-width="2.5" marker-end="url(#a)"/>
+  <text x="684" y="278" font-size="11.5" fill="#475569">read / write</text>
+
+  <rect x="40" y="315" width="230" height="120" rx="10" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5"/>
+  <text x="155" y="352" font-size="14.5" font-weight="700" fill="#0f172a" text-anchor="middle">Object storage</text>
+  <text x="155" y="378" font-size="12" fill="#334155" text-anchor="middle">uploads, backups</text>
+  <text x="155" y="398" font-size="12" fill="#334155" text-anchor="middle">not the app disk</text>
+
+  <rect x="300" y="315" width="220" height="120" rx="10" fill="#fff7ed" stroke="#ea580c" stroke-width="1.5"/>
+  <text x="410" y="352" font-size="14.5" font-weight="700" fill="#0f172a" text-anchor="middle">Redis cache</text>
+  <text x="410" y="378" font-size="12" fill="#334155" text-anchor="middle">sessions, hot data</text>
+  <text x="410" y="398" font-size="12" fill="#334155" text-anchor="middle">TTL on every key</text>
+
+  <rect x="550" y="315" width="240" height="120" rx="10" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+  <text x="670" y="352" font-size="14.5" font-weight="700" fill="#0f172a" text-anchor="middle">Primary database</text>
+  <text x="670" y="378" font-size="12" fill="#334155" text-anchor="middle">source of truth</text>
+  <text x="670" y="398" font-size="12" fill="#334155" text-anchor="middle">short transactions + indexes</text>
+
+  <line x1="790" y1="375" x2="816" y2="375" stroke="#64748b" stroke-width="2.5" marker-end="url(#a)"/>
+  <text x="803" y="362" font-size="11" fill="#475569" text-anchor="middle">copy</text>
+
+  <rect x="820" y="315" width="240" height="120" rx="10" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+  <text x="940" y="352" font-size="14.5" font-weight="700" fill="#0f172a" text-anchor="middle">Read replicas</text>
+  <text x="940" y="378" font-size="12" fill="#334155" text-anchor="middle">scale reads</text>
+  <text x="940" y="398" font-size="12" fill="#334155" text-anchor="middle">can be a little behind</text>
+
+  <!-- Rules -->
+  <rect x="40" y="475" width="355" height="150" rx="12" fill="#f0fdf4" stroke="#22c55e" stroke-width="1.5"/>
+  <text x="62" y="507" font-size="15" font-weight="700" fill="#15803d">Make it fast</text>
+  <g font-size="13.5" fill="#334155">
+    <text x="62" y="534">CDN for static files</text>
+    <text x="62" y="556">Redis cache with TTL</text>
+    <text x="62" y="578">Read replicas for reads</text>
+    <text x="62" y="600">Indexes + keyset pagination</text>
+  </g>
+
+  <rect x="422" y="475" width="355" height="150" rx="12" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+  <text x="444" y="507" font-size="15" font-weight="700" fill="#1d4ed8">Make it safe</text>
+  <g font-size="13.5" fill="#334155">
+    <text x="444" y="534">Timeouts on every call</text>
+    <text x="444" y="556">Retries with backoff + jitter</text>
+    <text x="444" y="578">Idempotency keys for writes</text>
+    <text x="444" y="600">Rate limits at the edge</text>
+  </g>
+
+  <rect x="805" y="475" width="355" height="150" rx="12" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5"/>
+  <text x="827" y="507" font-size="15" font-weight="700" fill="#0f172a">Make it visible</text>
+  <g font-size="13.5" fill="#334155">
+    <text x="827" y="534">Metrics: rate, errors, latency</text>
+    <text x="827" y="556">Structured logs + request IDs</text>
+    <text x="827" y="578">Traces across services</text>
+    <text x="827" y="600">Alerts on symptoms users feel</text>
+  </g>
+
+  <!-- Final rule -->
+  <rect x="40" y="650" width="1120" height="58" rx="10" fill="#fffbeb" stroke="#d97706" stroke-width="1.5"/>
+  <text x="62" y="685" font-size="14.5" font-weight="700" fill="#92400e">Trade-off rule: every new component adds a failure mode, a timeout, and a cost. Name the limit before you add it.</text>
+</svg>

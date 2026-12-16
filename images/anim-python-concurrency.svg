@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="560" viewBox="0 0 1200 560" font-family="Arial, Helvetica, sans-serif">
+  <rect width="1200" height="560" fill="#ffffff"/>
+  <text x="40" y="42" font-size="26" font-weight="700" fill="#0f172a">Animated: GIL, threads, asyncio, and processes</text>
+  <text x="40" y="68" font-size="15" fill="#475569">Threads take turns on one CPU core because of the GIL. Processes run CPU work on many cores at the same time.</text>
+
+  <!-- Panel A: threads -->
+  <rect x="50" y="110" width="1100" height="190" rx="12" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+  <text x="70" y="142" font-size="14.5" font-weight="700" fill="#334155">Threads + GIL: one CPU core, one CPU task at a time</text>
+  <rect x="90" y="180" width="200" height="60" rx="10" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+  <text x="190" y="216" font-size="13.5" font-weight="700" fill="#1d4ed8" text-anchor="middle">Task 1 (CPU)</text>
+  <rect x="350" y="180" width="200" height="60" rx="10" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+  <text x="450" y="216" font-size="13.5" font-weight="700" fill="#1d4ed8" text-anchor="middle">Task 2 (CPU)</text>
+  <rect x="610" y="180" width="200" height="60" rx="10" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+  <text x="710" y="216" font-size="13.5" font-weight="700" fill="#1d4ed8" text-anchor="middle">Task 3 (CPU)</text>
+  <rect x="870" y="180" width="200" height="60" rx="10" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+  <text x="970" y="216" font-size="13.5" font-weight="700" fill="#1d4ed8" text-anchor="middle">Task 4 (CPU)</text>
+  <g>
+    <rect x="84" y="174" width="212" height="72" rx="12" fill="none" stroke="#f59e0b" stroke-width="3"/>
+    <animateTransform attributeName="transform" type="translate" values="0 0;0 0;260 0;260 0;520 0;520 0;780 0;780 0" keyTimes="0;0.04;0.22;0.28;0.46;0.52;0.70;1" dur="8s" repeatCount="indefinite"/>
+  </g>
+  <text x="70" y="275" font-size="12.5" fill="#64748b">One core does Task 1, then 2, then 3, then 4. Total time = the sum of all tasks.</text>
+
+  <!-- Panel B: processes -->
+  <rect x="50" y="325" width="1100" height="195" rx="12" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+  <text x="70" y="357" font-size="14.5" font-weight="700" fill="#334155">Processes: separate memory, many CPU cores work in parallel</text>
+  <rect x="90" y="385" width="200" height="60" rx="10" fill="#f0fdf4" stroke="#16a34a" stroke-width="1.5"/>
+  <text x="190" y="421" font-size="13.5" font-weight="700" fill="#166534" text-anchor="middle">Task 1 (CPU)</text>
+  <rect x="350" y="385" width="200" height="60" rx="10" fill="#f0fdf4" stroke="#16a34a" stroke-width="1.5"/>
+  <text x="450" y="421" font-size="13.5" font-weight="700" fill="#166534" text-anchor="middle">Task 2 (CPU)</text>
+  <rect x="610" y="385" width="200" height="60" rx="10" fill="#f0fdf4" stroke="#16a34a" stroke-width="1.5"/>
+  <text x="710" y="421" font-size="13.5" font-weight="700" fill="#166534" text-anchor="middle">Task 3 (CPU)</text>
+  <rect x="870" y="385" width="200" height="60" rx="10" fill="#f0fdf4" stroke="#16a34a" stroke-width="1.5"/>
+  <text x="970" y="421" font-size="13.5" font-weight="700" fill="#166534" text-anchor="middle">Task 4 (CPU)</text>
+
+  <!-- Progress bars, revealed at the same time -->
+  <rect x="110" y="460" width="160" height="16" rx="8" fill="#16a34a"/>
+  <rect x="110" y="460" width="160" height="16" rx="8" fill="#f8fafc">
+    <animateTransform attributeName="transform" type="translate" from="0 0" to="160 0" dur="8s" repeatCount="indefinite"/>
+  </rect>
+  <rect x="370" y="460" width="160" height="16" rx="8" fill="#16a34a"/>
+  <rect x="370" y="460" width="160" height="16" rx="8" fill="#f8fafc">
+    <animateTransform attributeName="transform" type="translate" from="0 0" to="160 0" dur="8s" repeatCount="indefinite"/>
+  </rect>
+  <rect x="630" y="460" width="160" height="16" rx="8" fill="#16a34a"/>
+  <rect x="630" y="460" width="160" height="16" rx="8" fill="#f8fafc">
+    <animateTransform attributeName="transform" type="translate" from="0 0" to="160 0" dur="8s" repeatCount="indefinite"/>
+  </rect>
+  <rect x="890" y="460" width="160" height="16" rx="8" fill="#16a34a"/>
+  <rect x="890" y="460" width="160" height="16" rx="8" fill="#f8fafc">
+    <animateTransform attributeName="transform" type="translate" from="0 0" to="160 0" dur="8s" repeatCount="indefinite"/>
+  </rect>
+  <text x="70" y="505" font-size="12.5" fill="#64748b">All four tasks run on different cores at the same time. Total time = the slowest task. For I/O waits, asyncio overlaps them in one thread.</text>
+</svg>

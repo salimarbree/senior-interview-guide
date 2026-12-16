@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="740" viewBox="0 0 1200 740" font-family="Arial, Helvetica, sans-serif">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#64748b"/></marker>
+  </defs>
+  <rect width="1200" height="740" fill="#ffffff"/>
+  <text x="40" y="50" font-size="26" font-weight="700" fill="#0f172a">How a web request reaches your app</text>
+  <text x="40" y="78" font-size="15" fill="#475569">Each hop adds a timeout. A proxy timeout must be longer than the app timeout, which must be longer than the DB timeout.</text>
+
+  <!-- Row 1 -->
+  <rect x="60" y="140" width="150" height="120" rx="10" fill="#f1f5f9" stroke="#64748b" stroke-width="1.5"/>
+  <text x="135" y="184" font-size="15" font-weight="700" fill="#0f172a" text-anchor="middle">Browser</text>
+  <text x="135" y="208" font-size="12.5" fill="#334155" text-anchor="middle">sends request</text>
+  <text x="135" y="228" font-size="12.5" fill="#334155" text-anchor="middle">keeps connection</text>
+
+  <rect x="250" y="140" width="150" height="120" rx="10" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+  <text x="325" y="184" font-size="15" font-weight="700" fill="#0f172a" text-anchor="middle">DNS</text>
+  <text x="325" y="208" font-size="12.5" fill="#334155" text-anchor="middle">name to IP</text>
+  <text x="325" y="228" font-size="12.5" fill="#334155" text-anchor="middle">cached by TTL</text>
+
+  <rect x="440" y="140" width="220" height="120" rx="10" fill="#eff6ff" stroke="#2563eb" stroke-width="2"/>
+  <text x="550" y="176" font-size="15" font-weight="700" fill="#0f172a" text-anchor="middle">Nginx / load balancer</text>
+  <text x="550" y="202" font-size="12.5" fill="#334155" text-anchor="middle">TLS, static files, cache</text>
+  <text x="550" y="222" font-size="12.5" fill="#334155" text-anchor="middle">rate limit, health checks</text>
+  <text x="550" y="242" font-size="12.5" fill="#334155" text-anchor="middle">proxy_read_timeout 30s</text>
+
+  <rect x="700" y="140" width="230" height="120" rx="10" fill="#f0fdf4" stroke="#22c55e" stroke-width="1.5"/>
+  <text x="815" y="176" font-size="15" font-weight="700" fill="#0f172a" text-anchor="middle">Gunicorn / Uvicorn</text>
+  <text x="815" y="202" font-size="12.5" fill="#334155" text-anchor="middle">worker processes</text>
+  <text x="815" y="222" font-size="12.5" fill="#334155" text-anchor="middle">finish in-flight on SIGTERM</text>
+  <text x="815" y="242" font-size="12.5" fill="#334155" text-anchor="middle">worker timeout 25s</text>
+
+  <rect x="970" y="140" width="170" height="120" rx="10" fill="#f0fdf4" stroke="#22c55e" stroke-width="1.5"/>
+  <text x="1055" y="176" font-size="15" font-weight="700" fill="#0f172a" text-anchor="middle">App code</text>
+  <text x="1055" y="202" font-size="12.5" fill="#334155" text-anchor="middle">auth, routing</text>
+  <text x="1055" y="222" font-size="12.5" fill="#334155" text-anchor="middle">business logic</text>
+  <text x="1055" y="242" font-size="12.5" fill="#334155" text-anchor="middle">request ID in logs</text>
+
+  <line x1="210" y1="200" x2="246" y2="200" stroke="#64748b" stroke-width="2.5" marker-end="url(#a)"/>
+  <line x1="400" y1="200" x2="436" y2="200" stroke="#64748b" stroke-width="2.5" marker-end="url(#a)"/>
+  <line x1="660" y1="200" x2="696" y2="200" stroke="#64748b" stroke-width="2.5" marker-end="url(#a)"/>
+  <line x1="930" y1="200" x2="966" y2="200" stroke="#64748b" stroke-width="2.5" marker-end="url(#a)"/>
+
+  <text x="325" y="286" font-size="12" fill="#475569" text-anchor="middle">asks the DNS server</text>
+  <text x="550" y="286" font-size="12" fill="#475569" text-anchor="middle">TCP + TLS handshake</text>
+  <text x="815" y="286" font-size="12" fill="#475569" text-anchor="middle">HTTP keep-alive</text>
+
+  <!-- Data layer -->
+  <line x1="815" y1="260" x2="815" y2="356" stroke="#64748b" stroke-width="2.5" marker-end="url(#a)"/>
+  <text x="828" y="316" font-size="12" fill="#475569">SQL query</text>
+
+  <line x1="1055" y1="260" x2="1055" y2="356" stroke="#64748b" stroke-width="2.5" marker-end="url(#a)"/>
+  <text x="1068" y="316" font-size="12" fill="#475569">cache get/set</text>
+
+  <rect x="570" y="360" width="270" height="108" rx="10" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+  <text x="705" y="394" font-size="15" font-weight="700" fill="#0f172a" text-anchor="middle">PostgreSQL</text>
+  <text x="705" y="420" font-size="12.5" fill="#334155" text-anchor="middle">pooled connections</text>
+  <text x="705" y="440" font-size="12.5" fill="#334155" text-anchor="middle">statement_timeout 5s</text>
+  <text x="705" y="460" font-size="12.5" fill="#334155" text-anchor="middle">short transactions</text>
+
+  <rect x="920" y="360" width="250" height="108" rx="10" fill="#fff7ed" stroke="#ea580c" stroke-width="1.5"/>
+  <text x="1045" y="394" font-size="15" font-weight="700" fill="#0f172a" text-anchor="middle">Redis</text>
+  <text x="1045" y="420" font-size="12.5" fill="#334155" text-anchor="middle">cache, sessions</text>
+  <text x="1045" y="440" font-size="12.5" fill="#334155" text-anchor="middle">shared across instances</text>
+  <text x="1045" y="460" font-size="12.5" fill="#334155" text-anchor="middle">fast timeouts</text>
+
+  <!-- Response -->
+  <rect x="60" y="500" width="1080" height="60" rx="10" fill="#f1f5f9" stroke="#64748b" stroke-width="1.5"/>
+  <text x="80" y="536" font-size="14.5" fill="#0f172a"><tspan font-weight="700">Response:</tspan> app to worker to proxy to browser. Keep-alive reuses the connection, so the next request skips the handshake.</text>
+
+  <!-- Failure boxes -->
+  <rect x="60" y="585" width="520" height="125" rx="12" fill="#fef2f2" stroke="#ef4444" stroke-width="1.5"/>
+  <text x="82" y="618" font-size="16" font-weight="700" fill="#b91c1c">502 Bad Gateway</text>
+  <text x="82" y="646" font-size="13.5" fill="#334155">The proxy could not get a valid reply from the app.</text>
+  <text x="82" y="670" font-size="13.5" fill="#334155">Check: app crashed, wrong port, OOM killed,</text>
+  <text x="82" y="694" font-size="13.5" fill="#334155">bad headers, or a timeout mismatch.</text>
+
+  <rect x="620" y="585" width="520" height="125" rx="12" fill="#fff7ed" stroke="#ea580c" stroke-width="1.5"/>
+  <text x="642" y="618" font-size="16" font-weight="700" fill="#c2410c">504 Gateway Timeout</text>
+  <text x="642" y="646" font-size="13.5" fill="#334155">The app took longer than the proxy timeout.</text>
+  <text x="642" y="670" font-size="13.5" fill="#334155">Check: blocked event loop or threads, slow DB,</text>
+  <text x="642" y="694" font-size="13.5" fill="#334155">external call with no timeout, or lock waits.</text>
+</svg>

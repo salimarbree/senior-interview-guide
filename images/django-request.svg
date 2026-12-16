@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="730" viewBox="0 0 1200 730" font-family="Arial, Helvetica, sans-serif">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#64748b"/></marker>
+  </defs>
+  <rect width="1200" height="730" fill="#ffffff"/>
+  <text x="40" y="50" font-size="26" font-weight="700" fill="#0f172a">Django request lifecycle</text>
+  <text x="40" y="78" font-size="15" fill="#475569">A request passes middleware, URL routing, and a view. Keep views thin; put business logic in a service layer.</text>
+
+  <!-- Row A -->
+  <g>
+    <rect x="40" y="130" width="170" height="110" rx="10" fill="#f1f5f9" stroke="#64748b" stroke-width="1.5"/>
+    <text x="125" y="176" font-size="16" font-weight="700" fill="#0f172a" text-anchor="middle">Browser</text>
+    <text x="125" y="200" font-size="13" fill="#334155" text-anchor="middle">HTTP request</text>
+
+    <rect x="250" y="130" width="220" height="110" rx="10" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+    <text x="360" y="168" font-size="16" font-weight="700" fill="#0f172a" text-anchor="middle">Gunicorn / Uvicorn</text>
+    <text x="360" y="194" font-size="13" fill="#334155" text-anchor="middle">WSGI or ASGI server</text>
+    <text x="360" y="216" font-size="13" fill="#334155" text-anchor="middle">runs worker processes</text>
+
+    <rect x="510" y="130" width="220" height="110" rx="10" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+    <text x="620" y="168" font-size="16" font-weight="700" fill="#0f172a" text-anchor="middle">Middleware</text>
+    <text x="620" y="194" font-size="13" fill="#334155" text-anchor="middle">security, session, auth,</text>
+    <text x="620" y="216" font-size="13" fill="#334155" text-anchor="middle">CSRF, custom middleware</text>
+
+    <rect x="770" y="130" width="180" height="110" rx="10" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+    <text x="860" y="168" font-size="16" font-weight="700" fill="#0f172a" text-anchor="middle">URL resolver</text>
+    <text x="860" y="194" font-size="13" fill="#334155" text-anchor="middle">matches the path</text>
+    <text x="860" y="216" font-size="13" fill="#334155" text-anchor="middle">to a view</text>
+
+    <rect x="990" y="130" width="170" height="110" rx="10" fill="#dcfce7" stroke="#16a34a" stroke-width="2"/>
+    <text x="1075" y="168" font-size="16" font-weight="700" fill="#0f172a" text-anchor="middle">View / DRF</text>
+    <text x="1075" y="194" font-size="13" fill="#334155" text-anchor="middle">validate input</text>
+    <text x="1075" y="216" font-size="13" fill="#334155" text-anchor="middle">check permissions</text>
+  </g>
+
+  <line x1="210" y1="185" x2="246" y2="185" stroke="#64748b" stroke-width="2.5" marker-end="url(#a)"/>
+  <line x1="470" y1="185" x2="506" y2="185" stroke="#64748b" stroke-width="2.5" marker-end="url(#a)"/>
+  <line x1="730" y1="185" x2="766" y2="185" stroke="#64748b" stroke-width="2.5" marker-end="url(#a)"/>
+  <line x1="950" y1="185" x2="986" y2="185" stroke="#64748b" stroke-width="2.5" marker-end="url(#a)"/>
+
+  <!-- Row B -->
+  <line x1="1075" y1="240" x2="1075" y2="306" stroke="#64748b" stroke-width="2.5" marker-end="url(#a)"/>
+  <text x="1088" y="278" font-size="12" fill="#475569">calls</text>
+
+  <rect x="950" y="310" width="210" height="110" rx="10" fill="#f0fdf4" stroke="#22c55e" stroke-width="1.5"/>
+  <text x="1055" y="348" font-size="16" font-weight="700" fill="#0f172a" text-anchor="middle">Service layer</text>
+  <text x="1055" y="374" font-size="13" fill="#334155" text-anchor="middle">business rules</text>
+  <text x="1055" y="396" font-size="13" fill="#334155" text-anchor="middle">one function per action</text>
+
+  <line x1="946" y1="365" x2="906" y2="365" stroke="#64748b" stroke-width="2.5" marker-end="url(#a)"/>
+
+  <rect x="690" y="310" width="210" height="110" rx="10" fill="#f0fdf4" stroke="#22c55e" stroke-width="1.5"/>
+  <text x="795" y="348" font-size="16" font-weight="700" fill="#0f172a" text-anchor="middle">ORM / QuerySet</text>
+  <text x="795" y="374" font-size="13" fill="#334155" text-anchor="middle">select_related()</text>
+  <text x="795" y="396" font-size="13" fill="#334155" text-anchor="middle">prefetch_related()</text>
+
+  <line x1="686" y1="365" x2="646" y2="365" stroke="#64748b" stroke-width="2.5" marker-end="url(#a)"/>
+
+  <rect x="430" y="310" width="210" height="110" rx="10" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+  <text x="535" y="348" font-size="16" font-weight="700" fill="#0f172a" text-anchor="middle">PostgreSQL</text>
+  <text x="535" y="374" font-size="13" fill="#334155" text-anchor="middle">source of truth</text>
+  <text x="535" y="396" font-size="13" fill="#334155" text-anchor="middle">short transactions</text>
+
+  <line x1="426" y1="345" x2="386" y2="345" stroke="#64748b" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#a)"/>
+  <line x1="386" y1="385" x2="426" y2="385" stroke="#64748b" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#a)"/>
+
+  <rect x="40" y="310" width="340" height="110" rx="10" fill="#fff7ed" stroke="#ea580c" stroke-width="1.5"/>
+  <text x="62" y="348" font-size="16" font-weight="700" fill="#0f172a">Redis cache</text>
+  <text x="62" y="374" font-size="13" fill="#334155">Cache reads, never the source of truth.</text>
+  <text x="62" y="396" font-size="13" fill="#334155">Do not cache per-user or private data.</text>
+
+  <!-- Response -->
+  <rect x="40" y="460" width="1120" height="62" rx="10" fill="#f1f5f9" stroke="#64748b" stroke-width="1.5"/>
+  <text x="60" y="488" font-size="15" font-weight="700" fill="#0f172a">Response: view returns data or HTML</text>
+  <text x="60" y="510" font-size="13.5" fill="#334155">It passes middleware again in reverse order, then goes back to the browser. Use on_commit() for emails and tasks.</text>
+
+  <!-- Speed rules -->
+  <rect x="40" y="548" width="1120" height="132" rx="12" fill="#fffbeb" stroke="#d97706" stroke-width="1.5"/>
+  <text x="62" y="580" font-size="16" font-weight="700" fill="#92400e">Speed and safety rules</text>
+  <text x="62" y="608" font-size="14" fill="#334155">Thin view: call a service function. Do not put business logic in the view.</text>
+  <text x="62" y="632" font-size="14" fill="#334155">select_related() for FK joins. prefetch_related() for many-to-many and reverse links.</text>
+  <text x="62" y="656" font-size="14" fill="#334155">Wrap multi-step writes in transaction.atomic(). Lock rows with select_for_update().</text>
+</svg>

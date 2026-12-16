@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="640" viewBox="0 0 1200 640" font-family="Arial, Helvetica, sans-serif">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#64748b"/></marker>
+  </defs>
+  <rect width="1200" height="640" fill="#ffffff"/>
+  <text x="40" y="50" font-size="26" font-weight="700" fill="#0f172a">Python concurrency: pick the right tool</text>
+  <text x="40" y="78" font-size="15" fill="#475569">The GIL lets only one thread run Python code at a time. I/O releases it. Heavy CPU work needs another process.</text>
+
+  <!-- Threads -->
+  <rect x="40" y="115" width="350" height="300" rx="14" fill="#eff6ff" stroke="#2563eb" stroke-width="2"/>
+  <text x="62" y="152" font-size="19" font-weight="700" fill="#1d4ed8">Threads</text>
+  <g font-size="14" fill="#334155">
+    <text x="62" y="188">Use for: waiting on I/O</text>
+    <text x="62" y="216">HTTP calls, DB queries, files</text>
+    <text x="62" y="244">GIL is released while waiting</text>
+    <text x="62" y="272">Simple with normal sync code</text>
+  </g>
+  <rect x="62" y="300" width="306" height="90" rx="8" fill="#ffffff" stroke="#93c5fd" stroke-width="1.5"/>
+  <text x="76" y="328" font-size="13.5" font-weight="700" fill="#0f172a">Watch out</text>
+  <text x="76" y="352" font-size="13.5" fill="#334155">No CPU parallelism</text>
+  <text x="76" y="374" font-size="13.5" fill="#334155">Shared data needs locks</text>
+
+  <!-- asyncio -->
+  <rect x="425" y="115" width="350" height="300" rx="14" fill="#f0fdf4" stroke="#22c55e" stroke-width="2"/>
+  <text x="447" y="152" font-size="19" font-weight="700" fill="#15803d">asyncio</text>
+  <g font-size="14" fill="#334155">
+    <text x="447" y="188">Use for: many network calls</text>
+    <text x="447" y="216">One thread, thousands of tasks</text>
+    <text x="447" y="244">Every call must be async</text>
+    <text x="447" y="272">Low memory per task</text>
+  </g>
+  <rect x="447" y="300" width="306" height="90" rx="8" fill="#ffffff" stroke="#86efac" stroke-width="1.5"/>
+  <text x="461" y="328" font-size="13.5" font-weight="700" fill="#0f172a">Watch out</text>
+  <text x="461" y="352" font-size="13.5" fill="#334155">One blocking call stops all tasks</text>
+  <text x="461" y="374" font-size="13.5" fill="#334155">Use async drivers (httpx, asyncpg)</text>
+
+  <!-- Processes -->
+  <rect x="810" y="115" width="350" height="300" rx="14" fill="#fff7ed" stroke="#ea580c" stroke-width="2"/>
+  <text x="832" y="152" font-size="19" font-weight="700" fill="#c2410c">Processes</text>
+  <g font-size="14" fill="#334155">
+    <text x="832" y="188">Use for: heavy CPU work</text>
+    <text x="832" y="216">Each process has its own Python</text>
+    <text x="832" y="244">True parallel use of CPU cores</text>
+    <text x="832" y="272">NumPy releases the GIL too</text>
+  </g>
+  <rect x="832" y="300" width="306" height="90" rx="8" fill="#ffffff" stroke="#fdba74" stroke-width="1.5"/>
+  <text x="846" y="328" font-size="13.5" font-weight="700" fill="#0f172a">Watch out</text>
+  <text x="846" y="352" font-size="13.5" fill="#334155">More memory per process</text>
+  <text x="846" y="374" font-size="13.5" fill="#334155">Data is copied between processes</text>
+
+  <!-- Decision strip -->
+  <line x1="215" y1="415" x2="215" y2="446" stroke="#64748b" stroke-width="2.5" marker-end="url(#a)"/>
+  <line x1="600" y1="415" x2="600" y2="446" stroke="#64748b" stroke-width="2.5" marker-end="url(#a)"/>
+  <line x1="985" y1="415" x2="985" y2="446" stroke="#64748b" stroke-width="2.5" marker-end="url(#a)"/>
+
+  <rect x="40" y="450" width="545" height="150" rx="12" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5"/>
+  <text x="62" y="483" font-size="17" font-weight="700" fill="#0f172a">Waiting on I/O?</text>
+  <text x="62" y="512" font-size="14" fill="#334155">Threads for simple sync code.</text>
+  <text x="62" y="536" font-size="14" fill="#334155">asyncio for high concurrency.</text>
+  <text x="62" y="572" font-size="13" fill="#64748b">Example: API server with many open requests</text>
+
+  <rect x="615" y="450" width="545" height="150" rx="12" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5"/>
+  <text x="637" y="483" font-size="17" font-weight="700" fill="#0f172a">Heavy CPU work?</text>
+  <text x="637" y="512" font-size="14" fill="#334155">Use processes, or a native library.</text>
+  <text x="637" y="536" font-size="14" fill="#334155">Keep it out of the request path.</text>
+  <text x="637" y="572" font-size="13" fill="#64748b">Example: image resize, PDF parse, big math</text>
+</svg>

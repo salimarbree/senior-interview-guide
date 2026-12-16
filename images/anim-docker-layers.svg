@@ -1,0 +1,102 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="640" viewBox="0 0 1200 640" font-family="Arial, Helvetica, sans-serif">
+  <style>
+    .hl { opacity: 0; animation: hl 8s linear infinite; }
+    .ring { opacity: 0; animation: ring 8s linear infinite; }
+    .d0 { animation-delay: 0s; }
+    .d1 { animation-delay: 1s; }
+    .d2 { animation-delay: 2s; }
+    .d3 { animation-delay: 3s; }
+    .d4 { animation-delay: 4s; }
+    @keyframes hl {
+      0%, 100% { opacity: 0; }
+      4%, 14% { opacity: 1; }
+      20%, 100% { opacity: 0; }
+    }
+    @keyframes ring {
+      0%, 100% { opacity: 0; }
+      4%, 16% { opacity: 1; }
+      24%, 100% { opacity: 0; }
+    }
+    .cache { animation: cache 2.4s ease-in-out infinite; }
+    @keyframes cache {
+      0%, 100% { opacity: 0.7; }
+      50% { opacity: 1; }
+    }
+  </style>
+  <rect width="1200" height="640" fill="#ffffff"/>
+  <text x="40" y="48" font-size="26" font-weight="700" fill="#0f172a">Animated: building a Docker image, layer by layer</text>
+  <text x="40" y="76" font-size="15" fill="#475569">Each Dockerfile step adds a layer. Base and dependency layers come from cache when code changes.</text>
+
+  <!-- Dockerfile card -->
+  <rect x="40" y="110" width="420" height="480" rx="12" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5"/>
+  <text x="64" y="142" font-size="16" font-weight="700" fill="#0f172a">Dockerfile (myapp)</text>
+
+  <g font-family="monospace" font-size="13.5" fill="#0f172a">
+    <rect class="hl d0" x="54" y="156" width="392" height="27" rx="5" fill="#bfdbfe"/>
+    <text x="64" y="175">FROM node:20-alpine</text>
+    <rect class="hl d0" x="54" y="190" width="392" height="27" rx="5" fill="#bfdbfe"/>
+    <text x="64" y="209">WORKDIR /app</text>
+    <rect class="hl d1" x="54" y="224" width="392" height="27" rx="5" fill="#bfdbfe"/>
+    <text x="64" y="243">COPY package*.json ./</text>
+    <rect class="hl d1" x="54" y="258" width="392" height="27" rx="5" fill="#bfdbfe"/>
+    <text x="64" y="277">RUN npm ci</text>
+    <rect class="hl d2" x="54" y="292" width="392" height="27" rx="5" fill="#bfdbfe"/>
+    <text x="64" y="311">COPY . .</text>
+    <rect class="hl d3" x="54" y="326" width="392" height="27" rx="5" fill="#bfdbfe"/>
+    <text x="64" y="345">RUN npm run build</text>
+    <rect class="hl d4" x="54" y="360" width="392" height="27" rx="5" fill="#bfdbfe"/>
+    <text x="64" y="379">CMD ["node", "server.js"]</text>
+  </g>
+
+  <line x1="64" y1="412" x2="436" y2="412" stroke="#cbd5e1" stroke-width="1.5"/>
+  <text x="64" y="440" font-size="14" font-weight="700" fill="#0f172a">Why order matters</text>
+  <g font-size="13" fill="#334155">
+    <text x="64" y="466">Code changes often. Dependencies change rarely.</text>
+    <text x="64" y="490">Put stable steps first, so their layers stay cached.</text>
+    <text x="64" y="514">COPY . . before npm ci would break the cache on</text>
+    <text x="64" y="536">every code change and reinstall all packages.</text>
+    <text x="64" y="562" fill="#1d4ed8">Tip: copy only package files, then install, then copy code.</text>
+  </g>
+
+  <!-- Image layers -->
+  <rect x="490" y="110" width="670" height="480" rx="12" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5"/>
+  <text x="514" y="142" font-size="16" font-weight="700" fill="#0f172a">Image layers (read only)</text>
+
+  <!-- build layer -->
+  <rect x="520" y="170" width="450" height="66" rx="8" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.5"/>
+  <rect class="ring d3" x="520" y="170" width="450" height="66" rx="8" fill="none" stroke="#f59e0b" stroke-width="4"/>
+  <text x="538" y="198" font-size="14" font-weight="700" fill="#6d28d9">5. RUN npm run build</text>
+  <text x="538" y="220" font-size="12.5" fill="#334155">build output (dist/)</text>
+
+  <!-- source layer -->
+  <rect x="520" y="246" width="450" height="66" rx="8" fill="#fffbeb" stroke="#d97706" stroke-width="1.5"/>
+  <rect class="ring d2" x="520" y="246" width="450" height="66" rx="8" fill="none" stroke="#f59e0b" stroke-width="4"/>
+  <text x="538" y="274" font-size="14" font-weight="700" fill="#92400e">4. COPY . .</text>
+  <text x="538" y="296" font-size="12.5" fill="#334155">your source code</text>
+
+  <!-- deps layer -->
+  <rect x="520" y="322" width="450" height="66" rx="8" fill="#f0fdf4" stroke="#22c55e" stroke-width="1.5"/>
+  <rect class="ring d1" x="520" y="322" width="450" height="66" rx="8" fill="none" stroke="#f59e0b" stroke-width="4"/>
+  <text x="538" y="350" font-size="14" font-weight="700" fill="#15803d">3. COPY package.json + RUN npm ci</text>
+  <text x="538" y="372" font-size="12.5" fill="#334155">dependencies (node_modules)</text>
+
+  <!-- base layer -->
+  <rect x="520" y="398" width="450" height="66" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+  <rect class="ring d0" x="520" y="398" width="450" height="66" rx="8" fill="none" stroke="#f59e0b" stroke-width="4"/>
+  <text x="538" y="426" font-size="14" font-weight="700" fill="#1d4ed8">1-2. FROM node:20-alpine + WORKDIR</text>
+  <text x="538" y="448" font-size="12.5" fill="#334155">small OS + Node runtime</text>
+
+  <!-- cache badges -->
+  <rect class="cache" x="986" y="398" width="152" height="30" rx="15" fill="#dcfce7" stroke="#22c55e" stroke-width="1.5"/>
+  <text x="1062" y="419" font-size="12.5" font-weight="700" fill="#166534" text-anchor="middle">CACHE HIT</text>
+  <rect class="cache" x="986" y="322" width="152" height="30" rx="15" fill="#dcfce7" stroke="#22c55e" stroke-width="1.5"/>
+  <text x="1062" y="343" font-size="12.5" font-weight="700" fill="#166534" text-anchor="middle">CACHE HIT</text>
+
+  <!-- container -->
+  <rect x="520" y="488" width="538" height="54" rx="8" fill="#ecfeff" stroke="#0891b2" stroke-width="1.5"/>
+  <rect class="ring d4" x="520" y="488" width="538" height="54" rx="8" fill="none" stroke="#f59e0b" stroke-width="4"/>
+  <text x="538" y="512" font-size="14" font-weight="700" fill="#155e75">Container = these layers + one small writable layer</text>
+  <text x="538" y="532" font-size="12.5" fill="#334155">The writable layer is lost when the container is removed. Use a volume for data.</text>
+
+  <text x="520" y="570" font-size="13" fill="#475569">One image can run many containers. Layers are shared, so disk and download cost stay small.</text>
+</svg>

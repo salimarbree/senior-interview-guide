@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="600" viewBox="0 0 1200 600" font-family="Arial, Helvetica, sans-serif">
+  <style>
+    .a-old { animation: a-old 12s linear infinite; }
+    .a-new { animation: a-new 12s linear infinite; }
+    .b-old { animation: b-old 12s linear infinite; }
+    .b-new { animation: b-new 12s linear infinite; }
+    .succ { animation: succ 12s linear infinite; }
+    .fail { animation: fail 12s linear infinite; }
+    .rA { animation: rA 12s linear infinite; }
+    .rC { animation: rC 12s linear infinite; }
+    .rI { animation: rI 12s linear infinite; }
+    .rD { animation: rD 12s linear infinite; }
+    @keyframes a-old { 0%, 7% { opacity: 1; } 9%, 49% { opacity: 0; } 51%, 57% { opacity: 1; } 59%, 81% { opacity: 0; } 83%, 100% { opacity: 1; } }
+    @keyframes a-new { 0%, 7% { opacity: 0; } 9%, 49% { opacity: 1; } 51%, 57% { opacity: 0; } 59%, 81% { opacity: 1; } 83%, 100% { opacity: 0; } }
+    @keyframes b-old { 0%, 21% { opacity: 1; } 23%, 49% { opacity: 0; } 51%, 100% { opacity: 1; } }
+    @keyframes b-new { 0%, 21% { opacity: 0; } 23%, 49% { opacity: 1; } 51%, 100% { opacity: 0; } }
+    @keyframes succ { 0%, 48% { opacity: 1; } 50%, 100% { opacity: 0; } }
+    @keyframes fail { 0%, 48% { opacity: 0; } 50%, 100% { opacity: 1; } }
+    @keyframes rA { 0%, 29% { opacity: 0; } 31%, 43% { opacity: 1; } 46%, 77% { opacity: 0; } 79%, 89% { opacity: 1; } 92%, 100% { opacity: 0; } }
+    @keyframes rC { 0%, 9% { opacity: 0; } 11%, 25% { opacity: 1; } 28%, 100% { opacity: 0; } }
+    @keyframes rI { 0%, 23% { opacity: 0; } 25%, 39% { opacity: 1; } 42%, 100% { opacity: 0; } }
+    @keyframes rD { 0%, 41% { opacity: 0; } 43%, 51% { opacity: 1; } 54%, 100% { opacity: 0; } }
+  </style>
+  <rect width="1200" height="600" fill="#ffffff"/>
+  <text x="40" y="42" font-size="26" font-weight="700" fill="#0f172a">Animated: ACID transaction — commit and rollback</text>
+  <text x="40" y="68" font-size="15" fill="#475569">A transfer is all-or-nothing. Constraints hold. Other users see the old state until commit. A commit survives a crash.</text>
+
+  <!-- Accounts -->
+  <rect x="60" y="160" width="250" height="130" rx="12" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+  <text x="185" y="195" font-size="15" font-weight="700" fill="#1d4ed8" text-anchor="middle">Account A</text>
+  <text class="a-old" x="185" y="245" font-size="30" font-weight="700" fill="#1d4ed8" text-anchor="middle">100</text>
+  <text class="a-new" x="185" y="245" font-size="30" font-weight="700" fill="#1d4ed8" text-anchor="middle">80</text>
+  <text x="185" y="275" font-size="12" fill="#64748b" text-anchor="middle">balance</text>
+
+  <line x1="185" y1="290" x2="185" y2="316" stroke="#94a3b8" stroke-width="1.5"/>
+  <text x="205" y="310" font-size="12" font-weight="700" fill="#b45309">$20</text>
+
+  <rect x="60" y="320" width="250" height="130" rx="12" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+  <text x="185" y="355" font-size="15" font-weight="700" fill="#1d4ed8" text-anchor="middle">Account B</text>
+  <text class="b-old" x="185" y="405" font-size="30" font-weight="700" fill="#1d4ed8" text-anchor="middle">50</text>
+  <text class="b-new" x="185" y="405" font-size="30" font-weight="700" fill="#1d4ed8" text-anchor="middle">70</text>
+  <text x="185" y="435" font-size="12" fill="#64748b" text-anchor="middle">balance</text>
+
+  <!-- Transaction log -->
+  <rect x="380" y="140" width="380" height="320" rx="12" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+  <text x="570" y="172" font-size="14.5" font-weight="700" fill="#334155" text-anchor="middle">Transaction log</text>
+  <g class="succ">
+    <text x="570" y="212" font-size="13" fill="#334155" text-anchor="middle">BEGIN</text>
+    <text x="570" y="246" font-size="13" fill="#334155" text-anchor="middle">debit A: 100 → 80</text>
+    <text x="570" y="280" font-size="13" fill="#334155" text-anchor="middle">credit B: 50 → 70</text>
+    <text x="570" y="314" font-size="13.5" font-weight="700" fill="#15803d" text-anchor="middle">COMMIT ✓</text>
+    <text x="570" y="348" font-size="12.5" fill="#475569" text-anchor="middle">WAL fsync → durable</text>
+  </g>
+  <g class="fail">
+    <text x="570" y="212" font-size="13" fill="#334155" text-anchor="middle">BEGIN</text>
+    <text x="570" y="246" font-size="13" fill="#334155" text-anchor="middle">debit A: 100 → 80</text>
+    <text x="570" y="280" font-size="13" font-weight="700" fill="#b91c1c" text-anchor="middle">ERROR before credit</text>
+    <text x="570" y="314" font-size="13.5" font-weight="700" fill="#b91c1c" text-anchor="middle">ROLLBACK</text>
+    <text x="570" y="348" font-size="12.5" fill="#475569" text-anchor="middle">A is 100 again</text>
+  </g>
+
+  <!-- ACID boxes -->
+  <rect x="800" y="140" width="340" height="66" rx="10" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+  <text x="820" y="168" font-size="13.5" font-weight="700" fill="#1d4ed8">A — Atomicity</text>
+  <text x="820" y="190" font-size="12" fill="#334155">all steps, or none</text>
+  <rect x="800" y="218" width="340" height="66" rx="10" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.5"/>
+  <text x="820" y="246" font-size="13.5" font-weight="700" fill="#6d28d9">C — Consistency</text>
+  <text x="820" y="268" font-size="12" fill="#334155">constraints hold at commit</text>
+  <rect x="800" y="296" width="340" height="66" rx="10" fill="#fff7ed" stroke="#ea580c" stroke-width="1.5"/>
+  <text x="820" y="324" font-size="13.5" font-weight="700" fill="#c2410c">I — Isolation</text>
+  <text x="820" y="346" font-size="12" fill="#334155">others see old state until commit</text>
+  <rect x="800" y="374" width="340" height="66" rx="10" fill="#ecfdf5" stroke="#16a34a" stroke-width="1.5"/>
+  <text x="820" y="402" font-size="13.5" font-weight="700" fill="#15803d">D — Durability</text>
+  <text x="820" y="424" font-size="12" fill="#334155">commit survives a crash</text>
+
+  <rect class="rA" x="796" y="136" width="348" height="74" rx="14" fill="none" stroke="#f59e0b" stroke-width="3"/>
+  <rect class="rC" x="796" y="214" width="348" height="74" rx="14" fill="none" stroke="#f59e0b" stroke-width="3"/>
+  <rect class="rI" x="796" y="292" width="348" height="74" rx="14" fill="none" stroke="#f59e0b" stroke-width="3"/>
+  <rect class="rD" x="796" y="370" width="348" height="74" rx="14" fill="none" stroke="#f59e0b" stroke-width="3"/>
+
+  <rect x="40" y="470" width="1120" height="90" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+  <text x="60" y="498" font-size="12.5" fill="#334155">A transaction moves the database from one valid state to another.</text>
+  <text x="60" y="522" font-size="12.5" fill="#334155">The isolation level decides what other transactions can see before commit.</text>
+  <text x="60" y="546" font-size="12.5" fill="#334155">After COMMIT returns, a crash must not lose the change (WAL + fsync).</text>
+</svg>
