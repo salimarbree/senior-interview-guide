@@ -24,6 +24,38 @@
 
 ---
 
+## Easy example: One GraphQL query gets a post and its author
+
+**Short answer:** The schema defines what can be asked. Resolvers fetch each field, and DataLoader batches author lookups so there is no N+1 problem.
+
+**Step-by-step flow:**
+1. Client sends `query { post(id: 1) { title author { name } } }`.
+2. GraphQL validates the query against the schema.
+3. The post resolver loads the post by id.
+4. The author resolver uses DataLoader to batch author ids into one query.
+5. GraphQL returns the exact JSON shape the client asked for.
+
+```graphql
+query {
+  post(id: 1) {
+    title
+    author { name }
+  }
+}
+```
+
+![Animated flow: validate a GraphQL query, resolve post, batch authors, response](images/anim-easy-20.svg)
+
+**Why it works:**
+- One request gets exactly the fields the screen needs.
+- DataLoader collects many `author(id)` calls in one tick and sends one query.
+- Field-level resolvers make auth checks possible on each field.
+- In an interview: "Resolvers fetch field by field. DataLoader stops N+1."
+
+![Animated: Easy example: One GraphQL query gets a post and its author](images/anim-sec-20-15.svg)
+
+---
+
 ## Q1. GraphQL vs REST: when do you pick which?
 
 **Short answer:** GraphQL is good when clients (web, mobile, partners) need different fields and nested data, and you want one typed schema. REST is good for simple resource CRUD, large file uploads, HTTP caching by URL, and public APIs that many clients already call.
@@ -263,6 +295,134 @@ type PageInfo { hasNextPage: Boolean!, endCursor: String }
 - Document changes in a changelog and give mobile teams time: app store releases are slow.
 
 ![Animated: Q10. How do you version and evolve a GraphQL schema without breaking clients?](images/anim-sec-20-12.svg)
+
+---
+
+## Q11. How do you test a GraphQL API?
+
+**Short answer:** Send real queries and mutations to the schema and assert both `data` and `errors`. Test resolved shapes, auth, validation errors, and N+1 behavior. Test through the API, not only resolvers in isolation.
+
+**Easy example:**
+```js
+const res = await request(app).post("/graphql").send({
+  query: `query { post(id: "1") { title author { name } } }`,
+});
+
+expect(res.body.errors).toBeUndefined();
+expect(res.body.data.post.title).toBe("Hello");
+```
+
+**Deep dive:**
+- A GraphQL error often returns HTTP `200` with an `errors` array. Always check `errors`.
+- Run tests against the real schema and a test database. Mock only external APIs.
+- Test field-level auth: a user must not read another user's private fields.
+- Test invalid fields, bad arguments, and depth/cost limits.
+- Assert that DataLoader batches in one query when N+1 is a risk.
+- Use persisted queries in production tests if your server enables them.
+
+![Animated: Q11. How do you test a GraphQL API?](images/anim-sec-20-13.svg)
+
+---
+
+## Q12. What is GraphQL introspection, and should you enable it in production?
+
+**Short answer:** Introspection is a built-in query that lists the schema: types, fields, and arguments. It powers tools like GraphiQL and code generation. It also shows your API surface to attackers, so decide per audience and protect it.
+
+**Easy example:**
+```graphql
+query {
+  __schema { types { name } }
+}
+```
+
+**Deep dive:**
+- Disable full introspection for public production APIs, or allow it only behind auth.
+- Introspection is not security. Every field still needs an authorization check.
+- Code generation tools need the schema. Run them from a saved schema file in CI.
+- Depth and cost limits protect the server whether introspection is on or off.
+- Log slow or huge queries and set a timeout.
+- Some teams keep introspection on so clients can explore. That is a business choice.
+
+![Animated: Q12. What is GraphQL introspection, and should you enable it in production?](images/anim-sec-20-14.svg)
+
+---
+
+## Q13. What is a GraphQL fragment?
+
+**Short answer:** A fragment is a reusable set of fields. Define it with `fragment Name on Type` and use it with `...Name`. It removes repeated fields from queries and mutations.
+
+**Easy example:**
+```graphql
+fragment UserFields on User {
+  id
+  name
+  email
+}
+
+query GetPost {
+  post(id: 1) {
+    title
+    author { ...UserFields }
+  }
+}
+```
+
+**Deep dive:**
+- A fragment must be used on a matching type. The server rejects mismatches.
+- Fragments can include other fragments. Watch for cycles.
+- Inline fragments select fields for a union or interface member: `... on Admin { role }`.
+- Clients can colocate a fragment with the component that uses it.
+- A fragment does not bypass authorization. The server checks every field.
+- Avoid spreading one huge fragment everywhere. It fetches fields the screen may not need.
+
+![Animated: Q13. What is a GraphQL fragment?](images/anim-sec-20-18.svg)
+
+---
+
+## Q14. What are variables in GraphQL?
+
+**Short answer:** Variables pass values separately from the query text. Declare `$id: ID!` in the query, use it in arguments, and send `variables` in the JSON request. This avoids string building and lets the server cache the query document.
+
+**Easy example:**
+```graphql
+query GetPost($id: ID!) {
+  post(id: $id) { title }
+}
+```
+```json
+{
+  "query": "query GetPost($id: ID!){ post(id: $id){ title } }",
+  "variables": { "id": "1" }
+}
+```
+
+**Deep dive:**
+- `!` means the variable is required. Missing values fail validation.
+- The schema validates the type of each variable value.
+- Use default values for optional inputs: `$limit: Int = 10`.
+- Do not join variables into the query string by hand. Send them in the variables object.
+- Variables pair well with persisted queries and query allowlists.
+- In resolvers, variable values still need normal auth and business checks.
+
+![Animated: Q14. What are variables in GraphQL?](images/anim-sec-20-16.svg)
+
+---
+
+## Q15. How do you handle file uploads in GraphQL?
+
+**Short answer:** GraphQL has no built-in file type. Common options are a separate HTTP upload endpoint, or the multipart GraphQL upload spec with an `Upload` scalar. A presigned object storage URL is often the simplest and safest choice.
+
+**Easy example:** The client asks a REST endpoint for a presigned S3 URL. It uploads the file directly to S3. Then it calls the GraphQL mutation `createPost(input: { imageKey: "uploads/abc.jpg" })` with the key.
+
+**Deep dive:**
+- A separate endpoint or presigned URL avoids sending large files through the GraphQL parser.
+- Validate auth before you issue a presigned URL.
+- Check size and content type by content, not just the filename.
+- Rate limit uploads separately. File bytes are not counted by field cost limits.
+- Delete orphaned files if the later mutation fails.
+- Return only the metadata needed by the client, not internal storage paths.
+
+![Animated: Q15. How do you handle file uploads in GraphQL?](images/anim-sec-20-17.svg)
 
 ---
 

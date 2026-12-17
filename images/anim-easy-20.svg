@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="580" viewBox="0 0 1200 580" font-family="Arial, Helvetica, sans-serif">
+  <style>
+    @keyframes f0 { 0%, 18.0% { opacity: 1; } 20.0%, 100% { opacity: 0; } }
+    .f0 { animation: f0 11s linear infinite; }
+    @keyframes f1 { 0%, 20.5% { opacity: 0; } 21.5%, 38.0% { opacity: 1; } 40.0%, 100% { opacity: 0; } }
+    .f1 { animation: f1 11s linear infinite; }
+    @keyframes f2 { 0%, 40.5% { opacity: 0; } 41.5%, 58.0% { opacity: 1; } 60.0%, 100% { opacity: 0; } }
+    .f2 { animation: f2 11s linear infinite; }
+    @keyframes f3 { 0%, 60.5% { opacity: 0; } 61.5%, 78.0% { opacity: 1; } 80.0%, 100% { opacity: 0; } }
+    .f3 { animation: f3 11s linear infinite; }
+    @keyframes f4 { 0%, 80.5% { opacity: 0; } 81.5%, 98.0% { opacity: 1; } 100.0%, 100% { opacity: 0; } }
+    .f4 { animation: f4 11s linear infinite; }
+  </style>
+  <rect width="1200" height="580" fill="#ffffff"/>
+  <text x="40" y="42" font-size="25" font-weight="700" fill="#0f172a">Easy example: one GraphQL query gets a post and its author</text>
+  <text x="40" y="74" font-size="14.5" fill="#475569">The schema is the contract. Resolvers fetch each field and DataLoader batches author lookups.</text>
+
+<rect x="40.0" y="140" width="211.2" height="230" rx="12" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+  <circle cx="145.6" cy="178" r="19" fill="#1d4ed8"/>
+  <text x="145.6" y="184" font-size="15" font-weight="700" fill="#ffffff" text-anchor="middle">1</text>
+  <text x="145.6" y="222" font-size="13.5" font-weight="700" fill="#1d4ed8" text-anchor="middle">Query</text>
+  <text x="145.6" y="252" font-size="11.5" fill="#334155" text-anchor="middle">post(id: 1)</text>
+  <text x="145.6" y="271" font-size="11.5" fill="#334155" text-anchor="middle">title, author { name }</text>
+<rect x="267.2" y="140" width="211.2" height="230" rx="12" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.5"/>
+  <circle cx="372.8" cy="178" r="19" fill="#6d28d9"/>
+  <text x="372.8" y="184" font-size="15" font-weight="700" fill="#ffffff" text-anchor="middle">2</text>
+  <text x="372.8" y="222" font-size="13.5" font-weight="700" fill="#6d28d9" text-anchor="middle">Validate</text>
+  <text x="372.8" y="252" font-size="11.5" fill="#334155" text-anchor="middle">check the schema</text>
+  <text x="372.8" y="271" font-size="11.5" fill="#334155" text-anchor="middle">unknown field -&gt; error</text>
+<rect x="494.4" y="140" width="211.2" height="230" rx="12" fill="#fff7ed" stroke="#ea580c" stroke-width="1.5"/>
+  <circle cx="600.0" cy="178" r="19" fill="#c2410c"/>
+  <text x="600.0" y="184" font-size="15" font-weight="700" fill="#ffffff" text-anchor="middle">3</text>
+  <text x="600.0" y="222" font-size="13.5" font-weight="700" fill="#c2410c" text-anchor="middle">Post resolver</text>
+  <text x="600.0" y="252" font-size="11.5" fill="#334155" text-anchor="middle">load post by id</text>
+<rect x="721.6" y="140" width="211.2" height="230" rx="12" fill="#ecfdf5" stroke="#16a34a" stroke-width="1.5"/>
+  <circle cx="827.2" cy="178" r="19" fill="#15803d"/>
+  <text x="827.2" y="184" font-size="15" font-weight="700" fill="#ffffff" text-anchor="middle">4</text>
+  <text x="827.2" y="222" font-size="13.5" font-weight="700" fill="#15803d" text-anchor="middle">Author resolver</text>
+  <text x="827.2" y="252" font-size="11.5" fill="#334155" text-anchor="middle">DataLoader batches</text>
+  <text x="827.2" y="271" font-size="11.5" fill="#334155" text-anchor="middle">many ids, one query</text>
+<rect x="948.8" y="140" width="211.2" height="230" rx="12" fill="#fffbeb" stroke="#d97706" stroke-width="1.5"/>
+  <circle cx="1054.4" cy="178" r="19" fill="#92400e"/>
+  <text x="1054.4" y="184" font-size="15" font-weight="700" fill="#ffffff" text-anchor="middle">5</text>
+  <text x="1054.4" y="222" font-size="13.5" font-weight="700" fill="#92400e" text-anchor="middle">Response</text>
+  <text x="1054.4" y="252" font-size="11.5" fill="#334155" text-anchor="middle">exact JSON shape</text>
+  <text x="1054.4" y="271" font-size="11.5" fill="#334155" text-anchor="middle">no extra fields</text>
+
+  <g stroke="#94a3b8" stroke-width="2" fill="#94a3b8">
+<line x1="252.2" y1="255" x2="260.2" y2="255"/><polygon points="258.2,250 266.2,255 258.2,260"/>
+    <line x1="479.4" y1="255" x2="487.4" y2="255"/><polygon points="485.4,250 493.4,255 485.4,260"/>
+    <line x1="706.6" y1="255" x2="714.6" y2="255"/><polygon points="712.6,250 720.6,255 712.6,260"/>
+    <line x1="933.8" y1="255" x2="941.8" y2="255"/><polygon points="939.8,250 947.8,255 939.8,260"/>
+  </g>
+
+<rect class="f0" x="36.0" y="136" width="219.2" height="238" rx="15" fill="none" stroke="#f59e0b" stroke-width="3.5"/>
+  <rect class="f1" x="263.2" y="136" width="219.2" height="238" rx="15" fill="none" stroke="#f59e0b" stroke-width="3.5"/>
+  <rect class="f2" x="490.4" y="136" width="219.2" height="238" rx="15" fill="none" stroke="#f59e0b" stroke-width="3.5"/>
+  <rect class="f3" x="717.6" y="136" width="219.2" height="238" rx="15" fill="none" stroke="#f59e0b" stroke-width="3.5"/>
+  <rect class="f4" x="944.8" y="136" width="219.2" height="238" rx="15" fill="none" stroke="#f59e0b" stroke-width="3.5"/>
+
+  <line x1="145.6" y1="398" x2="1054.4" y2="398" stroke="#cbd5e1" stroke-width="4" stroke-linecap="round"/>
+  <circle cx="145.6" cy="398" r="4.5" fill="#94a3b8"/>
+  <circle cx="372.8" cy="398" r="4.5" fill="#94a3b8"/>
+  <circle cx="600.0" cy="398" r="4.5" fill="#94a3b8"/>
+  <circle cx="827.2" cy="398" r="4.5" fill="#94a3b8"/>
+  <circle cx="1054.4" cy="398" r="4.5" fill="#94a3b8"/>
+  <circle r="8" fill="#1f6feb">
+    <animateMotion dur="11s" repeatCount="indefinite" calcMode="linear" path="M145.6,398 L1054.4,398"/>
+  </circle>
+
+  <rect x="40" y="436" width="1120" height="112" rx="12" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+  <text x="62" y="466" font-size="13.5" fill="#334155">Rule: resolvers fetch field by field; DataLoader stops N+1.</text>
+  <text x="62" y="490" font-size="13.5" fill="#334155">Ask only for the fields you need.</text>
+  <text x="40" y="566" font-size="11.5" fill="#64748b">Loops by itself. Follow the blue dot from step 1 to the last step. Read the full easy example in the chapter.</text>
+</svg>

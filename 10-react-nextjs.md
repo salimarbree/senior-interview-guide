@@ -24,6 +24,40 @@
 
 ---
 
+## Easy example: Click the Like button in React
+
+**Short answer:** A click changes state. React renders a new tree, compares it with the old tree, and changes only the text that differs.
+
+**Step-by-step flow:**
+1. The user clicks the Like button. `onClick` runs.
+2. `setLikes(likes + 1)` updates the state and schedules a render.
+3. React renders the component with the new count.
+4. React compares the new tree with the old tree.
+5. Only the count text changed, so React updates one DOM node.
+
+```jsx
+function LikeButton() {
+  const [likes, setLikes] = useState(10);
+  return (
+    <button onClick={() => setLikes((n) => n + 1)}>
+      Like ({likes})
+    </button>
+  );
+}
+```
+
+![Animated flow: clicking Like changes state, diff, and commit](images/anim-easy-10.svg)
+
+**Why it works:**
+- The screen follows state. You never edit the DOM by hand.
+- The updater form `setLikes(n => n + 1)` is safe when updates happen fast.
+- Small, focused components re-render less work.
+- In an interview: "State change -> render -> diff -> commit only what changed."
+
+![Animated: Easy example: Click the Like button in React](images/anim-sec-10-15.svg)
+
+---
+
 ## Q1. How does React rendering and reconciliation work?
 
 **Short answer:** React builds a tree of elements, compares it with the previous tree (reconciliation), and applies the minimum DOM changes. Keys let React match list items across renders.
@@ -220,6 +254,154 @@
 - Test validation rules as pure functions, and test the submit path once end to end.
 
 ![Animated: Q10. How do you handle forms and validation in React and Next.js?](images/anim-sec-10-12.svg)
+
+---
+
+## Q11. What is JSX, and what is the difference between props and state?
+
+**Short answer:** JSX is a syntax that looks like HTML inside JavaScript. It compiles to `React.createElement` calls. Props are read-only inputs from the parent. State is data the component owns and can change, and a change triggers a re-render.
+
+**Easy example:**
+```jsx
+function Counter({ label }) {          // prop
+  const [count, setCount] = useState(0); // state
+  return <button onClick={() => setCount(count + 1)}>{label}: {count}</button>;
+}
+```
+
+**Deep dive:**
+- `{expr}` embeds JavaScript. Use `className` instead of `class`, and camelCase attributes.
+- A component returns one root. Use a fragment `<>...</>` to wrap several nodes.
+- Never change props or state directly. Call the setter, or use the updater form.
+- Data flows down through props. Events flow up through callback props.
+- State updates are batched. Values you can compute in render do not need state.
+- If two components need the same changing data, move it up to their closest parent.
+
+![Animated: Q11. What is JSX, and what is the difference between props and state?](images/anim-sec-10-13.svg)
+
+---
+
+## Q12. What is React Context, and when should you use it?
+
+**Short answer:** Context lets a parent share a value with many descendants without passing props at every level. Use it for app-wide values that change rarely: theme, current user, language. Keep local UI state in components.
+
+**Easy example:**
+```jsx
+const ThemeContext = createContext("light");
+
+function App() {
+  return (
+    <ThemeContext.Provider value="dark">
+      <Toolbar />
+    </ThemeContext.Provider>
+  );
+}
+
+function Toolbar() {
+  const theme = useContext(ThemeContext);
+  return <div className={theme}>...</div>;
+}
+```
+
+**Deep dive:**
+- Create the context outside components. Wrap the app once at the top.
+- Every consumer re-renders when the provider value changes. Memoize object values with `useMemo`.
+- Context is not a full state manager. Combine it with `useState` or `useReducer`.
+- Do not put fast-changing values (like a typing input) in a wide context. Use local state or a store.
+- A default value can hide a missing provider. A custom hook that throws is easier to debug.
+
+![Animated: Q12. What is React Context, and when should you use it?](images/anim-sec-10-14.svg)
+
+---
+
+## Q13. How does routing work in the Next.js App Router?
+
+**Short answer:** Folders define URL segments. Special files define UI: `page.tsx` is a route, `layout.tsx` wraps pages and keeps state across navigation, `loading.tsx` shows a fallback, `error.tsx` catches errors, and `route.ts` makes an API endpoint.
+
+**Easy example:**
+```text
+app/
+  layout.tsx           # root layout
+  posts/
+    page.tsx           # /posts
+    layout.tsx         # wraps /posts and /posts/[id]
+    [id]/
+      page.tsx         # /posts/123
+      loading.tsx      # shown while the page loads
+```
+
+**Deep dive:**
+- A dynamic segment like `[id]` becomes a route param. `page.tsx` receives `params`.
+- Route groups like `(marketing)` organize files without adding a URL segment.
+- Layouts do not re-render on navigation between their child pages unless their data changes.
+- `not-found.tsx` handles missing routes. `error.tsx` is a Client Component.
+- Server Components are the default. Add `"use client"` only where you need state or browser APIs.
+- Keep route files small. Put shared UI in normal components.
+
+![Animated: Q13. How does routing work in the Next.js App Router?](images/anim-sec-10-18.svg)
+
+---
+
+## Q14. What are Server Actions in Next.js?
+
+**Short answer:** A Server Action is an async function marked with `"use server"` that runs on the server and is called from a Server or Client Component. It is commonly used for form submits and data changes in the same app.
+
+**Easy example:**
+```tsx
+"use server";
+import { revalidatePath } from "next/cache";
+
+export async function createPost(formData: FormData) {
+  await db.post.create({ data: { title: String(formData.get("title")) } });
+  revalidatePath("/posts");
+}
+```
+```tsx
+<form action={createPost}>
+  <input name="title" />
+  <button type="submit">Save</button>
+</form>
+```
+
+**Deep dive:**
+- A Server Action is a public endpoint under the hood. Always check auth and validate input inside it.
+- Forms work before hydration, so basic submit works with JavaScript off.
+- Use `useActionState` for pending state and error messages in Client Components.
+- `revalidatePath` or `revalidateTag` refreshes cached data after a write.
+- Server Actions are for your own app. Public or third-party clients still need a REST or GraphQL API.
+- Rate-limit and authorize each action. Do not trust hidden fields.
+
+![Animated: Q14. What are Server Actions in Next.js?](images/anim-sec-10-16.svg)
+
+---
+
+## Q15. What is a custom hook, and how do you write one?
+
+**Short answer:** A custom hook is a function whose name starts with `use` and that calls other React hooks. It shares stateful logic between components. It does not share state unless the state lives outside it, like in Context or a store.
+
+**Easy example:**
+```jsx
+function useToggle(initial = false) {
+  const [on, setOn] = useState(initial);
+  const toggle = () => setOn((v) => !v);
+  return [on, toggle];
+}
+
+function Panel() {
+  const [open, toggle] = useToggle();
+  return <button onClick={toggle}>{open ? "Hide" : "Show"}</button>;
+}
+```
+
+**Deep dive:**
+- Each call to the hook gets its own state. Two components do not share it.
+- Follow the rules of hooks: call at the top level, no conditional calls.
+- Extract duplicated effect logic, like fetching or subscriptions, into a hook.
+- Return an array for simple values or an object for named values.
+- A hook should do one clear job. Avoid a "god hook" with many unrelated effects.
+- Test custom hooks with a test renderer or by testing the component that uses them.
+
+![Animated: Q15. What is a custom hook, and how do you write one?](images/anim-sec-10-17.svg)
 
 ---
 

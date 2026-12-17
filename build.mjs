@@ -27,6 +27,7 @@ const DOCS = [
   ["20", "20-graphql.md"],
   ["21", "21-cloud-aws.md"],
   ["22", "22-microservices-grpc.md"],
+  ["23", "23-comparisons.md"],
 ];
 
 const fileToAnchor = new Map(DOCS.map(([id, file]) => [file, `#ch-${id}`]));
@@ -71,6 +72,11 @@ function build() {
       const id = `ch-${num}-q${++h}`;
       const text = stripTags(inner);
       return `<h2 id="${id}">${inner} <a class="anchor" href="#${id}" aria-label="Link to this question">#</a></h2>`;
+    });
+
+    // Put every animation behind a "Show animation" button.
+    html = html.replace(/<p><img src="(images\/anim-[^"]+)" alt="([^"]*)"\s*\/?><\/p>/g, (all, src, alt) => {
+      return `<div class="anim-box"><button type="button" class="anim-toggle" aria-expanded="false"><span class="anim-caret">▶</span> Show animation: how it works</button><div class="anim-wrap" hidden><img src="${src}" alt="${alt}" loading="lazy"></div></div>`;
     });
 
     // Chapter title is the first h1; fall back to the file name.
@@ -249,6 +255,26 @@ mark { background: #ffe58a; padding: 0 2px; border-radius: 2px; }
   .print-print { display: inline; }
 }
 
+/* Last-read marker and resume bar */
+nav.sidebar .subnav a.last-read { box-shadow: inset 3px 0 0 var(--accent); font-weight: 700; }
+.resume-note { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 60; display: none; align-items: center; gap: 10px; max-width: calc(100vw - 32px); padding: 10px 14px; border-radius: 10px; border: 1px solid var(--border); background: var(--panel); color: var(--text); box-shadow: 0 8px 24px rgba(0,0,0,.2); font-size: 14px; }
+.resume-note.show { display: flex; }
+.resume-note button { border: 0; background: var(--accent); color: #fff; border-radius: 7px; padding: 5px 10px; cursor: pointer; font: inherit; font-weight: 600; }
+.resume-note .close { background: transparent; color: var(--muted); padding: 4px 6px; }
+@media print { .resume-note { display: none !important; } .anim-wrap[hidden] { display: block !important; } .anim-toggle { display: none !important; } }
+
+/* Animation button */
+.anim-box { margin: 18px 0; }
+.anim-toggle {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 9px 14px; border: 1px solid var(--accent); border-radius: 8px;
+  background: var(--panel); color: var(--accent);
+  font: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
+}
+.anim-toggle:hover, .anim-box.open .anim-toggle { background: var(--accent); color: #fff; }
+.anim-wrap { margin-top: 12px; }
+.anim-wrap img { display: block; width: 100%; height: auto; border: 1px solid var(--border); border-radius: 10px; background: #fff; }
+
 /* Dark screen mode */
 @media (prefers-color-scheme: dark) {
   :root {
@@ -272,6 +298,7 @@ mark { background: #ffe58a; padding: 0 2px; border-radius: 2px; }
   <span class="spacer"></span>
   <input id="search" type="search" placeholder="Search questions..." aria-label="Search questions">
   <button id="print-btn" class="primary" title="Print or save the whole guide as PDF">🖨 <span class="btn-label">Save as PDF</span></button>
+  <a class="btn" id="lang-switch" data-base="bn/index.html" href="bn/index.html" title="বাংলা সংস্করণ (Bangla version)">বাংলা</a>
 </header>
 <div class="layout">
   <nav class="sidebar" aria-label="Chapters">
@@ -288,6 +315,7 @@ mark { background: #ffe58a; padding: 0 2px; border-radius: 2px; }
     </div>
   </main>
 </div>
+<div class="resume-note" id="resume-note" role="status"></div>
 <script>
 (function () {
   var body = document.body;
@@ -362,6 +390,114 @@ mark { background: #ffe58a; padding: 0 2px; border-radius: 2px; }
     }, { rootMargin: "-80px 0px -70% 0px", threshold: 0 });
     Object.keys(links).forEach(function (id) { io.observe(links[id]); });
   }
+
+  // Show or hide the animation for each section.
+  document.querySelectorAll(".anim-toggle").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var box = btn.closest(".anim-box");
+      var wrap = box.querySelector(".anim-wrap");
+      var open = wrap.hasAttribute("hidden");
+      if (open) wrap.removeAttribute("hidden"); else wrap.setAttribute("hidden", "");
+      btn.setAttribute("aria-expanded", open ? "true" : "false");
+      var caret = btn.querySelector(".anim-caret");
+      if (caret) caret.textContent = open ? "▼" : "▶";
+      box.classList.toggle("open", open);
+    });
+  });
+
+  // Remember the last reading position and resume on the next visit.
+  var STORE_KEY = "guide:last-location";
+  var lastReadLink = null;
+  var restoring = false;
+  function sectionFromScroll() {
+    var h2s = document.querySelectorAll("main h2[id]");
+    var current = null;
+    for (var i = 0; i < h2s.length; i++) {
+      if (h2s[i].getBoundingClientRect().top <= 110) current = h2s[i]; else break;
+    }
+    return current;
+  }
+  function markLastRead(hash) {
+    if (lastReadLink) lastReadLink.classList.remove("last-read");
+    lastReadLink = document.querySelector('nav.sidebar .subnav a[href="' + hash + '"]');
+    if (lastReadLink) lastReadLink.classList.add("last-read");
+  }
+  function saveLocation() {
+    if (restoring) return;
+    var el = sectionFromScroll();
+    if (!el) return;
+    try {
+      localStorage.setItem(STORE_KEY, JSON.stringify({
+        hash: "#" + el.id,
+        title: (el.textContent || "").replace(/#$/, "").trim().slice(0, 120)
+      }));
+    } catch (e) {}
+    markLastRead("#" + el.id);
+    updateLangLink("#" + el.id);
+  }
+  var saveTimer = null;
+  window.addEventListener("scroll", function () {
+    if (saveTimer) return;
+    saveTimer = setTimeout(function () { saveTimer = null; saveLocation(); }, 250);
+  }, { passive: true });
+  window.addEventListener("beforeunload", saveLocation);
+  function updateLangLink(hash) {
+    var a = document.getElementById("lang-switch");
+    if (!a) return;
+    a.setAttribute("href", a.getAttribute("data-base") + (hash === undefined ? location.hash : hash));
+  }
+  window.addEventListener("hashchange", function () { saveLocation(); updateLangLink(location.hash); });
+  updateLangLink();
+  (function restoreLocation() {
+    var saved = null;
+    try { saved = JSON.parse(localStorage.getItem(STORE_KEY) || "null"); } catch (e) {}
+    if (!saved || !saved.hash) return;
+    if (location.hash) { saveLocation(); return; }
+    var target = document.getElementById(saved.hash.slice(1));
+    if (!target) return;
+    var rootEl = document.documentElement;
+    var userMoved = false;
+    function stopRestore() { userMoved = true; restoring = false; }
+    ["wheel", "touchstart", "keydown", "mousedown"].forEach(function (ev) {
+      window.addEventListener(ev, stopRestore, { passive: true, once: true });
+    });
+    function jump() {
+      if (userMoved) return;
+      var prev = rootEl.style.scrollBehavior;
+      rootEl.style.scrollBehavior = "auto";
+      target.scrollIntoView();
+      rootEl.style.scrollBehavior = prev;
+    }
+    restoring = true;
+    jump();
+    markLastRead(saved.hash);
+    updateLangLink(saved.hash);
+    var note = document.getElementById("resume-note");
+    if (note) {
+      note.innerHTML = '<span></span><button type="button" id="resume-top"></button><button type="button" class="close" aria-label="Close">✕</button>';
+      note.querySelector("span").textContent = "You were here: " + (saved.title || saved.hash);
+      var topBtn = note.querySelector("#resume-top");
+      topBtn.textContent = "Back to top";
+      topBtn.addEventListener("click", function () { window.scrollTo({ top: 0 }); note.classList.remove("show"); });
+      note.querySelector(".close").addEventListener("click", function () { note.classList.remove("show"); });
+      note.classList.add("show");
+    }
+    function finish() {
+      if (userMoved) { restoring = false; return; }
+      jump();
+      markLastRead(saved.hash);
+      updateLangLink(saved.hash);
+      restoring = false;
+    }
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(function () { if (!userMoved && restoring) jump(); });
+    }
+    window.addEventListener("load", function () {
+      jump();
+      setTimeout(finish, 250);
+    }, { once: true });
+    setTimeout(finish, 1500);
+  })();
 })();
 </script>
 </body>
@@ -378,6 +514,11 @@ mark { background: #ffe58a; padding: 0 2px; border-radius: 2px; }
     fs.mkdirSync(pub, { recursive: true });
     fs.writeFileSync(path.join(pub, "index.html"), out, "utf8");
     fs.cpSync(path.join(process.cwd(), "images"), path.join(pub, "images"), { recursive: true });
+    const bnIndex = path.join(process.cwd(), "bn", "index.html");
+    if (fs.existsSync(bnIndex)) {
+      fs.mkdirSync(path.join(pub, "bn"), { recursive: true });
+      fs.copyFileSync(bnIndex, path.join(pub, "bn", "index.html"));
+    }
     console.log("Prepared public/ for Vercel");
   }
 }

@@ -6,6 +6,40 @@
 
 ![Animated: cache-aside read, hit and miss](images/anim-redis-cache.svg)
 
+---
+
+## Easy example: Rate limit an API with Redis
+
+**Short answer:** Count requests per user in a short window. `INCR` is atomic, so two app servers cannot race on the same key.
+
+**Step-by-step flow:**
+1. User 42 calls `/api`. Build the key `rl:42:1200` (user + window).
+2. Run `INCR` on the key. The first call returns `1`.
+3. If the value is `1`, set `EXPIRE` to 60 seconds.
+4. If the count is 100 or less, allow the request.
+5. If the count is over 100, return `429 Too Many Requests` with a `Retry-After` header.
+
+```python
+key = f"rl:{user_id}:{window}"
+count = r.incr(key)
+if count == 1:
+    r.expire(key, 60)
+if count > 100:
+    raise HTTPException(429, headers={"Retry-After": "60"})
+```
+
+![Animated flow: rate limit a user with INCR, EXPIRE, allow, or 429](images/anim-easy-04.svg)
+
+**Why it works:**
+- The counter is one atomic step in Redis. No read-then-write race between servers.
+- The TTL resets the window automatically. Old keys do not fill memory.
+- A fixed window is simple. It allows a short burst at the window edge. Use a sliding window or token bucket when you need smoother limits.
+- In an interview: "I limit per user and per route, store the counter in Redis, and return 429 with Retry-After."
+
+![Animated: Easy example: Rate limit an API with Redis](images/anim-sec-04-16.svg)
+
+---
+
 ## Q44. What is Redis, and why is it fast?
 
 **Short answer:** Redis is an in-memory data store used as a cache, message broker, and database. It is fast because data is in RAM, operations are simple, and the core is single-threaded so it needs no locks.
@@ -250,6 +284,123 @@ Use a unique token per owner so you never delete another holder's lock.
 - Capacity: plan for 1.5–2x memory overhead for forks, plus headroom.
 
 ![Animated: Q55. How do you deploy Redis in production?](images/anim-sec-04-12.svg)
+
+---
+
+## Extra question 1: What is the difference between DEL, UNLINK, and key expiry in Redis?
+
+**Short answer:** `DEL` removes a key and frees memory right away. `UNLINK` removes the key from the keyspace and frees memory later in a background thread. Expiry (`EXPIRE` or `TTL`) removes keys automatically when their time is up.
+
+**Easy example:**
+```redis
+SET session:123 "data" EX 3600
+TTL session:123      # 3600
+DEL big:list         # blocks while freeing memory
+UNLINK big:list      # removes key now, frees memory later
+```
+
+**Deep dive:**
+- `DEL` and `UNLINK` both return `1` if the key existed and `0` if not. Both remove the key from the keyspace at once.
+- Use `UNLINK` for large values (many MBs) to avoid latency spikes on the single-threaded core.
+- Expiry is lazy plus active. Redis checks on access and samples keys in the background. Memory of expired keys may stay for a short time.
+- `PERSIST` removes a TTL. A plain `SET` clears the TTL unless you add `KEEPTTL`. `EXPIRE key 0` deletes the key.
+- Do not run `KEYS *` in production. Use `SCAN` to find keys safely.
+- Set TTL and an eviction policy together.
+
+![Animated: Extra question 1: What is the difference between DEL, UNLINK, and key expiry in Redis?](images/anim-sec-04-14.svg)
+
+---
+
+## Extra question 2: How do you use Redis for session storage?
+
+**Short answer:** Store a random session ID in an HttpOnly cookie. Keep the session data in Redis under `sess:<id>` with a TTL. On each request, load the session from Redis and refresh the TTL. All app servers share the same sessions.
+
+**Easy example:**
+```python
+sid = secrets.token_urlsafe(32)
+r.setex(f"sess:{sid}", 3600, json.dumps({"user_id": 42, "role": "admin"}))
+# Set-Cookie: sid=...; HttpOnly; Secure; SameSite=Lax
+
+# on the next request
+raw = r.get(f"sess:{sid}")
+```
+
+**Deep dive:**
+- Redis is fast and shared, so any app instance can read the session.
+- Set a TTL and refresh it on activity. Logout deletes the key.
+- Store only small data, not the full user object. Cache user details separately.
+- The cookie holds only the session ID. Do not put sensitive data in the cookie.
+- For logout everywhere, keep a set of session IDs per user and delete them all.
+- If Redis is down, decide the policy: reject login or fall back safely. Never skip auth silently.
+
+![Animated: Extra question 2: How do you use Redis for session storage?](images/anim-sec-04-15.svg)
+
+---
+
+## Extra question 3: What is the difference between Redis and Memcached?
+
+**Short answer:** Both store data in memory as a cache. Redis has data types, persistence, replication, pub/sub, Lua scripts, and cluster. Memcached is a simple multi-threaded key-value cache with fewer features.
+
+**Easy example:** Use Redis for sessions, rate limits, leaderboards with sorted sets, and queues. Use Memcached when you only need simple string caching and want a very simple cache layer.
+
+**Deep dive:**
+- Redis runs its core on one thread. It gives atomic commands and simple reasoning. Very large values can block that thread.
+- Memcached uses multiple threads. It does not persist data or offer complex types.
+- Redis adds replication, Sentinel, Cluster, ACLs, TLS, and streams.
+- Fewer moving parts can win. Pick one system for your team when a simple cache is enough.
+- Redis can be more than a cache: a broker, a lock store, or a small database.
+
+![Animated: Extra question 3: What is the difference between Redis and Memcached?](images/anim-sec-04-19.svg)
+
+---
+
+## Extra question 4: How do you secure Redis?
+
+**Short answer:** Never expose Redis to the public internet. Bind to private interfaces, require auth with ACLs, use TLS or a trusted network, restrict dangerous commands, and run as a non-root user.
+
+**Easy example:**
+```redis
+# redis.conf
+bind 127.0.0.1 10.0.1.5
+protected-mode yes
+# per-app ACL user, limited keys and commands
+ACL SETUSER app on >strong-pass ~cache:* +get +set +del
+```
+
+**Deep dive:**
+- Redis 6+ has ACLs. Give each app its own user with a key pattern and a small command list.
+- Use TLS when traffic crosses an untrusted network.
+- Disable or rename administrative commands like `FLUSHALL` and `CONFIG` when not needed.
+- Run behind a security group or private subnet. Do not publish port 6379 to `0.0.0.0`.
+- Use separate credentials for cache access and admin work.
+- Check `ACL LOG` and monitor for unusual commands. Keep Redis updated.
+
+![Animated: Extra question 4: How do you secure Redis?](images/anim-sec-04-17.svg)
+
+---
+
+## Extra question 5: How do you store an object in a Redis hash?
+
+**Short answer:** A Redis hash stores one object as field-value pairs under one key. You can read or update one field without rewriting the whole object.
+
+**Easy example:**
+```redis
+HSET user:42 name "Ana" role "admin" age 30
+HGET user:42 role          # "admin"
+HINCRBY user:42 age 1      # 31
+HGETALL user:42
+EXPIRE user:42 3600
+```
+
+**Deep dive:**
+- Field updates are atomic. One field change does not overwrite the other fields.
+- You can expire the key, not one field. Put fields with different lifetimes in separate keys.
+- Hashes are memory-efficient for small objects with a few fields. Keep them small.
+- Nested arrays or deeply nested objects fit better in a JSON string or separate keys.
+- Use `HMGET` to fetch only the fields you need. Avoid `HGETALL` on huge hashes.
+- `HDEL` removes a field. When the last field is removed, the key disappears.
+
+![Animated: Extra question 5: How do you store an object in a Redis hash?](images/anim-sec-04-18.svg)
 
 ---
 

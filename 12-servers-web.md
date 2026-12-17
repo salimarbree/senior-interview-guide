@@ -24,6 +24,36 @@
 
 ---
 
+## Easy example: Zero-downtime deploy with two servers
+
+**Short answer:** Start the new version next to the old one. Switch traffic only after the new one passes its health check. Then stop the old one.
+
+**Step-by-step flow:**
+1. Server v1 serves all traffic and is healthy.
+2. Start server v2 on another port. v1 still serves users.
+3. Call `/health` on v2. It answers `200 OK`.
+4. The proxy starts sending new requests to v2.
+5. v1 finishes in-flight requests, then stops.
+
+```nginx
+upstream app {
+  server 127.0.0.1:8001;  # v1
+  server 127.0.0.1:8002;  # v2, marked down until ready
+}
+```
+
+![Animated flow: start new version, health check, switch, drain old](images/anim-easy-12.svg)
+
+**Why it works:**
+- Users never see a connection refused error.
+- A failed health check stops the deploy before any user sees v2.
+- Graceful shutdown lets in-flight requests finish.
+- In an interview: "Start new -> health check -> switch traffic -> drain old."
+
+![Animated: Easy example: Zero-downtime deploy with two servers](images/anim-sec-12-16.svg)
+
+---
+
 ## Q1. Trace a request from the browser to a backend app.
 
 **Short answer:** Browser → DNS → TCP/TLS → load balancer/reverse proxy → application server → app code → database/cache → response back the same path.
@@ -276,6 +306,109 @@ WantedBy=multi-user.target
 - Verify with `curl -I` and browser dev tools that headers are what you expect.
 
 ![Animated: Q11. How do you set HTTP caching for static assets and APIs?](images/anim-sec-12-13.svg)
+
+---
+
+## Q12. What is the difference between HTTP/1.1, HTTP/2, and HTTP/3?
+
+**Short answer:** HTTP/1.1 sends roughly one request at a time on a connection. HTTP/2 multiplexes many requests over one TCP connection and compresses headers. HTTP/3 runs over QUIC (UDP), so a lost packet blocks fewer requests and connections set up faster.
+
+**Easy example:** A browser opens one connection to a CDN. With HTTP/2 it asks for HTML, CSS, JS, and 20 images on that single connection as parallel streams.
+
+**Deep dive:**
+- HTTP/1.1 keeps the TCP connection alive, but browsers open about 6 connections per host to work around head-of-line blocking.
+- HTTP/2 uses binary frames and HPACK header compression. One slow stream can still block all streams on the TCP connection.
+- HTTP/3 puts each stream on QUIC. Loss of one packet affects only that stream. It works better on mobile and lossy networks.
+- HTTP/2 and HTTP/3 need HTTPS. ALPN picks the protocol during the TLS handshake.
+- Nginx: `listen 443 ssl http2;` (or `http2 on;` in newer versions). A CDN usually enables HTTP/3 for you.
+
+![Animated: Q12. What is the difference between HTTP/1.1, HTTP/2, and HTTP/3?](images/anim-sec-12-14.svg)
+
+---
+
+## Q13. How do you debug high memory use on a Linux server?
+
+**Short answer:** Find the process that uses the memory, check whether it grows over time, and look for a leak or a large request. Use `ps`, `top`, `/proc`, and a heap tool. Then limit the process and fix the cause.
+
+**Easy example:**
+```bash
+ps aux --sort=-%mem | head
+grep VmRSS /proc/<pid>/status
+pmap -x <pid> | tail
+dmesg -T | grep -i oom
+```
+
+**Deep dive:**
+- `free -h` shows host memory. In a container, check the cgroup limit too.
+- A leak grows without load. A spike follows a big request or batch job. Page cache is normal and can be reclaimed.
+- The OOM killer log in `dmesg` names the process it killed.
+- Node: `--inspect` and a heap snapshot. Python: `tracemalloc` or `memray`. Java: a heap dump.
+- Check open files and connections too: `lsof -p <pid> | wc -l`.
+- Set `MemoryMax=` in systemd or a Kubernetes memory limit. A restart hides the problem, so fix the leak.
+
+![Animated: Q13. How do you debug high memory use on a Linux server?](images/anim-sec-12-15.svg)
+
+---
+
+## Q14. What are the most common HTTP status codes, and what do they mean?
+
+**Short answer:** 2xx means success, 3xx means redirect, 4xx means the client has an error, and 5xx means the server has an error. Use the exact code that matches the case, and return the right code for API clients.
+
+**Easy example:** `POST /orders` returns `201 Created` with a `Location` header. The same request repeats with the same idempotency key and returns `200`. A bad body returns `400` or `422`. An unknown order returns `404`. Too many requests returns `429` with `Retry-After`. A down upstream returns `502`, and a slow upstream returns `504`.
+
+**Deep dive:**
+- 401 means not logged in or a bad token. 403 means logged in but not allowed.
+- 301 is a permanent redirect and browsers cache it. 302 and 307 are temporary. 307 keeps the method and body.
+- 304 Not Modified supports conditional caching with `ETag` or `Last-Modified`.
+- 409 Conflict fits duplicates and state conflicts. 422 often fits validation errors.
+- 5xx errors are safe to retry only for safe or idempotent requests.
+- Keep one error shape across the API, for example `{code, message, details}`.
+
+![Animated: Q14. What are the most common HTTP status codes, and what do they mean?](images/anim-sec-12-19.svg)
+
+---
+
+## Q15. What are sticky sessions, and why should you avoid them?
+
+**Short answer:** Sticky sessions make the load balancer send every request from one user to the same server. They work around apps that keep session state in server memory. Prefer stateless servers with sessions in Redis or signed cookies.
+
+**Easy example:** The user logs in and session data lands in app-1 memory. Without stickiness the next request goes to app-2 and the user is logged out. With a Redis session store, every server can handle every request.
+
+**Deep dive:**
+- Sticky sessions cause uneven load. Deploys and scale-in kill the server that holds sessions.
+- Cache hits drop, because assets or responses repeat per server.
+- Only use them for legacy apps that cannot change soon. Keep the stickiness window short.
+- Fix the real cause: move session state to a shared store or a signed, encrypted cookie.
+- Health checks and drain rules still matter during deploys.
+- Test by killing one server and checking that users stay logged in.
+
+![Animated: Q15. What are sticky sessions, and why should you avoid them?](images/anim-sec-12-17.svg)
+
+---
+
+## Q16. What is a Unix domain socket, and when do you use it?
+
+**Short answer:** A Unix domain socket is a local endpoint that looks like a file path. It is fast and skips the network stack. Use it for local apps like Nginx to Gunicorn, or an app to a local service or Docker daemon.
+
+**Easy example:**
+```nginx
+upstream app {
+  server unix:/run/gunicorn.sock;
+}
+```
+```bash
+curl --unix-socket /var/run/docker.sock http://localhost/version
+```
+
+**Deep dive:**
+- It is faster than TCP loopback and has less overhead.
+- It works on one machine only. Remote clients need TCP.
+- File permissions control access. Set the owner and mode so only the web server and app can use it.
+- A 502 from Nginx can mean the socket is missing, has wrong permissions, or the app is down.
+- systemd can create the socket and pass it to the service with socket activation.
+- Some proxies and workers support Unix sockets directly. Check your server options.
+
+![Animated: Q16. What is a Unix domain socket, and when do you use it?](images/anim-sec-12-18.svg)
 
 ---
 

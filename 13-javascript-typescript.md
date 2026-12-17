@@ -24,6 +24,43 @@
 
 ---
 
+## Easy example: Cart total with filter, map, and reduce
+
+**Short answer:** `filter` keeps only in-stock items. `map` turns each item into a price × quantity number. `reduce` adds those numbers into one total.
+
+**Step-by-step flow:**
+1. Start with an array of cart items. Each item has `price`, `qty`, and `stock`.
+2. `filter` removes items that are not in stock.
+3. `map` turns each remaining item into `price * qty`.
+4. `reduce` adds the numbers, starting from 0.
+5. You get one total. The original array is unchanged.
+
+```js
+const items = [
+  { price: 10, qty: 2, stock: true },
+  { price: 5, qty: 4, stock: false },
+];
+
+const total = items
+  .filter((i) => i.stock)
+  .map((i) => i.price * i.qty)
+  .reduce((sum, n) => sum + n, 0);
+
+console.log(total); // 20
+```
+
+![Animated flow: filter, map, and reduce on a cart](images/anim-easy-13.svg)
+
+**Why it works:**
+- Each method returns a new array, so you can chain small steps.
+- `reduce` takes an initial value (`0` here). Without it, an empty array throws.
+- Use `for...of` when you need a side effect or an early `break`.
+- In an interview: "map changes each item, filter keeps items, reduce builds one value."
+
+![Animated: Easy example: Cart total with filter, map, and reduce](images/anim-sec-13-17.svg)
+
+---
+
 ## Q1. Explain var, let, const, hoisting, and the temporal dead zone.
 
 **Short answer:** `let` and `const` are block-scoped and cannot be read before their line runs. `var` is function-scoped and is initialized as `undefined` at the top of the function. Use `const` by default, `let` when the value changes, and avoid `var`.
@@ -324,6 +361,134 @@ const r: Point = { x: 1, y: 2, z: 3 }; // Error: excess property check on a lite
 - In retries, retry only idempotent operations and network errors, with backoff and a limit.
 
 ![Animated: Q12. How do you handle errors in async JavaScript?](images/anim-sec-13-14.svg)
+
+---
+
+## Q13. How do `map`, `filter`, and `reduce` work, and when do you use each?
+
+**Short answer:** `map` transforms each item and returns a new array. `filter` keeps items that pass a test. `reduce` combines items into one value. None of them change the original array.
+
+**Easy example:**
+```js
+const nums = [1, 2, 3, 4];
+const doubled = nums.map((n) => n * 2);        // [2, 4, 6, 8]
+const evens = nums.filter((n) => n % 2 === 0); // [2, 4]
+const sum = nums.reduce((acc, n) => acc + n, 0); // 10
+```
+
+**Deep dive:**
+- Chain the steps for readable data changes. Each new array is a small, testable step.
+- Always pass the initial value to `reduce`: `0`, `[]`, or `{}`. An empty array without it throws.
+- For early exit use `find`, `some`, or `every`. For nested lists use `flatMap`.
+- `for...of` is better when you need side effects or `break`.
+- In React, `items.map(...)` builds a list. Give every item a stable `key`.
+
+![Animated: Q13. How do map, filter, and reduce work, and when do you use each?](images/anim-sec-13-15.svg)
+
+---
+
+## Q14. What are destructuring, spread, and rest in JavaScript?
+
+**Short answer:** Destructuring pulls values out of objects or arrays into variables. Spread copies items out of an array or object. Rest collects remaining items into a new array or object.
+
+**Easy example:**
+```js
+const user = { name: "Ana", role: "admin", city: "Dhaka" };
+
+const { name, ...rest } = user;         // name = "Ana", rest = { role, city }
+const copy = { ...user, role: "editor" }; // shallow copy with one change
+const [first, ...others] = [1, 2, 3];    // first = 1, others = [2, 3]
+
+function sum(...nums) {
+  return nums.reduce((a, b) => a + b, 0);
+}
+```
+
+**Deep dive:**
+- Both spread and rest are shallow. Nested objects are shared. Use `structuredClone` for a deep copy.
+- Default values: `const { role = "user" } = user;`.
+- Destructure function props in place: `function Card({ title, children }) {}`.
+- Rest must be last in a pattern. `const [...rest, last] = arr` is an error.
+- Spread works on arrays and strings. It does not copy methods or the prototype.
+
+![Animated: Q14. What are destructuring, spread, and rest in JavaScript?](images/anim-sec-13-16.svg)
+
+---
+
+## Q15. What is the difference between null and undefined?
+
+**Short answer:** `undefined` means a variable has no value yet or a property is missing. `null` is an empty value that a developer sets on purpose. Both are falsy, but they are not the same value.
+
+**Easy example:**
+```js
+let a;              // undefined (no value assigned)
+const b = null;     // null (empty on purpose)
+const o = {};
+o.x;                // undefined (missing property)
+
+a == null;          // true (matches both)
+a === undefined;    // true
+```
+
+**Deep dive:**
+- `typeof null` returns `"object"`. This is an old language bug. Use `value === null` to test it.
+- Default function values apply only to `undefined`. `null` skips the default.
+- `JSON.stringify` drops `undefined` object properties but keeps `null`.
+- Optional chaining returns `undefined` when a chain breaks. Use `??` for a fallback.
+- Prefer `null` when you mean "no value". Let `undefined` mean "not set".
+- Use `===` to tell them apart. `== null` is a short check for both.
+
+![Animated: Q15. What is the difference between null and undefined?](images/anim-sec-13-20.svg)
+
+---
+
+## Q16. What is event delegation in JavaScript?
+
+**Short answer:** Event delegation attaches one listener to a parent element. The listener uses `event.target` and bubbling to see which child was clicked. It works for current and future children.
+
+**Easy example:**
+```js
+document.querySelector("#list").addEventListener("click", (e) => {
+  const btn = e.target.closest("button.delete");
+  if (!btn) return;
+  removeItem(btn.dataset.id);
+});
+```
+
+**Deep dive:**
+- One listener handles many children. That saves memory during re-renders.
+- `closest()` finds the nearest matching parent or the element itself.
+- `e.target` can be a text node in older code. Check or use `closest` on an Element.
+- `stopPropagation()` stops bubbling and breaks delegation. Avoid it inside delegated lists.
+- Focus and blur do not bubble. Use `focusin` and `focusout`, or capture mode.
+- Shadow DOM retargets events at the host. Check the composed path when you cross shadow roots.
+
+![Animated: Q16. What is event delegation in JavaScript?](images/anim-sec-13-18.svg)
+
+---
+
+## Q17. What are optional chaining and nullish coalescing?
+
+**Short answer:** `?.` stops and returns `undefined` when the left side is `null` or `undefined`. `??` returns the right side only for `null` or `undefined`. `??` is safer than `||` for numbers and empty strings.
+
+**Easy example:**
+```js
+const city = user?.address?.city;   // no throw
+const port = config.port ?? 3000;   // 0 stays 0
+const name = input ?? "guest";      // "" stays ""
+input || "guest";                  // "" becomes "guest"
+const id = res?.data?.[0]?.id;
+```
+
+**Deep dive:**
+- `?.` short-circuits the rest of the chain. Do not overuse it to hide missing validation.
+- `||` also treats `0`, `""`, `false`, and `NaN` as missing. `??` does not.
+- `??=` assigns only when the left side is `null` or `undefined`.
+- TypeScript narrows types after `??`: if the left side is not nullish, it stays non-null.
+- Validate external input at the boundary. Optional chaining avoids crashes, but does not fix bad data.
+- Without parentheses, you cannot mix `??` and `||` in one expression. That rule prevents confusing code.
+
+![Animated: Q17. What are optional chaining and nullish coalescing?](images/anim-sec-13-19.svg)
 
 ---
 

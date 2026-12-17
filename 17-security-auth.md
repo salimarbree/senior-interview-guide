@@ -24,6 +24,37 @@
 
 ---
 
+## Easy example: Create an account and log in
+
+**Short answer:** Never store the password itself. Store a slow salted hash. On login, hash the input again and compare the two hashes.
+
+**Step-by-step flow:**
+1. The user signs up with an email and a strong password.
+2. The server hashes the password with bcrypt or argon2 and a random salt.
+3. Only the email and the hash are stored. The plain password is gone.
+4. On login, the server hashes the input and compares it with the stored hash.
+5. If they match, the server sets an HttpOnly session cookie.
+
+```python
+import bcrypt
+
+hashed = bcrypt.hashpw(password.encode(), bcrypt.gensalt())
+# at login
+ok = bcrypt.checkpw(password.encode(), hashed)
+```
+
+![Animated flow: signup, salted hash, store, login compare, session](images/anim-easy-17.svg)
+
+**Why it works:**
+- If the database leaks, attackers see only slow salted hashes.
+- A random salt makes rainbow tables useless. A slow hash makes guessing costly.
+- The cookie is HttpOnly and Secure, so scripts cannot read it and it only travels over HTTPS.
+- In an interview: "Passwords are hashed, never encrypted, stored, or logged."
+
+![Animated: Easy example: Create an account and log in](images/anim-sec-17-18.svg)
+
+---
+
 ## Q1. Authentication vs authorization, and sessions vs JWT vs OAuth?
 
 **Short answer:** Authentication proves identity. Authorization decides access. A session stores login state on the server and uses a cookie. A JWT is a signed token the server does not store. OAuth 2 is a framework to grant access to another service; OIDC adds identity on top.
@@ -253,6 +284,110 @@
 - Log uploads with user ID and hash for audits.
 
 ![Animated: Q12. How do you secure file uploads?](images/anim-sec-17-15.svg)
+
+---
+
+## Q13. What is the difference between hashing, encryption, and encoding?
+
+**Short answer:** Hashing is one-way and checks integrity (`bcrypt`, `SHA-256`). Encryption is reversible with a key and protects confidentiality (TLS, AES). Encoding only changes the format and is not security (Base64, URL encoding).
+
+**Easy example:**
+- Password: hash it with bcrypt. You never need the original.
+- Private message: encrypt it with AES. The receiver decrypts it with the key.
+- JWT payload: Base64. Anyone can read it, so do not put secrets in it.
+
+**Deep dive:**
+- Use fast hashes (SHA-256) for file integrity and signatures. Use slow salted hashes (bcrypt, argon2id) for passwords.
+- Encryption needs key management: KMS or Vault, plus rotation. A key next to the data is not protection.
+- Base64 is not secret: `echo c2VjcmV0 | base64 -d` prints `secret`.
+- Never write your own crypto. Use a maintained library.
+- Use TLS in transit and disk or column encryption at rest for sensitive data.
+- Ask which property you need: secrecy, integrity, or just a text-safe format.
+
+![Animated: Q13. What is the difference between hashing, encryption, and encoding?](images/anim-sec-17-16.svg)
+
+---
+
+## Q14. What is multi-factor authentication, and how do you add TOTP?
+
+**Short answer:** MFA asks for two different factors: something you know (password), something you have (phone or hardware key), or something you are (fingerprint). TOTP is a 6-digit code made from a shared secret and the current 30-second time window.
+
+**Easy example:** The user scans a QR code in an authenticator app. The server stores the secret encrypted. At login the user sends the password plus the current 6-digit code. The server checks both.
+
+**Deep dive:**
+- The secret is unique per user. Show recovery codes once at enrollment.
+- Accept the code for the current window plus or minus one step for clock skew. Mark a used code so it cannot be replayed.
+- Store the secret encrypted with KMS. Never log codes or secrets.
+- SMS codes are weak because of SIM swap. Prefer TOTP or WebAuthn (passkeys, hardware keys).
+- Rate-limit MFA checks and lock the account after repeated failures.
+- Ask for MFA again on sensitive actions, not only at login.
+
+![Animated: Q14. What is multi-factor authentication, and how do you add TOTP?](images/anim-sec-17-17.svg)
+
+---
+
+## Q15. What is a refresh token, and how do you rotate it?
+
+**Short answer:** An access token is short-lived and sent with API calls. A refresh token is long-lived and only sent to the auth server to get a new access token. With rotation, each use returns a new refresh token and invalidates the old one.
+
+**Easy example:** Login returns an access token valid for 15 minutes and a refresh token valid for 30 days in an HttpOnly cookie. When the access token expires, call `/refresh`. The server returns a new pair and invalidates the old refresh token. A reused old token revokes the whole session family.
+
+**Deep dive:**
+- Do not store a refresh token in `localStorage` if XSS is a risk. Prefer an HttpOnly, Secure cookie with SameSite and CSRF protection.
+- Store hashed refresh tokens in the database, not plain values.
+- Detect refresh token reuse as a theft signal. Revoke the family.
+- Give users a device and session list with a revoke action.
+- Keep access tokens short so a leaked one has little time to work.
+- Rotate signing keys and support a key id (`kid`) in the token header.
+
+![Animated: Q15. What is a refresh token, and how do you rotate it?](images/anim-sec-17-21.svg)
+
+---
+
+## Q16. What is SQL injection, and how do you prevent it?
+
+**Short answer:** SQL injection happens when user input is joined into SQL text and changes the query. Prevent it with parameterized queries or ORM bindings. Never build SQL from strings and user input.
+
+**Easy example:**
+```python
+# BAD
+cursor.execute(f"SELECT * FROM users WHERE email = '{email}'")
+
+# GOOD
+cursor.execute("SELECT * FROM users WHERE email = %s", (email,))
+```
+
+**Deep dive:**
+- Bound values are sent as data, not parsed as SQL. That kills the normal injection path.
+- Table and column names cannot be bound. Whitelist them from a fixed list.
+- ORM raw fragments can still be unsafe. Check `extra()`, `RawSQL`, and raw queries.
+- Use a database user with the fewest permissions it needs.
+- Validate input as defense in depth, but do not rely on validation alone.
+- Return generic error pages. Do not show SQL text to users. Log and alert on suspicious input.
+
+![Animated: Q16. What is SQL injection, and how do you prevent it?](images/anim-sec-17-19.svg)
+
+---
+
+## Q17. What is XSS, and how do you prevent it?
+
+**Short answer:** XSS runs attacker JavaScript in another user's browser. Prevent it by escaping output by default, using safe templating, sanitizing allowed HTML, and a strict Content-Security-Policy. Never put untrusted strings into `innerHTML`.
+
+**Easy example:**
+```js
+el.textContent = userComment;   // safe: text only
+// el.innerHTML = userComment;  // dangerous: runs markup
+```
+
+**Deep dive:**
+- There are three types: reflected XSS in a link, stored XSS in the database, and DOM XSS in client code.
+- React escapes text by default. `dangerouslySetInnerHTML` turns that protection off.
+- Sanitize rich HTML with a maintained library like DOMPurify, with an allowlist.
+- CSP blocks inline scripts and unknown sources. It is a strong second layer.
+- HttpOnly cookies protect the session token from theft, but XSS can still act as the user in the page.
+- Encode for the context: HTML body, attribute, URL, or JavaScript. Block `javascript:` URLs.
+
+![Animated: Q17. What is XSS, and how do you prevent it?](images/anim-sec-17-20.svg)
 
 ---
 

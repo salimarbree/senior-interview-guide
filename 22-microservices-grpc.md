@@ -24,6 +24,39 @@
 
 ---
 
+## Easy example: Place an order across services
+
+**Short answer:** The order service saves the order and publishes one event. Payment and inventory listen for that event and do their own work.
+
+**Step-by-step flow:**
+1. The API gateway checks the token and calls the order service.
+2. The order service validates items and saves the order.
+3. It publishes `OrderCreated` to Kafka in one transaction with the outbox pattern.
+4. The payment service consumes the event, charges the card, and emits `PaymentFailed` on error.
+5. Inventory consumes the event and reserves stock, or compensates on failure.
+
+```text
+Client -> Gateway -> Order service -> DB + outbox
+                                       |
+                                    Kafka: OrderCreated
+                                    /              \
+                             Payment            Inventory
+                          (charge card)       (reserve stock)
+```
+
+![Animated flow: order, event, payment, and inventory services](images/anim-easy-22.svg)
+
+**Why it works:**
+- Each service owns its data and can deploy on its own.
+- Events decouple the order path from slow or failing services.
+- Every consumer is idempotent, because events can be delivered more than once.
+- A failed step needs a compensation, like a refund or a stock release.
+- In an interview: "One service owns the data. The rest react to events with idempotent consumers."
+
+![Animated: Easy example: Place an order across services](images/anim-sec-22-16.svg)
+
+---
+
 ## Q1. Monolith vs microservices: how do you choose?
 
 **Short answer:** Choose a monolith for a new product and small teams. It is simpler to build, test, deploy, and debug. Move to services when separate teams need independent deploys, parts need different scaling, or one module has a different availability or compliance need.
@@ -222,6 +255,99 @@
 - Monitor service maps and p95/p99 latency per span. If spans are missing, fix propagation first.
 
 ![Animated: Q11. How do you handle distributed tracing and correlation IDs across services?](images/anim-sec-22-13.svg)
+
+---
+
+## Q12. What is the difference between orchestration and choreography in sagas?
+
+**Short answer:** Orchestration has one coordinator that tells each service what to do and runs compensations on failure. Choreography has each service react to events and emit the next event, with no central controller.
+
+**Easy example:**
+- Orchestration: Order service calls Payment, then Inventory, then Shipping. If Shipping fails, it calls a refund on Payment.
+- Choreography: Order service emits `OrderCreated`. Payment listens and emits `PaymentDone` or `PaymentFailed`. Inventory and Shipping react.
+
+**Deep dive:**
+- An orchestrator holds a state machine, retries steps, and is easy to trace. It can become a coordination bottleneck.
+- Choreography needs reliable events (outbox) and idempotent consumers. Flows are harder to follow.
+- Every step needs a compensating action: refund, release stock, cancel shipment.
+- Use orchestration for short, complex flows. Use choreography for simple event pipelines.
+- Both styles must carry a correlation ID through every event and call.
+
+![Animated: Q12. What is the difference between orchestration and choreography in sagas?](images/anim-sec-22-14.svg)
+
+---
+
+## Q13. What is a service mesh, and when do you need one?
+
+**Short answer:** A service mesh is a layer of sidecar proxies, such as Envoy, that handles service-to-service traffic: mTLS, retries, timeouts, load balancing, and metrics. It does this without changes to app code.
+
+**Easy example:** Each Pod runs the app plus an Envoy sidecar. Envoy encrypts calls, retries safe requests, and reports latency per service.
+
+**Deep dive:**
+- The data plane is the proxies. The control plane (Istio or Linkerd) configures them.
+- A mesh gives mTLS, canary traffic shifting, circuit breaking, and tracing.
+- The cost is extra CPU and memory, more latency, and harder debugging. You must still set timeouts and idempotency in the app.
+- Small systems can start with an API gateway and client-side retries. Add a mesh when cross-service traffic is the main problem.
+- Library-based tools (gRPC interceptors, OpenTelemetry) cover part of this with less overhead.
+- Do not add a mesh only because it is popular. Name the concrete problem it solves.
+
+![Animated: Q13. What is a service mesh, and when do you need one?](images/anim-sec-22-15.svg)
+
+---
+
+## Q14. What is a distributed lock, and how does leader election work?
+
+**Short answer:** A distributed lock stops two services from doing the same task at once. Use a store with atomic operations and a TTL, like Redis, etcd, Consul, ZooKeeper, or a database row lock. Leader election means one instance holds the lock and renews it while it leads.
+
+**Easy example:** A worker runs `SET lock:daily-report <owner> NX PX 30000`. Only one worker gets the lock. It renews the lease while it runs the report. If it crashes, the lease expires and another worker takes over.
+
+**Deep dive:**
+- Release the lock only if you still own it. Use a compare-and-delete script or transaction.
+- Safety at scale needs fencing tokens. A lock can expire while a slow holder still writes.
+- Use a TTL and a heartbeat. Without a TTL, a crashed holder blocks forever.
+- Avoid locks in hot request paths. Prefer idempotency keys and unique constraints.
+- Redis locks need Sentinel or Cluster to avoid a single point of failure.
+- Test network pauses and split-brain cases.
+
+![Animated: Q14. What is a distributed lock, and how does leader election work?](images/anim-sec-22-19.svg)
+
+---
+
+## Q15. How do you run a microservices stack for local development?
+
+**Short answer:** Use Docker Compose or a dev script to start the services you need on one network. Use service names for discovery, add small fakes for external providers, and seed test data. One command should bring the stack up.
+
+**Easy example:** A `compose.yaml` runs `users`, `orders`, `postgres`, `redis`, and `kafka`. `orders` calls `http://users:8000`. Tests use Testcontainers for the real dependencies.
+
+**Deep dive:**
+- Start only the services you touch. Mock or stub the rest.
+- Pin dependency versions so every developer gets the same stack.
+- Add a seed script and a reset script.
+- Use volume mounts and hot reload for fast feedback.
+- External providers like payments need a fake server in local and CI.
+- Contract tests keep local stubs honest.
+- Document ports, commands, and required env vars in the README.
+
+![Animated: Q15. How do you run a microservices stack for local development?](images/anim-sec-22-17.svg)
+
+---
+
+## Q16. What is graceful degradation when a dependency is down?
+
+**Short answer:** Graceful degradation keeps the core flow working when a non-critical dependency is slow or down. Use timeouts, fallbacks, cached data, circuit breakers, and disable non-critical features.
+
+**Easy example:** Recommendations are down, so the product page shows cached popular items, and checkout still works. The payment provider times out, so the app shows "we are confirming your payment" and retries from a queue.
+
+**Deep dive:**
+- Classify dependencies as critical or optional. Checkout payment is critical. Recommendations are optional.
+- Fail fast with a short timeout. Do not let one slow call hold every thread.
+- Use a cached fallback and mark it as stale in the response if needed.
+- A circuit breaker stops calls to a failing service for a short time.
+- Return `503` only when the core path truly cannot work.
+- Alert and log every degraded mode. Users should not be the only ones who notice.
+- Test with each dependency down before an incident happens.
+
+![Animated: Q16. What is graceful degradation when a dependency is down?](images/anim-sec-22-18.svg)
 
 ---
 

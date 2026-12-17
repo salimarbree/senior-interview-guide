@@ -6,6 +6,44 @@
 
 ![Animated: CI/CD pipeline from commit to production](images/anim-cicd-pipeline.svg)
 
+---
+
+## Easy example: From git push to production
+
+**Short answer:** A small change passes a few automatic gates. Each gate must pass before the next one starts. If a gate fails, the pipeline stops and the old version stays live.
+
+**Step-by-step flow:**
+1. A developer pushes a commit to the main branch.
+2. CI installs packages, runs lint, type checks, and unit tests.
+3. CI builds a Docker image and pushes it to the registry.
+4. The pipeline deploys the image to staging and runs smoke tests.
+5. A canary sends 5% of traffic to the new version. The team watches errors and latency.
+6. If all checks pass, 100% of traffic moves to the new version. If not, roll back fast.
+
+```yaml
+# .github/workflows/ci.yml (short version)
+on: [push]
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    steps:
+      - run: npm ci
+      - run: npm test
+      - run: docker build -t app:${{ github.sha }} .
+```
+
+![Animated flow: git push, build, test, package, staging, canary, production](images/anim-easy-01.svg)
+
+**Why it works:**
+- Small changes are easy to test and fast to roll back.
+- Every gate gives fast feedback before a user sees the change.
+- A red gate stops the pipeline. The previous good version stays live.
+- In an interview: "Build once, test every change, release gradually, and keep rollback simple."
+
+![Animated: Easy example: From git push to production](images/anim-sec-01-13.svg)
+
+---
+
 ## Q1. What is DevOps?
 
 **Short answer:** DevOps is a culture and a set of practices that join development and operations. The goal is to deliver software fast and reliably. The main parts are automation, shared ownership, CI/CD, infrastructure as code, and monitoring.
@@ -176,6 +214,100 @@
 - Logs are useful and do not leak private data.
 
 ![Animated: Q9. How do you define "done" for a production change?](images/anim-sec-01-9.svg)
+
+---
+
+## Extra question 1: What is a feature flag, and how does it help releases?
+
+**Short answer:** A feature flag is a runtime switch that turns a feature on or off without a new deploy. It lets you ship code dark, enable it for a few users, and roll back by flipping the switch.
+
+**Easy example:**
+```js
+if (flags.isEnabled("new_checkout", user.id)) {
+  return newCheckout(cart);
+}
+return oldCheckout(cart);
+```
+
+**Deep dive:**
+- A deploy puts code on servers. A release lets users see it. Flags separate the two.
+- Enable for 1%, then 10%, then 100%. Watch error rate and latency between steps.
+- Keep flags for a short time. Delete the old branch and the flag after full rollout. Old flags become flag debt.
+- Set a safe default if the flag service is slow or down.
+- A kill switch for a risky feature is a simple, strong use of flags.
+- Do not use flags for permissions, secrets, or long-term configuration.
+
+![Animated: Extra question 1: What is a feature flag, and how does it help releases?](images/anim-sec-01-11.svg)
+
+---
+
+## Extra question 2: What is GitOps, and how does it work?
+
+**Short answer:** GitOps keeps the desired state of apps and infrastructure in a Git repo. An agent inside the cluster, like Argo CD or Flux, watches the repo and applies changes. Git is the source of truth, and rollback is a revert.
+
+**Easy example:** Change `replicas: 3` to `replicas: 5` in a YAML file, open a PR, and merge. The agent sees the commit and scales the Deployment. To undo, revert the commit.
+
+**Deep dive:**
+- CI builds and pushes the image. The GitOps agent syncs the manifests. Keep the two jobs separate.
+- Drift detection shows or reverts manual changes, like `kubectl edit` done outside Git.
+- In the pull model, the cluster pulls from Git. CI does not need cluster credentials.
+- Do not store plain secrets in Git. Use Sealed Secrets, SOPS, or External Secrets.
+- PR review gives approval and an audit trail for every infrastructure change.
+- Watch sync and health separately. `Synced` does not always mean `Healthy`.
+
+![Animated: Extra question 2: What is GitOps, and how does it work?](images/anim-sec-01-12.svg)
+
+---
+
+## Extra question 3: What is the difference between rollback and roll-forward?
+
+**Short answer:** Rollback returns to the last known good version. Roll-forward fixes the problem and ships a new version. Rollback is faster during an incident. Roll-forward fits small bugs when the database already changed.
+
+**Easy example:** Deploy v42 breaks login. Roll back to v41 now. Fix the bug in a branch, then deploy v43 later. If a migration added a required column and old code cannot write to it, roll forward with a fix instead.
+
+**Deep dive:**
+- A safe rollback needs the old artifact in the registry and backward-compatible database changes.
+- A roll-forward needs a fast fix path and a tested pipeline. A slow fix makes the outage longer.
+- Choose by severity and data changes, not by habit.
+- A feature flag can act like a rollback for code behind it, without a new deploy.
+- Practice both rollback and roll-forward in a game day.
+
+![Animated: Extra question 3: What is the difference between rollback and roll-forward?](images/anim-sec-01-16.svg)
+
+---
+
+## Extra question 4: What does "build once, deploy many" mean?
+
+**Short answer:** Build the image or package one time for each commit. Then promote the exact same artifact from staging to production. Do not build a new artifact for each environment.
+
+**Easy example:** CI builds `app:1.4.0` and pushes it to the registry. Staging pulls `app:1.4.0`. Production pulls the same image digest. Environment values like database URL come from config at runtime.
+
+**Deep dive:**
+- The bytes you tested are the bytes you ship. Rebuilding for production can include different dependencies or base images.
+- Tag images with the commit SHA. Avoid `latest`, because it moves.
+- Deploy by image digest when you need exact repeatability.
+- Keep environment config outside the artifact. Inject it at deploy time.
+- Sign images or generate an SBOM if your team needs supply-chain checks.
+
+![Animated: Extra question 4: What does "build once, deploy many" mean?](images/anim-sec-01-14.svg)
+
+---
+
+## Extra question 5: How do you keep a CI pipeline fast?
+
+**Short answer:** Cache dependencies, run independent jobs in parallel, run the cheapest checks first, and keep the time to feedback short. A slow pipeline gets bypassed by developers.
+
+**Easy example:** Run lint and unit tests in parallel. Cache `node_modules` or pip downloads between runs. Run the full end-to-end suite only on pull requests or before merge, not on every save.
+
+**Deep dive:**
+- Order stages from fast to slow: lint, unit test, build, integration, e2e.
+- Fail fast. Stop the run as soon as a cheap check fails.
+- Cache on lockfile hash. Use cache restore and save steps carefully.
+- Split slow test suites across parallel runners.
+- Measure stage times and pipeline p95. Track the feedback time as a team metric.
+- Flaky tests make people rerun or skip. Fix them.
+
+![Animated: Extra question 5: How do you keep a CI pipeline fast?](images/anim-sec-01-15.svg)
 
 ---
 

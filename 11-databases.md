@@ -28,6 +28,39 @@
 
 ---
 
+## Easy example: An API borrows a database connection
+
+**Short answer:** Opening a database connection is slow. A pool keeps a few open connections. Each request borrows one, runs its query, and returns it.
+
+**Step-by-step flow:**
+1. A request arrives and needs the database.
+2. It asks the connection pool for one idle connection.
+3. It runs its SQL on that connection and gets rows back.
+4. It returns the connection to the pool right away.
+5. If the pool is empty, the request waits in a queue.
+
+```python
+from psycopg_pool import ConnectionPool
+
+pool = ConnectionPool(conninfo="dbname=app", min_size=2, max_size=10)
+
+with pool.connection() as conn:      # borrow
+    rows = conn.execute("SELECT id, email FROM users").fetchall()
+# connection is returned here
+```
+
+![Animated flow: borrow a connection, query, release it](images/anim-easy-11.svg)
+
+**Why it works:**
+- Reusing connections avoids the handshake cost on every request.
+- A small max size protects the database from too many open sessions.
+- Short queries and early release keep the queue short.
+- In an interview: "Pool size matches DB capacity. A leaked connection can stop the whole API."
+
+![Animated: Easy example: An API borrows a database connection](images/anim-sec-11-16.svg)
+
+---
+
 ## Q1. Explain ACID.
 
 **Short answer:** Atomicity, Consistency, Isolation, Durability. A transaction is all-or-nothing, moves the DB between valid states, is isolated from other transactions, and survives a crash after commit.
@@ -227,6 +260,112 @@
 - Test with concurrent requests in a script.
 
 ![Animated: Q11. How do you find and fix database deadlocks?](images/anim-sec-11-13.svg)
+
+---
+
+## Q12. What is the difference between a primary key, a foreign key, and a unique constraint?
+
+**Short answer:** A primary key uniquely identifies each row and cannot be NULL. A foreign key links a row to a row in another table and enforces that it exists. A unique constraint forbids duplicate values in one or more columns.
+
+**Easy example:**
+```sql
+CREATE TABLE orders (
+  id INT PRIMARY KEY,
+  user_id INT NOT NULL REFERENCES users(id),
+  email TEXT UNIQUE
+);
+```
+
+**Deep dive:**
+- One primary key per table. It can be composite, like `(order_id, item_id)` in a join table.
+- A foreign key prevents orphan rows. Pick `ON DELETE` behavior: `RESTRICT`, `CASCADE`, or `SET NULL`.
+- A primary key creates an index automatically. Add an index on foreign key columns you join or filter on.
+- Most databases allow multiple NULLs in a unique column. Check your database.
+- Constraints protect data even when app code has a bug. Do not rely on checks in the app alone.
+
+![Animated: Q12. What is the difference between a primary key, a foreign key, and a unique constraint?](images/anim-sec-11-14.svg)
+
+---
+
+## Q13. How do soft deletes work, and what are the pitfalls?
+
+**Short answer:** Instead of removing a row, set a `deleted_at` column. Normal queries skip deleted rows. Use it for undo and audit. Use real deletes for data you must remove.
+
+**Easy example:**
+```sql
+UPDATE users SET deleted_at = now() WHERE id = 42;
+SELECT * FROM users WHERE deleted_at IS NULL;
+```
+
+**Deep dive:**
+- Every query and index must include `deleted_at IS NULL`. One forgotten filter shows deleted data.
+- Unique indexes break: a deleted row still holds the email. Use a partial unique index `WHERE deleted_at IS NULL`.
+- Counts, joins, and foreign keys need the same filter.
+- The table keeps growing. Add a purge job with a retention period.
+- Deletion requests (for example GDPR) may need real removal or anonymization.
+- Restore is simple: set `deleted_at = NULL`.
+
+![Animated: Q13. How do soft deletes work, and what are the pitfalls?](images/anim-sec-11-15.svg)
+
+---
+
+## Q14. What is the difference between DDL, DML, DCL, and TCL?
+
+**Short answer:** DDL defines structure: `CREATE`, `ALTER`, `DROP`. DML changes data: `SELECT`, `INSERT`, `UPDATE`, `DELETE`. DCL controls permissions: `GRANT`, `REVOKE`. TCL handles transactions: `COMMIT`, `ROLLBACK`, `SAVEPOINT`.
+
+**Easy example:**
+```sql
+CREATE TABLE orders (id INT PRIMARY KEY); -- DDL
+INSERT INTO orders VALUES (1);             -- DML
+GRANT SELECT ON orders TO reporting;      -- DCL
+BEGIN; INSERT INTO orders VALUES (2); COMMIT; -- TCL
+```
+
+**Deep dive:**
+- Migrations mix DDL and data DML. Keep each migration small and reviewed.
+- DDL often takes locks. On a busy table, `ALTER` can block reads or writes.
+- Transaction behavior of DDL differs: in PostgreSQL DDL can roll back; in MySQL many DDL statements commit implicitly.
+- `TRUNCATE` is often grouped with DDL because it resets storage.
+- Permissions work best with roles, not per-user grants.
+- Check locks and long-running transactions before DDL in production.
+
+![Animated: Q14. What is the difference between DDL, DML, DCL, and TCL?](images/anim-sec-11-19.svg)
+
+---
+
+## Q15. What is a clustered index vs a nonclustered index?
+
+**Short answer:** A clustered index sets the physical order of rows in a table. There is one per table, usually the primary key. A nonclustered index is a separate structure that points to the stored row.
+
+**Easy example:** In InnoDB, the primary key is the clustered index. `CREATE INDEX idx_email ON users(email)` is a secondary index. If a query needs only `email` and `id`, the secondary index already has both values (a covering index).
+
+**Deep dive:**
+- In InnoDB, a secondary index lookup reads the index, then follows the primary key to the row. A covering index avoids that second step.
+- In PostgreSQL, tables are heap-organized. Every index is separate, and there is no permanent clustered index. `CLUSTER` rewrites the table once.
+- SQL Server allows one clustered index per table. The choice affects range scans and stored row order.
+- A random primary key like UUID scatters inserts in a clustered index. Sequential keys append instead.
+- Each index adds write cost on INSERT, UPDATE, and DELETE. Do not index every column.
+- Check the real plan with `EXPLAIN ANALYZE`.
+
+![Animated: Q15. What is a clustered index vs a nonclustered index?](images/anim-sec-11-17.svg)
+
+---
+
+## Q16. What is a write-ahead log (WAL)?
+
+**Short answer:** A WAL is an append-only log where the database writes changes before they reach the data files. After a crash, it replays committed changes to recover. It is also used for replication and backups.
+
+**Easy example:** A transaction commits. The database writes the change record to the WAL and flushes it to disk. The response goes to the client. Data pages are updated later in the background.
+
+**Deep dive:**
+- Crash recovery replays WAL records from the last checkpoint.
+- Streaming replicas receive the WAL from the primary, so they apply the same changes.
+- Checkpoints flush dirty pages and reduce recovery time. More frequent checkpoints spread out I/O.
+- WAL files grow under write load. Replication slots can keep them longer if a replica stalls. Monitor slot lag and disk space.
+- `synchronous_commit=on` waits for WAL flush before commit. Turning it off is faster but can lose recent commits on a crash.
+- Point-in-time recovery uses a base backup plus WAL files.
+
+![Animated: Q16. What is a write-ahead log (WAL)?](images/anim-sec-11-18.svg)
 
 ---
 

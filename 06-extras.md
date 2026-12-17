@@ -4,6 +4,39 @@
 
 ![Animated: metrics, logs, and traces for one request](images/anim-observability.svg)
 
+---
+
+## Easy example: Debug a slow API with metrics, logs, and traces
+
+**Short answer:** Start from the alert. Use metrics to find the slow endpoint, a trace to find the slow step, and logs to find the exact reason. Then fix it and confirm with the same numbers.
+
+**Step-by-step flow:**
+1. An alert fires: p95 latency is over 2 seconds.
+2. The metrics dashboard shows one endpoint is slow, `GET /orders`.
+3. A trace shows the slow span: the database query took 1.8 seconds.
+4. Logs filtered by the request ID show the exact query and parameters.
+5. The team adds an index or a cache and deploys the fix.
+6. The p95 latency drops back to 200 ms and the alert clears.
+
+```bash
+# 1. Metric: which endpoint is slow?
+# 2. Trace: which span took 1.8 s?
+# 3. Log: the same request id in every service
+kubectl logs deploy/api --since=10m | grep req-7f3a
+```
+
+![Animated flow: alert, metrics, trace, logs, fix, verify](images/anim-easy-06.svg)
+
+**Why it works:**
+- Metrics show where to look. They are cheap and always on.
+- A trace follows one request across services and shows the slow span.
+- Logs give the detail: query text, status, user, error.
+- In an interview: "Metric says where, trace says which step, log says why. Then I verify the fix with the same metric."
+
+![Animated: Easy example: Debug a slow API with metrics, logs, and traces](images/anim-sec-06-12.svg)
+
+---
+
 ## Q71. Linux commands you should be able to explain.
 
 ```bash
@@ -188,6 +221,114 @@ Make it visible, tie it to business risk, propose small incremental fixes, measu
 Connect your experience to their stack and problems. Keep it short and specific.
 
 ![Animated: Q78. Behavioral questions for senior roles.](images/anim-sec-06-8.svg)
+
+---
+
+## Extra question 1: How do you read a stack trace and find the bug fast?
+
+**Short answer:** Read the error type and message first. Then find the first line that is in your own code. Check the last "Caused by" error and the input values. Reproduce it before you change code.
+
+**Easy example:**
+```text
+ERROR: NullPointerException at Checkout.applyCoupon(Checkout.java:42)
+  at Checkout.submit(Checkout.java:18)
+  at Api.handle(OrderController.java:61)
+```
+Line 42 in your code is the first useful place. The controller line is only the caller.
+
+**Deep dive:**
+- Read the exception type and message. `NullPointerException` means a missing value. `deadlock detected` means lock order.
+- Skip library and framework frames at the top after the error. Find your package name.
+- Check the last "Caused by" line. It is often the real database or network error.
+- Match the stack trace with the log request ID and the input that triggered it.
+- Write a failing test with that input before the fix.
+- Search for the same pattern in other call sites after you find it.
+
+![Animated: Extra question 1: How do you read a stack trace and find the bug fast?](images/anim-sec-06-10.svg)
+
+---
+
+## Extra question 2: What is a runbook, and why does an on-call team need one?
+
+**Short answer:** A runbook is a short, tested guide for one alert or failure. It says what the alert means, the first checks, safe actions, and who to escalate to. Any on-call engineer can follow it at 3 a.m.
+
+**Easy example:**
+```text
+Alert: api_error_rate > 5% for 5 min
+1. Dashboard: which endpoint and status code?
+2. Deploy in last 30 min? Roll back.
+3. Check DB connections and slow queries.
+4. Not fixed in 15 min? Page the service owner.
+```
+
+**Deep dive:**
+- Start from the alert or symptom, then give 3 to 5 exact commands or links.
+- Include a rollback step and a short "do not do this" list.
+- State the escalation path and the time limit.
+- Test the runbook in a game day. Stale commands are worse than no runbook.
+- Update it in the postmortem after each incident.
+- Treat it like code: keep it in version control and review changes.
+
+![Animated: Extra question 2: What is a runbook, and why does an on-call team need one?](images/anim-sec-06-11.svg)
+
+---
+
+## Extra question 3: What is the difference between a process and a thread?
+
+**Short answer:** A process has its own memory and resources. A thread is one execution path inside a process, and threads share the process memory. Processes are isolated; threads share state and need locks.
+
+**Easy example:** A browser runs as processes with many threads for rendering, network, and garbage collection. Running `python app.py` starts a process. A crash in one process does not corrupt another process.
+
+**Deep dive:**
+- A process has a PID. A thread has a TID inside the process.
+- Threads share heap memory, open files, and signals. Each thread has its own stack and registers.
+- Shared memory is fast but needs locks or queues to avoid races.
+- Processes talk through pipes, sockets, or shared memory. That is slower but safer.
+- A fatal crash like a segfault kills the whole process and all its threads.
+- Use threads for waiting on I/O. Use processes for CPU work and isolation.
+
+![Animated: Extra question 3: What is the difference between a process and a thread?](images/anim-sec-06-15.svg)
+
+---
+
+## Extra question 4: What is a file descriptor, and what does "too many open files" mean?
+
+**Short answer:** A file descriptor is a small number that points to an open file, socket, or pipe. Every open connection uses one. If a process leaks them, the limit is reached and new files or connections fail.
+
+**Easy example:**
+```bash
+ulimit -n                    # current soft limit
+ls -l /proc/<pid>/fd | wc -l # open descriptors for the process
+lsof -p <pid> | wc -l
+```
+
+**Deep dive:**
+- Each HTTP or database connection is a file descriptor too. A leak in connection handling shows up here.
+- Check soft and hard limits. Set `LimitNOFILE` in systemd or ulimits in a container.
+- Raise the limit only after you find why so many are open.
+- `ss -s` shows a summary of sockets. `lsof -p <pid>` lists the files.
+- A good server closes connections on every path, including errors.
+- Also watch inotify watches and memory-mapped files, which use similar kernel limits.
+
+![Animated: Extra question 4: What is a file descriptor, and what does "too many open files" mean?](images/anim-sec-06-13.svg)
+
+---
+
+## Extra question 5: What is load average, and how do you read it?
+
+**Short answer:** Load average is the average number of tasks that are running or waiting to run over 1, 5, and 15 minutes. Compare it with the number of CPU cores. A sustained value above the core count means work is queuing.
+
+**Easy example:** A 1-minute load of 6.5 on a 4-core server means demand is higher than capacity. A load of 1.2 on 4 cores is normal. Disk waits can raise load even when CPU is idle.
+
+**Deep dive:**
+- On Linux, load counts runnable tasks plus tasks waiting in uninterruptible I/O. High load can mean slow disk, not busy CPU.
+- Read it with `uptime`, `cat /proc/loadavg`, or `top`.
+- Check `iowait`, `steal`, and per-core CPU in `top` or `vmstat 1`.
+- A container may show the host load average on older kernels. Check cgroup limits too.
+- Load average is not a percentage and is not per core.
+- Use it with latency, CPU, and disk metrics. Never alert on one number alone.
+
+![Animated: Extra question 5: What is load average, and how do you read it?](images/anim-sec-06-14.svg)
 
 ---
 

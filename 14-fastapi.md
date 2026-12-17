@@ -24,6 +24,39 @@
 
 ---
 
+## Easy example: Sign up and send a welcome email
+
+**Short answer:** Validate the body, save the user, and return the response fast. Send the slow welcome email in a background task after the response.
+
+**Step-by-step flow:**
+1. Client sends `POST /signup` with email and password.
+2. Pydantic checks the fields. Bad input returns `422` before your code runs.
+3. The endpoint hashes the password and saves the user to the database.
+4. It adds `send_welcome_email(email)` as a background task.
+5. FastAPI returns `201` with the new user. The email runs after the reply.
+
+```python
+from fastapi import BackgroundTasks
+
+@app.post("/signup", status_code=201, response_model=UserOut)
+def signup(body: SignupIn, tasks: BackgroundTasks, db: Session = Depends(get_db)):
+    user = create_user(db, body.email, hash_password(body.password))
+    tasks.add_task(send_welcome_email, user.email)
+    return user
+```
+
+![Animated flow: validate signup, save user, background email, response](images/anim-easy-14.svg)
+
+**Why it works:**
+- The user does not wait for the email service.
+- Background tasks use the same process. For heavy or retryable jobs, use a queue like Celery or RQ.
+- Validation happens before your endpoint, so the handler gets clean data.
+- In an interview: "Keep the response path short. Move slow side effects to a queue or background task."
+
+![Animated: Easy example: Sign up and send a welcome email](images/anim-sec-14-18.svg)
+
+---
+
 ## Q1. What is FastAPI, and how does it compare with Django and Flask?
 
 **Short answer:** FastAPI is a modern ASGI framework for APIs. Django is a full battery-included framework (admin, ORM, templates). Flask is a small WSGI framework. FastAPI gives async support, automatic validation, and OpenAPI docs by default.
@@ -324,6 +357,137 @@ def test_bad_input_returns_422(client):
 - Test with large files and bad types, not only small happy-path uploads.
 
 ![Animated: Q13. How do you handle file uploads and streaming responses in FastAPI?](images/anim-sec-14-15.svg)
+
+---
+
+## Q14. How do you add pagination, filtering, and sorting to a FastAPI endpoint?
+
+**Short answer:** Use query parameters with safe defaults and limits, validate them with `Query`, filter and sort in SQL, and return the items plus metadata (total, limit, next cursor).
+
+**Easy example:**
+```python
+from typing import Literal
+from fastapi import Query
+
+@app.get("/posts")
+def list_posts(
+    q: str | None = None,
+    sort: Literal["new", "top"] = "new",
+    limit: int = Query(20, ge=1, le=100),
+    offset: int = Query(0, ge=0),
+):
+    ...
+```
+
+**Deep dive:**
+- `Query(ge=1, le=100)` stops huge pages and negative offsets. Use `max_length` on search strings too.
+- Whitelist sort fields with `Literal` or a mapping to columns. Never put raw input into `ORDER BY`.
+- For large tables use keyset pagination (`after_id` or `after_created_at`). Deep `OFFSET` gets slower and slower.
+- Return a shape like `{items, total, limit, offset}` or `{items, next_cursor}`.
+- Build filters as a list of ORM conditions. Avoid `LIKE '%term%'` on large unindexed columns.
+
+![Animated: Q14. How do you add pagination, filtering, and sorting to a FastAPI endpoint?](images/anim-sec-14-16.svg)
+
+---
+
+## Q15. How do you structure a FastAPI project with routers and services?
+
+**Short answer:** Split by domain. Each router holds HTTP paths and input validation. Services hold business rules. Models hold database tables. `main.py` only wires everything together.
+
+**Easy example:**
+```text
+app/
+  main.py        # create_app(), include_router
+  db.py          # engine, SessionLocal, get_db
+  users/
+    router.py    # /users endpoints
+    schemas.py   # Pydantic models
+    models.py    # SQLAlchemy model
+    service.py   # business logic
+```
+
+**Deep dive:**
+- `router = APIRouter(prefix="/users", tags=["users"])`. Include it in `main.py` with one line.
+- The router depends on `get_db` and the service. It does not contain business logic.
+- Tests import `create_app()`, then override `get_db` for a test database.
+- Put shared exceptions and handlers in one module so error responses look the same everywhere.
+- Keep imports one direction: router -> service -> model. This avoids circular imports.
+
+![Animated: Q15. How do you structure a FastAPI project with routers and services?](images/anim-sec-14-17.svg)
+
+---
+
+## Q16. How do you add a health check endpoint in FastAPI?
+
+**Short answer:** Add a small endpoint that returns `200` when the app can serve traffic. Keep a liveness check free of external calls, and a readiness check that tests dependencies like the database. Keep both fast and cheap.
+
+**Easy example:**
+```python
+from fastapi import Depends
+from sqlalchemy import text
+
+@app.get("/health/live")
+def live():
+    return {"status": "ok"}
+
+@app.get("/health/ready")
+def ready(db: Session = Depends(get_db)):
+    db.execute(text("SELECT 1"))
+    return {"status": "ready"}
+```
+
+**Deep dive:**
+- A liveness check should not depend on the database. If it does, a database outage restarts the app again and again.
+- A readiness check can call the database or cache and return `503` when a dependency is down.
+- Do not run expensive queries or auth on health checks. The load balancer calls them often.
+- Do not expose secrets or internal versions in the public response.
+- Cache dependency checks for a second or two when traffic is high.
+- Test the endpoint in your monitoring and deploy scripts.
+
+![Animated: Q16. How do you add a health check endpoint in FastAPI?](images/anim-sec-14-21.svg)
+
+---
+
+## Q17. What are the OpenAPI docs and Swagger UI in FastAPI?
+
+**Short answer:** FastAPI builds an OpenAPI schema from your routes, type hints, and Pydantic models. `/docs` serves Swagger UI, `/redoc` serves ReDoc, and `/openapi.json` is the schema. You can add titles, tags, summaries, and examples.
+
+**Easy example:**
+```python
+app = FastAPI(title="Orders API", version="1.0.0")
+
+@app.get("/orders/{order_id}", tags=["orders"], summary="Get one order")
+def get_order(order_id: int):
+    ...
+```
+
+**Deep dive:**
+- `response_model` shapes the docs and the actual response.
+- Use `tags` to group endpoints and `summary` for a short title.
+- Add examples with `Field(examples=[...])` or `Body(examples={...})`.
+- Disable or protect `/docs` in production if your API is internal.
+- Clients can be generated from `/openapi.json`. That keeps client code in sync.
+- The docs are a contract. Update them when an endpoint changes.
+
+![Animated: Q17. What are the OpenAPI docs and Swagger UI in FastAPI?](images/anim-sec-14-19.svg)
+
+---
+
+## Q18. When do you use BackgroundTasks vs Celery or RQ?
+
+**Short answer:** `BackgroundTasks` runs after the response in the same FastAPI process. Use it for small, fast, non-critical work. Celery or RQ runs jobs in separate worker processes with retries and queues. Use them for slow, heavy, or critical work.
+
+**Easy example:** Use `BackgroundTasks` for a welcome email in a small app. Use Celery for video conversion, payment retries, or scheduled reports.
+
+**Deep dive:**
+- A `BackgroundTask` can be lost if the process restarts. There is no retry or visibility.
+- Celery needs a broker like Redis or RabbitMQ, worker processes, and monitoring like Flower.
+- Make background tasks idempotent. A task can run more than once.
+- Do not reuse a database session from the request inside a later task. Open a fresh session.
+- Pick by duration, reliability needs, and expected load.
+- Queue jobs for anything a user pays for or waits for.
+
+![Animated: Q18. When do you use BackgroundTasks vs Celery or RQ?](images/anim-sec-14-20.svg)
 
 ---
 

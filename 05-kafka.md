@@ -6,6 +6,41 @@
 
 ![Animated: Kafka producer, partitions, and consumer group](images/anim-kafka-flow.svg)
 
+---
+
+## Easy example: An order event goes through Kafka
+
+**Short answer:** The key picks the partition. Replicas keep the data safe. The consumer commits its offset only after the work succeeds.
+
+**Step-by-step flow:**
+1. The order service produces `OrderCreated` with `key = orderId`.
+2. Kafka picks a partition with `hash(key) % N`. The same order always lands in the same partition.
+3. The partition leader appends the event. Replica brokers copy it.
+4. A consumer group reads a batch from the partition.
+5. The consumer processes each event idempotently, then commits the offset.
+6. On a crash, it restarts from the last committed offset and may read the event again.
+
+```python
+producer.produce(
+    topic="orders",
+    key=str(order_id),
+    value=json.dumps({"order_id": order_id, "status": "created"}),
+)
+producer.flush()  # acks=all waits for replicas in the quick example
+```
+
+![Animated flow: produce key, partition, replicas, consume, commit, replay](images/anim-easy-05.svg)
+
+**Why it works:**
+- Same key means same partition, so events for one order stay in order.
+- `acks=all` plus replicas protects the event if the leader broker fails.
+- Commit after processing gives at-least-once delivery. Idempotent consumers handle repeats.
+- In an interview: "Key for order, acks=all for safety, and commit only after success."
+
+![Animated: Easy example: An order event goes through Kafka](images/anim-sec-05-19.svg)
+
+---
+
 ## Q56. What is Kafka and what are its core concepts?
 
 **Short answer:** Kafka is a distributed, durable, append-only event log. Producers write events to topics. Consumers read them at their own pace. Messages stay on disk for a configured time, so they can be replayed.
@@ -252,6 +287,114 @@ kafka-console-consumer.sh --topic orders --group debug --from-beginning
 - Consumers must tolerate unknown fields and duplicates.
 
 ![Animated: Q70. Schema management.](images/anim-sec-05-15.svg)
+
+---
+
+## Extra question 1: How do you choose partition count and replication factor for a topic?
+
+**Short answer:** Partition count sets the maximum consumer parallelism and write spread. Replication factor sets how many brokers keep a copy. Start with 3 replicas for important topics, and size partitions from throughput and consumer count.
+
+**Easy example:** If your cluster handles about 10 MB/s per partition and you need 100 MB/s writes, plan at least 10 partitions. With 6 consumers in a group, you need 6 or more partitions so every consumer gets work.
+
+**Deep dive:**
+- You can add partitions later, but the key-to-partition mapping changes for old keys. Ordering per key can break. Plan first.
+- More partitions means more open files, memory, and longer leader elections. Do not use hundreds without a reason.
+- Replication factor 3 with `acks=all` and `min.insync.replicas=2` survives one broker loss.
+- One partition gives strict order. More partitions give more parallel readers and writers.
+- Check leader balance. A hot key can overload one partition while others are idle.
+- Replication factor cannot be larger than the number of brokers.
+
+![Animated: Extra question 1: How do you choose partition count and replication factor for a topic?](images/anim-sec-05-17.svg)
+
+---
+
+## Extra question 2: What is Kafka Connect, and what is it used for?
+
+**Short answer:** Kafka Connect is a framework for moving data between Kafka and other systems, like databases, S3, or Elasticsearch, without writing producer and consumer code. Connectors run in workers and keep their offsets in Kafka.
+
+**Easy example:** A Postgres source connector reads changes from a table and writes every insert and update to a Kafka topic. An S3 sink connector copies topics from Kafka to S3 as files.
+
+**Deep dive:**
+- Source connectors pull data into Kafka. Sink connectors push data out of Kafka.
+- You submit connectors as JSON config to the Connect REST API. Each connector can run several tasks.
+- Connect stores config, offsets, and status in internal topics: `connect-configs`, `connect-offsets`, `connect-status`.
+- Single message transforms (SMTs) make small field changes. Complex logic belongs in stream processing.
+- Monitor connector and task status. A failed task stops the flow for its partitions.
+- Schema Registry works well with Connect to keep event schemas compatible.
+
+![Animated: Extra question 2: What is Kafka Connect, and what is it used for?](images/anim-sec-05-18.svg)
+
+---
+
+## Extra question 3: How do you run a local Kafka for learning?
+
+**Short answer:** Run one broker with Docker Compose in KRaft mode. One broker is enough to learn topics, partitions, and consumer groups. Add more brokers later to test replication.
+
+**Easy example:**
+```yaml
+services:
+  kafka:
+    image: apache/kafka:3.7.0
+    ports: ["9092:9092"]
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://localhost:9092
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+```
+
+**Deep dive:**
+- On one broker, replication factor must be 1. You cannot test failover with one broker.
+- Use the CLI tools in the container: `kafka-topics.sh`, `kafka-console-producer.sh`, `kafka-console-consumer.sh`.
+- The `ADVERTISED_LISTENERS` host must be reachable from your app. `localhost` works for apps on the same machine.
+- KRaft removes the need for ZooKeeper. A single node runs both broker and controller roles.
+- Redpanda is a Kafka-compatible option that is easy to run locally.
+- Do not expose a local cluster to the internet. Use it for learning and tests only.
+
+![Animated: Extra question 3: How do you run a local Kafka for learning?](images/anim-sec-05-22.svg)
+
+---
+
+## Extra question 4: What is Kafka Streams, and when do you use it?
+
+**Short answer:** Kafka Streams is a Java library for processing Kafka data: filter, map, join, aggregate, and window. It runs inside your app, scales with partitions, and keeps state in local stores backed by Kafka topics.
+
+**Easy example:** Read `orders`, keep paid orders, group by customer, sum amounts in a 5-minute window, and write the result to a `totals` topic. It is a library call in a normal Java app, not a separate cluster.
+
+**Deep dive:**
+- Compare with Flink or Spark: Streams is a library, so there is no separate processing cluster to run.
+- State stores use RocksDB on disk. Changelog topics let a new instance rebuild state after a crash.
+- `KTable` is a changelog-backed table view. Joins need matching partition keys.
+- With transactions, Streams can read, process, and write with exactly-once semantics.
+- Monitor consumer lag, standby tasks, and state store size.
+- It fits teams that already use Kafka and Java or Kotlin.
+
+![Animated: Extra question 4: What is Kafka Streams, and when do you use it?](images/anim-sec-05-20.svg)
+
+---
+
+## Extra question 5: What is the __consumer_offsets topic?
+
+**Short answer:** `__consumer_offsets` is an internal, compacted Kafka topic where consumer groups store committed offsets. Each record maps a group, topic, and partition to an offset. Do not edit it by hand.
+
+**Easy example:**
+```bash
+kafka-consumer-groups.sh --bootstrap-server localhost:9092 \
+  --describe --group orders-workers
+# shows CURRENT-OFFSET, LOG-END-OFFSET, and LAG per partition
+```
+
+**Deep dive:**
+- Offsets are stored per group, per topic partition. Two groups have separate offsets.
+- Lag = log end offset − committed offset.
+- The topic is compacted, so it keeps only the latest offset per group/partition.
+- It has 50 partitions by default. Do not rely on its internal format.
+- To reset offsets, stop the group and use `--reset-offsets` with `--dry-run` first.
+- `__transaction_state` is another internal topic, used for Kafka transactions.
+
+![Animated: Extra question 5: What is the __consumer_offsets topic?](images/anim-sec-05-21.svg)
 
 ---
 

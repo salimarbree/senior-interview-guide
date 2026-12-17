@@ -24,6 +24,42 @@
 
 ---
 
+## Easy example: Test an API endpoint with a real test DB
+
+**Short answer:** Arrange the data, act with one request, assert the response, then clean up. Run the test against a real test database, not a fake.
+
+**Step-by-step flow:**
+1. Open the test database and start a transaction.
+2. Arrange: insert one user and one post.
+3. Act: call `client.get("/posts/1")`.
+4. Assert: status is `200`, and the JSON has the post title.
+5. Cleanup: roll back the transaction. The database is clean again.
+
+```python
+def test_get_post(client, db):
+    post = Post(title="Hello")
+    db.add(post)
+    db.flush()
+
+    res = client.get(f"/posts/{post.id}")
+
+    assert res.status_code == 200
+    assert res.json()["title"] == "Hello"
+    db.rollback()
+```
+
+![Animated flow: setup, arrange, act, assert, rollback](images/anim-easy-18.svg)
+
+**Why it works:**
+- The test proves the route, validation, query, and JSON shape work together.
+- Rollback removes setup cost and keeps tests independent.
+- One behavior per test makes a failure easy to understand.
+- In an interview: "I test through the API with a real database, and mock only external services."
+
+![Animated: Easy example: Test an API endpoint with a real test DB](images/anim-sec-18-17.svg)
+
+---
+
 ## Q1. Explain the test pyramid and the main test types.
 
 **Short answer:** Unit tests check one small piece fast. Integration tests check parts together with real DB/HTTP. End-to-end tests drive the whole app like a user. Keep many unit tests, fewer integration tests, and only a few E2E tests because they are slow and fragile.
@@ -244,6 +280,128 @@
 - Replace `sleep(5)` with the code's own signal. That avoids slow, flaky tests.
 
 ![Animated: Q12. How do you test time, randomness, and external APIs?](images/anim-sec-18-14.svg)
+
+---
+
+## Q13. What are test fixtures and factories, and why do they help?
+
+**Short answer:** A fixture is reusable setup a test needs, like a DB connection or app client. A factory is a function that builds a valid test object with defaults. Tests set only the fields that matter to them.
+
+**Easy example:**
+```python
+def make_user(email="a@example.com", role="member"):
+    return User(email=email, role=role)
+
+def test_admin_can_delete(make_admin, client):
+    admin = make_admin()
+    res = client.delete(f"/users/{admin.id}")
+    assert res.status_code == 204
+```
+
+**Deep dive:**
+- Follow Arrange, Act, Assert. Put the setup in a fixture or factory, not in the test body.
+- Give factories valid defaults. Each test overrides only the relevant fields.
+- Pytest fixtures use `yield` for teardown. Keep function scope for mutable data.
+- Django has `factory_boy`. Jest and Vitest have `beforeEach` and helper functions.
+- Do not share mutable global data between tests. It creates hidden order dependence.
+- Too much fixture magic hides logic. Keep setup small and readable.
+
+![Animated: Q13. What are test fixtures and factories, and why do they help?](images/anim-sec-18-15.svg)
+
+---
+
+## Q14. How do you test a webhook receiver?
+
+**Short answer:** Send requests signed with a test secret. Assert the handler processes them, returns `200` fast, and is idempotent for retries. Also test bad signatures, replay, and duplicate delivery.
+
+**Easy example:**
+```python
+def test_webhook(client):
+    body = b'{"id":"evt_1","type":"paid"}'
+    sig = sign(body, secret)
+    headers = {"X-Sig": sig}
+
+    r1 = client.post("/webhooks/pay", content=body, headers=headers)
+    r2 = client.post("/webhooks/pay", content=body, headers=headers)
+
+    assert r1.status_code == 200
+    assert r2.status_code == 200  # duplicate is acknowledged
+    assert count_processed("evt_1") == 1
+```
+
+**Deep dive:**
+- Verify the signature over the raw body, not parsed JSON. Use a constant-time compare.
+- Reject old timestamps to stop replay attacks.
+- Return `2xx` quickly, then process the event in a background job.
+- Store `event_id` with a unique constraint. A duplicate is acknowledged but skipped.
+- Test unknown event types, duplicate event IDs, and invalid signatures.
+- Log the event id and status. Alert on repeated failures.
+
+![Animated: Q14. How do you test a webhook receiver?](images/anim-sec-18-16.svg)
+
+---
+
+## Q15. What is snapshot testing, and when is it a bad fit?
+
+**Short answer:** A snapshot test saves output and fails when it changes. It is fast for small, stable UI or serialized data. It is a bad fit for large trees that change often, because people update snapshots without reading the diff.
+
+**Easy example:**
+```js
+expect(render(<Badge label="New" />)).toMatchSnapshot();
+```
+Keep the snapshot small. Review the diff on every pull request.
+
+**Deep dive:**
+- A snapshot records what the code did, not what it should do. Add explicit assertions for important behavior.
+- Large UI snapshots fail on unrelated markup changes. That trains people to press update.
+- Never snapshot timestamps, random IDs, or animations.
+- Use inline snapshots for tiny outputs so the expected value sits near the test.
+- Update with `-u` only on purpose, and read the diff.
+- Delete snapshots for removed components.
+
+![Animated: Q15. What is snapshot testing, and when is it a bad fit?](images/anim-sec-18-20.svg)
+
+---
+
+## Q16. What is test isolation, and why does test order matter?
+
+**Short answer:** Each test must set up its own data and pass alone, in any order, and with other tests. Shared mutable state creates hidden order dependence and flaky failures.
+
+**Easy example:** Roll back the database transaction after each test. Use a unique email per test. Reset mocks in `beforeEach`. Never let test one depend on a user created by test two.
+
+**Deep dive:**
+- Parallel runners amplify state leaks. A test that passes alone can fail in a full run.
+- Freeze time and seed random data when the test needs them.
+- Clean up environment variables and temp files.
+- Do not share a mutable singleton client without reset.
+- Use factories to create only the data the test needs.
+- If a suite fails only in a certain order, find the leak. Do not make the runner use one worker.
+
+![Animated: Q16. What is test isolation, and why does test order matter?](images/anim-sec-18-18.svg)
+
+---
+
+## Q17. How do you test file uploads?
+
+**Short answer:** Send a small multipart request with a test file, call the endpoint, and assert status, metadata, and stored bytes. Also test rejection cases: too big, wrong type, bad filename, and no file.
+
+**Easy example:**
+```python
+files = {"file": ("photo.png", b"\x89PNG...", "image/png")}
+res = client.post("/upload", files=files)
+assert res.status_code == 201
+assert res.json()["size"] == len(b"\x89PNG...")
+```
+
+**Deep dive:**
+- Use a temp folder or a fake object store in tests. Clean up after.
+- Check the file type from content, not only the filename extension.
+- Test a path traversal name like `../../secret.txt`.
+- Test the size limit at the exact boundary, just under and just over.
+- Test an empty file and a duplicate filename.
+- Add tests for missing auth and for virus scan failures.
+
+![Animated: Q17. How do you test file uploads?](images/anim-sec-18-19.svg)
 
 ---
 

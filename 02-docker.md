@@ -6,6 +6,54 @@
 
 ![Animated: building a Docker image, layer by layer](images/anim-docker-layers.svg)
 
+---
+
+## Easy example: Web app and database with Docker Compose
+
+**Short answer:** One command starts both containers on a private network. The database keeps its data in a volume. The app reaches the database by service name.
+
+**Step-by-step flow:**
+1. `docker compose up` reads the compose file and starts two services.
+2. Compose creates one private network. Both containers join it.
+3. The database starts with a volume and passes its health check.
+4. The app starts after the database is healthy and publishes port 8080.
+5. The browser opens `localhost:8080`. Data in the volume survives a restart.
+
+```yaml
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_PASSWORD: dev
+    volumes:
+      - dbdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+  web:
+    build: .
+    ports: ["8080:3000"]
+    environment:
+      DATABASE_URL: postgres://postgres:dev@db:5432/postgres
+    depends_on:
+      db:
+        condition: service_healthy
+volumes:
+  dbdata:
+```
+
+![Animated flow: Docker Compose starts web and database on one network](images/anim-easy-02.svg)
+
+**Why it works:**
+- The app uses the host name `db`, not `localhost`. Docker DNS resolves the service name.
+- `depends_on` with `service_healthy` stops the app from starting before the database is ready.
+- A volume keeps data out of the container's writable layer.
+- In an interview: "Compose is for local development and simple multi-container apps. Production usually uses an orchestrator."
+
+![Animated: Easy example: Web app and database with Docker Compose](images/anim-sec-02-16.svg)
+
+---
+
 ## Q10. What is the difference between an image and a container?
 
 **Short answer:** An image is a read-only template made of layers. A container is a running instance of an image, with a thin writable layer on top. Image is like a class; container is like an object.
@@ -249,6 +297,130 @@ volumes:
 5. The process prints and exits. If started without `--rm`, the stopped container stays until removed.
 
 ![Animated: Q21. Can you explain what happens when you run docker run hello-world?](images/anim-sec-02-12.svg)
+
+---
+
+## Extra question 1: What is the difference between COPY and ADD in a Dockerfile?
+
+**Short answer:** `COPY` copies files and folders from the build context into the image. `ADD` also unpacks local tar archives and can fetch URLs. Prefer `COPY`, because it does one clear job.
+
+**Easy example:**
+```dockerfile
+COPY package*.json ./
+COPY src ./src
+# avoid: ADD https://example.com/app.tar.gz /app
+```
+
+**Deep dive:**
+- Both copy from the build context. Paths outside the context are blocked. `.dockerignore` applies to both.
+- `ADD` with a remote URL does not cache well. Use `RUN curl` or `wget`, verify a checksum, then remove the archive in the same layer.
+- `ADD` auto-unpacking a tar file can hide what happens. Be explicit.
+- `COPY --from=build` copies from another stage. `COPY --chown=app:app` sets the file owner.
+- Copy the lock file first, install, then copy source, so the dependency layer stays cached.
+- Use `ADD` only when you really need its extra behavior.
+
+![Animated: Extra question 1: What is the difference between COPY and ADD in a Dockerfile?](images/anim-sec-02-14.svg)
+
+---
+
+## Extra question 2: How do you pass configuration and secrets to a container?
+
+**Short answer:** Pass normal configuration as environment variables or mounted config files. Never bake secrets into the image. Inject secrets at runtime from the orchestrator or a secret manager.
+
+**Easy example:**
+```bash
+docker run -e APP_ENV=production --env-file .env.prod myapp
+docker run -v ./config.yml:/app/config.yml:ro myapp
+```
+
+**Deep dive:**
+- `ENV` and `ARG` values stay in the image history. Never put real secrets there.
+- Add `.env` files to `.dockerignore`. Keep them out of the image and out of git.
+- Kubernetes Secrets are base64, not encrypted by default. Enable encryption at rest and limit RBAC.
+- Mount secrets as read-only files when you can. A file is less likely to leak into logs or crash dumps.
+- Rotate secrets without rebuilding the image.
+- Do not log environment variables at startup.
+
+![Animated: Extra question 2: How do you pass configuration and secrets to a container?](images/anim-sec-02-15.svg)
+
+---
+
+## Extra question 3: How do you debug a container that has no shell?
+
+**Short answer:** Do not add a shell to the production image. Use a debug sidecar or ephemeral container with tools, copy files out, or build a separate debug image. Read logs and inspect the container from the host.
+
+**Easy example:**
+```bash
+# Kubernetes: add a temporary debug container in the same Pod
+kubectl debug -it pod/web --image=busybox --target=app
+
+# Docker: override the entrypoint on a debug copy
+docker run --rm -it --entrypoint sh myimage:debug
+
+# Inspect logs and copy a file out
+docker logs web --tail 100
+docker cp web:/app/report.json ./report.json
+```
+
+**Deep dive:**
+- Distroless and scratch images have no shell or package manager. That is good for production size and safety.
+- Write logs to stdout and stderr, not files. Then `docker logs` and `kubectl logs` work.
+- A debug sidecar can share the network or process namespace with the app.
+- Keep debug tools in a CI image or a separate `:debug` tag. Do not ship them by habit.
+- Use health endpoints, metrics, and traces to see the app state without a shell.
+
+![Animated: Extra question 3: How do you debug a container that has no shell?](images/anim-sec-02-19.svg)
+
+---
+
+## Extra question 4: Why does Docker disk usage grow, and how do you clean it up?
+
+**Short answer:** Docker keeps unused images, stopped containers, build cache, and volumes. Check `docker system df`, then prune only what you can remove. In production, set a cleanup policy and log rotation.
+
+**Easy example:**
+```bash
+docker system df                 # see where space goes
+docker image prune -a --filter "until=168h"
+docker container prune
+docker builder prune
+docker volume prune             # careful: removes unused volumes
+```
+
+**Deep dive:**
+- Rebuilds leave dangling images (`<none>` tags). Old tags stay until removed.
+- Build cache grows quickly on CI runners. Prune it or use `--filter until=...`.
+- Container JSON logs can fill the disk. Set `max-size` and `max-file` in daemon config or Compose.
+- Volumes keep data until removed. Never prune volumes blindly on a database host.
+- On one host, run a scheduled prune with a filter. On orchestrated clusters, kubelet garbage collection handles images.
+- Alert on disk space before it reaches 100%.
+
+![Animated: Extra question 4: Why does Docker disk usage grow, and how do you clean it up?](images/anim-sec-02-17.svg)
+
+---
+
+## Extra question 5: What is BuildKit and what are cache mounts?
+
+**Short answer:** BuildKit is the modern Docker build engine. A cache mount keeps a package manager cache between builds without writing it into an image layer. Installs become faster and images stay small.
+
+**Easy example:**
+```dockerfile
+# syntax=docker/dockerfile:1
+FROM node:20-alpine
+WORKDIR /app
+COPY package*.json ./
+RUN --mount=type=cache,target=/root/.npm npm ci
+COPY . .
+```
+
+**Deep dive:**
+- Cache mount contents are not added to the image layer. Only the installed result is kept.
+- It works well for npm, pip, apt, Go modules, and Maven caches.
+- Secrets can be mounted for one RUN step with `--mount=type=secret`, so they do not stay in a layer.
+- In CI, export and import the build cache to a registry with `--cache-to` and `--cache-from`.
+- `docker buildx build` supports multi-platform builds, for example amd64 and arm64.
+- Use `docker buildx build --progress=plain` to see each step clearly.
+
+![Animated: Extra question 5: What is BuildKit and what are cache mounts?](images/anim-sec-02-18.svg)
 
 ---
 

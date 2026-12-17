@@ -28,6 +28,7 @@ Short answers first. Then deep detail, commands and scenario questions.
 | [20-graphql.md](20-graphql.md) | GraphQL vs REST, schema and resolvers, N+1 + DataLoader, mutations, auth, query cost limits, caching, subscriptions |
 | [21-cloud-aws.md](21-cloud-aws.md) | Regions/AZs, VPC, EC2 vs containers vs Lambda, S3/RDS/DynamoDB, IAM, load balancers, monitoring, cost, deploys |
 | [22-microservices-grpc.md](22-microservices-grpc.md) | Monolith vs microservices, sync vs async, gRPC/Protobuf, timeouts/retries/circuit breaker, sagas/outbox, testing |
+| [23-comparisons.md](23-comparisons.md) | 50 comparisons and alternatives: Docker vs Kubernetes, proxies, databases, queues, auth, testing, build tools, and when to use each |
 
 ## HTML version and PDF
 
@@ -42,8 +43,12 @@ npm run build
 
 ## Language versions
 
-- English: this folder
-- Bengali (বাংলা): [bn/README.md](bn/README.md)
+- English: this folder (and [index.html](index.html))
+- Bengali (বাংলা): [bn/README.md](bn/README.md) and the reading page [bn/index.html](bn/index.html)
+
+The Bangla page has a clean reading layout, dark mode, font size control, search, and animated flow diagrams. Each flow step shows **কী হচ্ছে** (what happens) and **কেন হচ্ছে** (why it happens). Every question also has its own animation, shown with the **অ্যানিমেশন দেখুন — কীভাবে কাজ করে** button. The page includes all 23 chapters: chapters 01 to 06 are in Bangla, and chapters 07 to 23 are shown in English until they are translated. Run `node make-bn-flows.mjs` and `node make-bn-section-anims.mjs` to rebuild the Bangla SVGs, and `node build-bn.mjs` to rebuild the page.
+
+Both pages remember the last section you read. When you come back without a link to a specific section, the page resumes at that section and shows a small "You were here" bar. The language button keeps the same section when you switch between English and Bangla.
 
 ## Diagrams
 
@@ -78,7 +83,38 @@ SVG sources are in `images/` next to the PNG files.
 
 These diagrams move by themselves. Open one in a browser, or see it in [index.html](index.html) inside its chapter. A PDF shows only one still frame.
 
-Every `##` section also has a small looping animation: the short answer and up to four key points, one card at a time. There are 281 of them, one for each section in chapters 01 to 22. Run `node make-section-anims.mjs` to rebuild them after you edit a section.
+Every `##` section also has a small looping animation: the short answer and up to four key points, one card at a time. There are 583 of them, one for each section in chapters 01 to 23. In the HTML page, each animation is behind a **Show animation: how it works** button, so you can open it when you want. Run `node make-section-anims.mjs` to rebuild them after you edit a section.
+
+### Easy example flows
+
+Every chapter starts with an **Easy example** section. Each one has a short step-by-step flow and a looping flow animation. The blue dot moves from step 1 to the last step, and the current card gets a highlight.
+
+| Animation | What it shows |
+|-----------|---------------|
+| [Git push to production](images/anim-easy-01.svg) | Push, build and test, package, staging, canary, production or rollback |
+| [Docker Compose app and DB](images/anim-easy-02.svg) | One network, health check, volume, and service-name DNS |
+| [Request through a Service](images/anim-easy-03.svg) | Client, Service ClusterIP, ready Endpoints, kube-proxy, Pod |
+| [Rate limit with Redis](images/anim-easy-04.svg) | `INCR`, `EXPIRE`, allow under the limit, `429` over the limit |
+| [Kafka order event](images/anim-easy-05.svg) | Key to partition, replicas, consume, commit offset, replay on failure |
+| [Debug a slow API](images/anim-easy-06.svg) | Alert, metrics, trace, logs, fix, verify |
+| [Fetch three web pages](images/anim-easy-07.svg) | Start three async calls together with `asyncio.gather` and collect the replies |
+| [Read a 2 GB file](images/anim-easy-08.svg) | Read in small chunks with a stream and `pipeline`; backpressure pauses the reader |
+| [Django blog post](images/anim-easy-09.svg) | URL, view, ORM, template, and response for one request |
+| [React Like button](images/anim-easy-10.svg) | Click, state change, render, diff, and commit one DOM node |
+| [Borrow a DB connection](images/anim-easy-11.svg) | Request borrows a pooled connection, runs SQL, and releases it |
+| [Zero-downtime deploy](images/anim-easy-12.svg) | Start v2, health check, switch traffic, drain v1 |
+| [Cart total in JS](images/anim-easy-13.svg) | `filter`, `map`, and `reduce` on a shopping cart |
+| [FastAPI signup](images/anim-easy-14.svg) | Validate, save user, queue welcome email, return 201 |
+| [SQL top-3 report](images/anim-easy-15.svg) | `FROM`, `WHERE`, `GROUP BY`, `HAVING`, `SELECT`, `ORDER BY`, `LIMIT` |
+| [Open a short URL](images/anim-easy-16.svg) | Cache hit and cache miss, then redirect |
+| [Signup and login](images/anim-easy-17.svg) | Salted hash at signup, compare at login, HttpOnly session cookie |
+| [Test an API endpoint](images/anim-easy-18.svg) | Setup, arrange, act, assert, rollback |
+| [MongoDB blog post](images/anim-easy-19.svg) | Insert a document, index the slug, find with `IXSCAN` |
+| [GraphQL post and author](images/anim-easy-20.svg) | Validate query, resolve post, batch authors, exact JSON response |
+| [Open the app on AWS](images/anim-easy-21.svg) | Route 53, CloudFront, ALB, ECS or Lambda, RDS |
+| [Order across services](images/anim-easy-22.svg) | Order service emits an event; payment and inventory consume it |
+
+Run `node make-easy-flows.mjs` to rebuild these 22 flow SVGs after you edit their text in the script.
 
 | Animation | What it shows |
 |-----------|---------------|

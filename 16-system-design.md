@@ -24,6 +24,36 @@
 
 ---
 
+## Easy example: Open a short URL
+
+**Short answer:** The redirect path is short. Check the cache first, read the database only on a miss, then send a redirect to the long URL.
+
+**Step-by-step flow:**
+1. The browser sends `GET /abc123`.
+2. A CDN or load balancer picks a healthy app server.
+3. The app asks Redis for `short:abc123`.
+4. Hit: Redis returns the long URL in about 1 ms. No database call.
+5. Miss: the app reads the database, stores the result in Redis with a TTL.
+6. The app sends `301 Location: <long URL>`.
+
+```text
+GET /abc123 -> Redis GET short:abc123
+  hit  -> 301 Location: https://example.com/very/long/page
+  miss -> DB SELECT -> Redis SET (TTL 1h) -> 301
+```
+
+![Animated flow: open a short URL with cache hit and miss](images/anim-easy-16.svg)
+
+**Why it works:**
+- Reads are much more common than writes, so a cache removes most database load.
+- A TTL keeps the cache small and lets old links expire.
+- The redirect path has no external calls and no heavy work.
+- In an interview: "Cache hot reads, keep the hot path short, and make cold reads still work."
+
+![Animated: Easy example: Open a short URL](images/anim-sec-16-18.svg)
+
+---
+
 ## Q1. How do you structure a system design interview answer?
 
 **Short answer:** Clarify requirements → rough estimates → API and data model → high-level architecture → deep dive on the hard part → trade-offs and failure handling.
@@ -271,6 +301,102 @@ RETURNING stock;
 - Enforce at the gateway or middleware, not in each handler. Test with burst traffic.
 
 ![Animated: Q13. How do you design a rate limiter?](images/anim-sec-16-15.svg)
+
+---
+
+## Q14. What is a CDN, and how does it speed up a global app?
+
+**Short answer:** A CDN is a network of edge servers close to users. Edge servers cache static files and sometimes API responses, so requests travel a short distance instead of reaching your origin server.
+
+**Easy example:** A user in Dhaka asks for `app.js`. The Dhaka edge has a cached copy and answers in about 20 ms. Without a CDN, the request goes to the US origin and takes about 200 ms.
+
+**Deep dive:**
+- Cache hashed static files for a long time: `Cache-Control: public, max-age=31536000, immutable`.
+- HTML and API responses need short TTLs, `stale-while-revalidate`, or a purge after deploy.
+- Do not cache personalized responses at the edge. Check cookies, auth headers, and `Vary`.
+- The cache key is usually host + path + query. Ignore tracking params only when it is safe.
+- A CDN also gives TLS termination, DDoS protection, and WAF rules at the edge.
+- The risk is stale content. Version file names and keep a purge path ready.
+
+![Animated: Q14. What is a CDN, and how does it speed up a global app?](images/anim-sec-16-16.svg)
+
+---
+
+## Q15. What is vertical vs horizontal scaling?
+
+**Short answer:** Vertical scaling makes one machine bigger: more CPU, memory, or disk. Horizontal scaling adds more machines. Vertical is simple and has a ceiling. Horizontal needs stateless services and a load balancer.
+
+**Easy example:** The database is slow, so you move it to a larger plan (vertical). Web traffic grows, so you add three app servers behind a load balancer (horizontal).
+
+**Deep dive:**
+- Vertical: no code change, one failure point, and a hard maximum size. Cost rises faster at the top.
+- Horizontal: gives high availability and elastic capacity. It needs shared sessions in Redis, central logs, and no local uploads.
+- Scale reads with replicas. Scaling writes needs sharding, which adds a lot of complexity.
+- Autoscale on CPU, latency, or queue depth. Set a minimum instance count for sudden spikes.
+- Start simple. Scale out only when a measured limit needs it.
+- In an interview: name the trade-off. Vertical buys time. Horizontal buys capacity and uptime.
+
+![Animated: Q15. What is vertical vs horizontal scaling?](images/anim-sec-16-17.svg)
+
+---
+
+## Q16. How do you design a simple notification system?
+
+**Short answer:** Accept the request, store it, and queue it. Workers send it through email, push, or SMS with retries. Track status, honor user preferences, deduplicate, rate limit, and use templates.
+
+**Easy example:** An `OrderPaid` event arrives. The API checks user preferences and writes a `pending` notification row. It publishes a job. A worker calls the email provider. On failure it retries with backoff, then marks `failed` and alerts.
+
+**Deep dive:**
+- Do not send notifications in the request path. Queue them after the main action commits.
+- Each channel has its own limits, costs, and failure modes. Isolate workers per channel.
+- Use an idempotency key per event, user, and channel to stop duplicate sends.
+- Store the rendered payload and provider response for audit.
+- Respect quiet hours, unsubscribes, and preferences before you queue.
+- Monitor queue lag, send rate, bounce rate, and failure rate.
+
+![Animated: Q16. How do you design a simple notification system?](images/anim-sec-16-21.svg)
+
+---
+
+## Q17. What is a single point of failure, and how do you remove it?
+
+**Short answer:** A single point of failure (SPOF) is one component whose failure stops the system. Examples: one server, one database, one disk, one DNS provider, one region. Remove it with redundancy, failover, health checks, and backups.
+
+**Easy example:** One app server becomes two app servers in different zones behind a load balancer. One database gets a standby replica with automatic failover. One disk gets backups and RAID.
+
+**Deep dive:**
+- Redundancy must be independent: different zone, power, and network path.
+- A backup is not high availability. You need failover and tested recovery too.
+- The load balancer, DNS, and shared Redis can become SPOFs if you forget them.
+- Test failover on purpose. An untested standby is a guess.
+- Ask "what happens if this box dies right now?" for every box in the diagram.
+- More redundancy adds cost. Match the protection to the business need.
+
+![Animated: Q17. What is a single point of failure, and how do you remove it?](images/anim-sec-16-19.svg)
+
+---
+
+## Q18. How do you build a leaderboard with Redis?
+
+**Short answer:** Use a Redis sorted set per board. `ZADD` adds a score, `ZREVRANGE` returns the top players, and `ZREVRANK` returns one player's rank. These operations are fast, O(log N).
+
+**Easy example:**
+```redis
+ZADD leaderboard 1200 player:42
+ZINCRBY leaderboard 50 player:42
+ZREVRANGE leaderboard 0 9 WITHSCORES   # top 10
+ZREVRANK leaderboard player:42         # 0-based rank
+```
+
+**Deep dive:**
+- Equal scores are ordered by member name (`player:42`), so ties are stable.
+- Millions of players fit in memory. One set per season, region, or game mode is easy.
+- Redis is a cache. Rebuild the board from the database if Redis restarts without persistence.
+- Update the database at the same time or asynchronously. Redis should not be the only copy of scores.
+- Use separate keys per board and set an expiry on old seasons.
+- Watch memory for very large sets and avoid scanning the whole set.
+
+![Animated: Q18. How do you build a leaderboard with Redis?](images/anim-sec-16-20.svg)
 
 ---
 

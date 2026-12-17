@@ -6,6 +6,48 @@
 
 ![Animated: Kubernetes replaces a failed Pod](images/anim-k8s-selfheal.svg)
 
+---
+
+## Easy example: A request reaches a Pod through a Service
+
+**Short answer:** A Service has one stable name and IP. It sends traffic only to Pods that match its label selector and pass their readiness check.
+
+**Step-by-step flow:**
+1. A client sends `GET /api` to the Service name or through Ingress.
+2. The Service has a stable ClusterIP and the selector `app=web`.
+3. Kubernetes keeps an Endpoints list of ready Pods only.
+4. kube-proxy or the CNI picks one ready Pod and forwards the request.
+5. The Pod handles the request on its container port and sends a response.
+6. The next request can go to any ready Pod. No client change is needed.
+
+```yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: web
+spec:
+  selector:
+    app: web
+  ports:
+    - port: 80
+      targetPort: 3000
+```
+```bash
+kubectl get endpoints web   # Pods that currently receive traffic
+```
+
+![Animated flow: client to Service, Endpoints, kube-proxy, ready Pod, response](images/anim-easy-03.svg)
+
+**Why it works:**
+- Pods come and go with new IPs. The Service address does not change.
+- An unready Pod is removed from Endpoints, so users do not hit a starting or broken Pod.
+- Labels connect the Service to the Pods. A typo in the selector means no endpoints.
+- In an interview: "Service = stable address + selector. Readiness controls traffic."
+
+![Animated: Easy example: A request reaches a Pod through a Service](images/anim-sec-03-26.svg)
+
+---
+
 ## Q22. What is Kubernetes?
 
 **Short answer:** An orchestration platform for containers. You declare the desired state (for example, "run 3 copies of this image"). Kubernetes controllers keep the cluster in that state.
@@ -389,6 +431,114 @@ kubectl cordon <node> && kubectl drain <node> --ignore-daemonsets
 - For multi-tenant apps, TLS terminates at the Ingress controller; use cert-manager for certificates.
 
 ![Animated: Q43. What is the difference between ClusterIP, NodePort, LoadBalancer, and Ingress in cost](images/anim-sec-03-22.svg)
+
+---
+
+## Extra question 1: What is a Kubernetes Namespace, and when do you use one?
+
+**Short answer:** A Namespace splits one cluster into groups for resources and permissions. Use it for teams, environments, or apps that need separate quotas and access control.
+
+**Easy example:**
+```bash
+kubectl create namespace payments
+kubectl apply -n payments -f deploy.yaml
+kubectl get pods -n payments
+```
+
+**Deep dive:**
+- Names are unique inside a Namespace, not across the cluster. DNS looks like `web.payments.svc.cluster.local`.
+- RBAC `Role` and `RoleBinding` are namespace-scoped. `ClusterRole` applies cluster-wide.
+- `ResourceQuota` and `LimitRange` apply per Namespace. This helps when many teams share one cluster.
+- A Namespace is not a hard security wall. Pods in different Namespaces can often talk unless a NetworkPolicy blocks them.
+- Some objects are cluster-scoped: Nodes, PersistentVolumes, StorageClasses, and Namespaces themselves.
+- Do not create one Namespace per deploy. Use one per team or environment, and use labels inside it.
+
+![Animated: Extra question 1: What is a Kubernetes Namespace, and when do you use one?](images/anim-sec-03-24.svg)
+
+---
+
+## Extra question 2: How do you roll back a bad deployment in Kubernetes?
+
+**Short answer:** Run `kubectl rollout undo deployment/<name>` to return to the previous ReplicaSet revision. Check with `kubectl rollout status`, and view history with `kubectl rollout history`.
+
+**Easy example:**
+```bash
+kubectl rollout history deployment/web
+kubectl rollout undo deployment/web
+# or go to a specific revision
+kubectl rollout undo deployment/web --to-revision=3
+```
+
+**Deep dive:**
+- Each rollout creates a ReplicaSet revision. `revisionHistoryLimit` keeps old revisions, default 10.
+- Rollback is a new rollout of the old template. New Pods must pass readiness before traffic moves.
+- Add a `kubernetes.io/change-cause` annotation to each rollout so the history is readable.
+- A rollback does not undo a database migration. Make migrations backward-compatible with expand-contract.
+- Watch Pods and events during the rollback: `kubectl get pods -w` and `kubectl describe pod`.
+- In a GitOps setup, revert the Git commit instead of running `undo` by hand.
+
+![Animated: Extra question 2: How do you roll back a bad deployment in Kubernetes?](images/anim-sec-03-25.svg)
+
+---
+
+## Extra question 3: What is a CRD and a Kubernetes Operator?
+
+**Short answer:** A Custom Resource Definition (CRD) adds a new object type to Kubernetes. An Operator is a controller that watches those objects and automates the operational work for an app, like backups, failover, and upgrades.
+
+**Easy example:** Install a Postgres Operator and its CRD, then create a `PostgresCluster` object with 3 replicas and a backup schedule. The Operator creates the StatefulSet, Services, and backups and keeps them healthy.
+
+**Deep dive:**
+- CRD = API extension. It defines the schema for a new kind.
+- Operator = a reconcile loop that watches the custom object and makes the cluster match it.
+- Operators package day-2 knowledge: backup, restore, failover, upgrade, scaling.
+- Common Operators: cert-manager, Prometheus Operator, Strimzi for Kafka, database Operators.
+- An Operator has cluster permissions and runs as a Pod. Review its RBAC and image source.
+- Debug with `kubectl get <crd>`, `kubectl describe`, and the Operator logs.
+
+![Animated: Extra question 3: What is a CRD and a Kubernetes Operator?](images/anim-sec-03-29.svg)
+
+---
+
+## Extra question 4: What is the difference between kubectl create, apply, replace, and patch?
+
+**Short answer:** `create` makes a new object and fails if it exists. `apply` creates or updates from a file. `replace` overwrites the whole object. `patch` changes only the fields you name.
+
+**Easy example:**
+```bash
+kubectl create -f deploy.yaml     # first time only
+kubectl apply -f deploy.yaml      # create or update
+kubectl patch deployment web -p '{"spec":{"replicas":5}}'
+kubectl replace -f deploy.yaml    # full replace
+```
+
+**Deep dive:**
+- `apply` merges your file with the live object. It tracks the last applied config, or uses server-side apply.
+- `replace` can drop fields that another controller added. Use it with care.
+- `patch` is good for a small, targeted change and for scripts.
+- Preview with `kubectl apply -f deploy.yaml --dry-run=server -o yaml`.
+- Do not mix `replace` and `apply` on the same object. Pick one workflow, often `apply` from Git.
+- `kubectl diff -f deploy.yaml` shows what would change before apply.
+
+![Animated: Extra question 4: What is the difference between kubectl create, apply, replace, and patch](images/anim-sec-03-27.svg)
+
+---
+
+## Extra question 5: What should you monitor and alert on in a Kubernetes cluster?
+
+**Short answer:** Node health, control plane, Pod restarts and status, CPU and memory against requests and limits, API server latency, etcd health, storage space, and certificate expiry. Alert on actionable symptoms, not on every event.
+
+**Easy example of alerts:** Node `NotReady` for 5 minutes; Pod in `CrashLoopBackOff`; PVC usage above 85%; API server 5xx rate; Ingress certificate expires in less than 14 days.
+
+**Deep dive:**
+- `kubectl get events --sort-by=.lastTimestamp` shows recent cluster events.
+- `kubectl top nodes` and `kubectl top pods` show live usage when metrics-server is installed.
+- kube-state-metrics exports object state as metrics. Prometheus stores metrics and evaluates alert rules.
+- Collect logs and events in one place, for example Loki or Elasticsearch.
+- Monitor the control plane separately from apps: API server, scheduler, controller manager, etcd.
+- Keep etcd backups tested. Monitor etcd size and disk latency.
+- Each alert needs a short owner, a runbook, and a clear action.
+
+![Animated: Extra question 5: What should you monitor and alert on in a Kubernetes cluster?](images/anim-sec-03-28.svg)
 
 ---
 

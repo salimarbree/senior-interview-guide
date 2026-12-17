@@ -24,6 +24,41 @@
 
 ---
 
+## Easy example: Write a top-3 report in SQL
+
+**Short answer:** Write the query in the order the database reads it. Filter rows first, group them, filter groups, then select and sort.
+
+**Step-by-step flow:**
+1. `FROM orders` reads the table.
+2. `WHERE status = 'paid'` keeps paid orders only.
+3. `GROUP BY customer_id` makes one group per customer.
+4. `HAVING SUM(amount) > 100` drops small groups.
+5. `SELECT` shows the name and the total.
+6. `ORDER BY total DESC LIMIT 3` keeps the top 3.
+
+```sql
+SELECT c.name, SUM(o.amount) AS total
+FROM orders o
+JOIN customers c ON c.id = o.customer_id
+WHERE o.status = 'paid'
+GROUP BY c.id, c.name
+HAVING SUM(o.amount) > 100
+ORDER BY total DESC
+LIMIT 3;
+```
+
+![Animated flow: how SQL runs FROM, WHERE, GROUP BY, HAVING, SELECT, ORDER BY](images/anim-easy-15.svg)
+
+**Why it works:**
+- `WHERE` filters rows before grouping. `HAVING` filters groups after grouping.
+- `GROUP BY` needs every non-aggregated selected column in most databases.
+- `ORDER BY` runs after `SELECT`, so you can use the alias `total`.
+- In an interview: "I write SELECT first, but the database reads FROM first."
+
+![Animated: Easy example: Write a top-3 report in SQL](images/anim-sec-15-16.svg)
+
+---
+
 ## Q1. What is the logical order of a SQL query?
 
 **Short answer:** `FROM / JOIN` → `WHERE` → `GROUP BY` → `HAVING` → `SELECT` → `DISTINCT` → `ORDER BY` → `LIMIT / OFFSET`. You write `SELECT` early, but the database evaluates it late.
@@ -322,6 +357,125 @@ ORDER BY n DESC;
 - Check `EXPLAIN ANALYZE`; JSON queries can hide full table scans.
 
 ![Animated: Q11. How do you query JSON columns and hierarchical data?](images/anim-sec-15-13.svg)
+
+---
+
+## Q12. What is the difference between DELETE, TRUNCATE, and DROP?
+
+**Short answer:** `DELETE` removes selected rows and can be rolled back inside a transaction. `TRUNCATE` empties the whole table quickly and frees storage; it usually cannot be rolled back. `DROP` removes the table itself, including its structure.
+
+**Easy example:**
+```sql
+DELETE FROM orders WHERE created_at < '2025-01-01';
+TRUNCATE TABLE staging_orders;
+DROP TABLE old_orders;
+```
+
+**Deep dive:**
+- `DELETE` supports `WHERE` and fires row triggers. `TRUNCATE` usually does not fire row triggers.
+- `TRUNCATE` needs higher privileges. A foreign key can block it unless you use `CASCADE`.
+- `DROP` removes data, indexes, and permissions. Views and sequences may depend on the table.
+- To delete many rows, delete in batches inside short transactions. This avoids long locks and a huge write-ahead log.
+- Run a `SELECT` with the same `WHERE` first. Take a backup before a `DROP` in production.
+- DDL transaction behavior differs between databases. Check yours.
+
+![Animated: Q12. What is the difference between DELETE, TRUNCATE, and DROP?](images/anim-sec-15-14.svg)
+
+---
+
+## Q13. How do you use CASE WHEN for reports and conditional sums?
+
+**Short answer:** `CASE WHEN` returns a value based on conditions, with an optional `ELSE`. Combine it with `SUM` or `COUNT` to count rows that meet a condition. This is how you pivot data in plain SQL.
+
+**Easy example:**
+```sql
+SELECT
+  COUNT(*) AS total,
+  SUM(CASE WHEN status = 'paid' THEN 1 ELSE 0 END) AS paid,
+  SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END) AS pending
+FROM orders
+WHERE created_at >= '2026-01-01';
+```
+
+**Deep dive:**
+- Without `ELSE`, a non-matching row gives `NULL`. `SUM` ignores NULL, but `COALESCE` makes it clear.
+- Pivot with one `SUM(CASE ...)` per category.
+- `CASE` is checked top to bottom. The first true condition wins.
+- In PostgreSQL, `FILTER (WHERE status = 'paid')` is a cleaner alternative for conditional counts.
+- Do not wrap an indexed column in `CASE` inside `WHERE`. Apply the plain condition first.
+
+![Animated: Q13. How do you use CASE WHEN for reports and conditional sums?](images/anim-sec-15-15.svg)
+
+---
+
+## Q14. What is the difference between UNION and UNION ALL?
+
+**Short answer:** Both stack rows from two queries with the same column count and compatible types. `UNION` removes duplicate rows and is slower. `UNION ALL` keeps every row and is faster. Use `UNION ALL` unless you need to remove duplicates.
+
+**Easy example:**
+```sql
+SELECT email FROM customers
+UNION ALL
+SELECT email FROM leads;
+```
+
+**Deep dive:**
+- Column names come from the first `SELECT`.
+- `ORDER BY` and `LIMIT` at the end apply to the whole result.
+- `UNION` compares all selected columns to find duplicates. `NULL` counts as equal for this check.
+- If you need dedupe only for some rows, filter before the union.
+- Check the plan. `UNION` often adds a sort or hash step.
+- Use `UNION ALL` when the branches are already disjoint, for example different date ranges.
+
+![Animated: Q14. What is the difference between UNION and UNION ALL?](images/anim-sec-15-19.svg)
+
+---
+
+## Q15. What is a self join, and when do you use it?
+
+**Short answer:** A self join joins a table to itself with two aliases. Use it to compare rows in the same table, like employee to manager or parent to child.
+
+**Easy example:**
+```sql
+SELECT e.name AS employee, m.name AS manager
+FROM employees e
+LEFT JOIN employees m ON m.id = e.manager_id;
+```
+
+**Deep dive:**
+- Aliases are required. Without them the database cannot tell the two sides apart.
+- `LEFT JOIN` keeps employees with no manager. Their manager name is `NULL`.
+- Index the join column (`manager_id`) for fast lookups.
+- For many levels in a hierarchy, use a recursive CTE instead of many joins.
+- For pairs, add `a.id < b.id` so each pair appears once.
+- Self joins on large tables can be costly. Check the plan and filter early.
+
+![Animated: Q15. What is a self join, and when do you use it?](images/anim-sec-15-17.svg)
+
+---
+
+## Q16. What is the difference between DISTINCT and GROUP BY?
+
+**Short answer:** `DISTINCT` removes duplicate rows from the output. `GROUP BY` groups rows so you can run aggregates like `COUNT` or `SUM`. For plain dedupe, the results are often the same and the plan is similar.
+
+**Easy example:**
+```sql
+SELECT DISTINCT customer_id FROM orders;
+
+SELECT customer_id, COUNT(*) AS orders
+FROM orders
+GROUP BY customer_id;
+```
+
+**Deep dive:**
+- `GROUP BY` gives one row per group. Use `HAVING` to filter groups.
+- `DISTINCT` applies to the exact list of selected columns. Add a column and duplicates can return.
+- `DISTINCT` runs after window functions. That can surprise you; filter rows first.
+- PostgreSQL has `DISTINCT ON` for the first row per group. It is like a latest-row query.
+- `COUNT(DISTINCT column)` counts unique non-NULL values.
+- Both can need sorting or hashing. Check the plan on large tables.
+
+![Animated: Q16. What is the difference between DISTINCT and GROUP BY?](images/anim-sec-15-18.svg)
 
 ---
 

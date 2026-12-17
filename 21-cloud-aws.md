@@ -24,6 +24,35 @@
 
 ---
 
+## Easy example: A user opens your app on AWS
+
+**Short answer:** Each AWS box has one job: find the address, serve from the edge, route traffic, run the app, read the data.
+
+**Step-by-step flow:**
+1. Route 53 turns the domain name into an address.
+2. CloudFront serves cached files from an edge close to the user.
+3. The Application Load Balancer picks a healthy target.
+4. An ECS task or Lambda function runs the app.
+5. The app reads and writes data in RDS inside a private subnet.
+6. The response goes back over TLS to the user.
+
+```text
+User -> Route 53 -> CloudFront -> ALB -> ECS/Lambda -> RDS
+                     (cached)     (healthy)  (app)      (private)
+```
+
+![Animated flow: request path through Route 53, CloudFront, ALB, app, and RDS](images/anim-easy-21.svg)
+
+**Why it works:**
+- Public subnets hold only the load balancer. App and database stay private.
+- Health checks remove a bad target before users notice.
+- Multi-AZ keeps the app up when one data center fails.
+- In an interview: "I walk the request path and name the private layer and health check at each hop."
+
+![Animated: Easy example: A user opens your app on AWS](images/anim-sec-21-16.svg)
+
+---
+
 ## Q1. Explain regions, availability zones, and edge locations.
 
 **Short answer:** A region is a geographic area (e.g. `eu-central-1`). Each region has 3 or more availability zones (separate data centers with independent power and network). Edge locations run CDN (CloudFront) close to users. Choose a region close to users and where compliance allows your data.
@@ -224,6 +253,101 @@
 - Measure actual restore time; fix the gaps you find.
 
 ![Animated: Q11. How do you plan backups and disaster recovery in AWS?](images/anim-sec-21-13.svg)
+
+---
+
+## Q12. What is the shared responsibility model in AWS?
+
+**Short answer:** AWS secures the cloud: data centers, hardware, network, and the core services. You secure what runs in the cloud: IAM, data, app code, and OS patches on EC2. Managed services move more of the work to AWS.
+
+**Easy example:**
+- EC2: you patch the OS, secure the app, and set security groups.
+- S3: AWS runs the storage. You set the bucket policy, encryption, and access.
+- Lambda: AWS manages the OS and runtime. You manage code, IAM role, and inputs.
+
+**Deep dive:**
+- IAM, MFA, least privilege, and key rotation are always your job.
+- A security group open to `0.0.0.0/0` is your misconfiguration, not an AWS bug.
+- Shared controls include patch policy, configuration, and staff training.
+- Public S3 buckets are a common breach cause. Block public access by default.
+- Compliance is shared too: AWS provides certificates, and you prove your own controls.
+
+![Animated: Q12. What is the shared responsibility model in AWS?](images/anim-sec-21-14.svg)
+
+---
+
+## Q13. What is the difference between a security group and a network ACL?
+
+**Short answer:** A security group is a stateful firewall for an instance or network interface and has allow rules only. A network ACL is a stateless firewall for a subnet with allow and deny rules, checked in order.
+
+**Easy example:**
+- Security group on a web server: allow inbound `443` from `0.0.0.0/0`, allow outbound all. Return traffic is allowed automatically.
+- Network ACL on the public subnet: allow `443` in. Because it is stateless, also allow ephemeral ports `1024-65535` outbound.
+
+**Deep dive:**
+- Security group rules can reference other security groups. A database can allow only the app's group.
+- Network ACLs are stateless. Return traffic needs explicit rules in both directions.
+- Network ACL rules are checked from the lowest number. The final `*` rule denies.
+- Security group changes apply to existing connections quickly. Network ACLs are good for a quick subnet-wide block.
+- The default network ACL allows all, and the default security group allows all outbound.
+- Keep the design simple. Security groups cover most needs without extra NACL rules.
+
+![Animated: Q13. What is the difference between a security group and a network ACL?](images/anim-sec-21-15.svg)
+
+---
+
+## Q14. What is the difference between an S3 bucket policy and an IAM policy?
+
+**Short answer:** An IAM policy attaches to a user, role, or group in your account. A bucket policy attaches to the S3 bucket and says which principals can do what on that bucket. Both must allow access when a role in your account reads or writes the bucket.
+
+**Easy example:** The bucket policy denies requests without TLS, and allows reads only from CloudFront. The app role's IAM policy allows `s3:GetObject` and `s3:PutObject` on `arn:aws:s3:::my-bucket/uploads/*`.
+
+**Deep dive:**
+- Everything is denied by default. An explicit deny always wins.
+- A bucket policy can grant cross-account access. The other account still needs role trust and permissions.
+- Use conditions like `aws:SourceVpce` or CloudFront origin access control.
+- Block public access at the account and bucket level unless you really need a public bucket.
+- Grant least privilege on key prefixes, not the whole bucket, when you can.
+- Use IAM Access Analyzer to find policies that share too much.
+
+![Animated: Q14. What is the difference between an S3 bucket policy and an IAM policy?](images/anim-sec-21-19.svg)
+
+---
+
+## Q15. What is a target group in AWS Elastic Load Balancing?
+
+**Short answer:** A load balancer listener forwards requests to a target group. A target group is a set of targets (instances, IPs, or Lambda) with a port, protocol, and health check. Rules on the listener choose which target group gets the request.
+
+**Easy example:** The ALB listener on 443 matches host `api.example.com` and forwards to target group `api-tg`. `api-tg` contains two ECS tasks on port 3000. Its health check is `GET /health` and expects `200`.
+
+**Deep dive:**
+- Blue-green deploys use two target groups and switch the listener rule.
+- Weighted target groups give a simple canary: 90% to old, 10% to new.
+- Targets fail health checks and are removed from rotation automatically.
+- Set a deregistration delay so targets can finish in-flight requests.
+- Use a separate target group per service and port.
+- Check target health and unhealthy reasons in the console or CLI.
+
+![Animated: Q15. What is a target group in AWS Elastic Load Balancing?](images/anim-sec-21-17.svg)
+
+---
+
+## Q16. What is an Auto Scaling Group (ASG)?
+
+**Short answer:** An ASG keeps a chosen number of EC2 instances running across AZs and replaces unhealthy ones. You define a launch template, minimum, maximum, and desired count, plus scaling policies.
+
+**Easy example:** An ASG has min 2, desired 2, max 10 across two AZs. Target tracking keeps average CPU near 60%. The ALB health check marks a failed instance unhealthy and the ASG launches a new one.
+
+**Deep dive:**
+- Set a minimum count for baseline traffic and quick recovery.
+- Scale on CPU, latency, or queue depth. Add a warm-up period for new instances.
+- Use a launch template version so changes are repeatable.
+- Spread instances across Availability Zones.
+- Lifecycle hooks let you bootstrap or drain an instance before it joins or leaves.
+- Keep app state in a database or S3, not on the instance.
+- Costs rise with max capacity. Set max and budget alerts on purpose.
+
+![Animated: Q16. What is an Auto Scaling Group (ASG)?](images/anim-sec-21-18.svg)
 
 ---
 
