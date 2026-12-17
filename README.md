@@ -83,7 +83,7 @@ SVG sources are in `images/` next to the PNG files.
 
 These diagrams move by themselves. Open one in a browser, or see it in [index.html](index.html) inside its chapter. A PDF shows only one still frame.
 
-Every `##` section also has a small looping animation: the short answer and up to four key points, one card at a time. There are 583 of them, one for each section in chapters 01 to 23. In the HTML page, each animation is behind a **Show animation: how it works** button, so you can open it when you want. Run `node make-section-anims.mjs` to rebuild them after you edit a section.
+Every `##` section also has a small looping animation: the short answer and up to four key points, one card at a time. There are 583 of them, one for each section in chapters 01 to 23. In the HTML page, each animation is behind a **Show animation: how it works** button, so you can open it when you want. When you open it, the page shows the cards as an HTML panel: a blue short-answer box at the top, numbered coloured cards below, and a dot that moves along a line. The current card gets a highlight. Run `node make-section-anims.mjs` to rebuild the cards (`images/section-cards.json`) and SVGs after you edit a section.
 
 ### Easy example flows
 

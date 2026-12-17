@@ -196,6 +196,7 @@ function buildSection(heading, blockLines) {
 }
 
 let total = 0;
+const manifest = {};
 for (const file of files) {
   const nn = file.slice(3, 5);
   const lines = fs.readFileSync(file, 'utf8').split('\n');
@@ -229,6 +230,7 @@ for (const file of files) {
     }
     const rel = `images/${name}.svg`;
     const linkPath = `../images/${name}.svg`;
+    manifest[name] = { label: "ছোট উত্তর", summary, items };
     fs.writeFileSync(rel, makeSvg(s.heading, summary, items));
     total++;
     if (s.existing) continue;
@@ -239,4 +241,5 @@ for (const file of files) {
   }
   fs.writeFileSync(file, lines.join('\n'));
 }
-console.log(`Generated ${total} Bangla section SVGs.`);
+fs.writeFileSync('images/bn-section-cards.json', JSON.stringify(manifest));
+console.log(`Generated ${total} Bangla section SVGs and ${Object.keys(manifest).length} card entries.`);

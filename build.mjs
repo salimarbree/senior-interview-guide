@@ -3,6 +3,14 @@ import fs from "node:fs";
 import path from "node:path";
 import { marked } from "marked";
 
+const sectionCards = (() => {
+  try {
+    return JSON.parse(fs.readFileSync(path.join(process.cwd(), "images/section-cards.json"), "utf8"));
+  } catch {
+    return {};
+  }
+})();
+
 const DOCS = [
   ["home", "README.md"],
   ["01", "01-devops-cicd.md"],
@@ -44,6 +52,17 @@ function stripTags(s) {
   return s.replace(/<[^>]*>/g, "").replace(/&amp;/g, "&").trim();
 }
 
+function howCardsHtml(card) {
+  const items = card.items || [];
+  const steps = items
+    .map(
+      (text, i) =>
+        `<article class="how-card how-c${i % 4}"><span class="how-num">${i + 1}</span><p>${escapeHtml(text)}</p></article>`
+    )
+    .join("");
+  return `<div class="how-cards"><div class="how-top"><span class="how-label">${escapeHtml(card.label || "Short answer")}</span><p>${escapeHtml(card.summary || "")}</p></div><div class="how-steps">${steps}</div><div class="how-track"><span class="how-dot"></span></div></div>`;
+}
+
 function build() {
   const nav = [];
   const sections = [];
@@ -75,8 +94,12 @@ function build() {
     });
 
     // Put every animation behind a "Show animation" button.
+    // Section animations use the HTML card UI; flow diagrams stay as SVG images.
     html = html.replace(/<p><img src="(images\/anim-[^"]+)" alt="([^"]*)"\s*\/?><\/p>/g, (all, src, alt) => {
-      return `<div class="anim-box"><button type="button" class="anim-toggle" aria-expanded="false"><span class="anim-caret">▶</span> Show animation: how it works</button><div class="anim-wrap" hidden><img src="${src}" alt="${alt}" loading="lazy"></div></div>`;
+      const base = (src.match(/([^/]+)\.svg$/i) || [])[1];
+      const card = sectionCards[base];
+      const inner = card ? howCardsHtml(card) : `<img src="${src}" alt="${alt}" loading="lazy">`;
+      return `<div class="anim-box"><button type="button" class="anim-toggle" aria-expanded="false"><span class="anim-caret">▶</span> Show animation: how it works</button><div class="anim-wrap" hidden>${inner}</div></div>`;
     });
 
     // Chapter title is the first h1; fall back to the file name.
@@ -263,6 +286,24 @@ nav.sidebar .subnav a.last-read { box-shadow: inset 3px 0 0 var(--accent); font-
 .resume-note .close { background: transparent; color: var(--muted); padding: 4px 6px; }
 @media print { .resume-note { display: none !important; } .anim-wrap[hidden] { display: block !important; } .anim-toggle { display: none !important; } }
 
+/* How-it-works card panel */
+.how-cards { background: #fff; color: #0f172a; border: 1px solid #e2e8f0; border-radius: 14px; padding: 16px; }
+.how-top { background: #eff6ff; border: 1.5px solid #2563eb; border-radius: 12px; padding: 12px 16px; margin-bottom: 14px; }
+.how-label { display: block; font-family: Arial, Helvetica, sans-serif; font-size: 12px; font-weight: 700; letter-spacing: .04em; color: #2563eb; text-transform: uppercase; margin-bottom: 5px; }
+.how-top p { margin: 0; font-size: 0.92em; line-height: 1.65; color: #0f172a; }
+.how-steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+.how-card { border: 1.5px solid var(--hc-border); background: var(--hc-bg); border-radius: 12px; padding: 14px; min-height: 150px; transition: box-shadow .25s ease, transform .25s ease; }
+.how-card.is-active { box-shadow: 0 0 0 3px #f59e0b; transform: translateY(-2px); }
+.how-num { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--hc-accent); color: #fff; font-family: Arial, Helvetica, sans-serif; font-weight: 700; font-size: 14px; margin-bottom: 10px; }
+.how-card p { margin: 0; font-size: 0.85em; line-height: 1.6; color: #1e293b; }
+.how-c0 { --hc-bg: #eff6ff; --hc-border: #93c5fd; --hc-accent: #2563eb; }
+.how-c1 { --hc-bg: #f5f3ff; --hc-border: #c4b5fd; --hc-accent: #7c3aed; }
+.how-c2 { --hc-bg: #fff7ed; --hc-border: #fdba74; --hc-accent: #ea580c; }
+.how-c3 { --hc-bg: #ecfdf5; --hc-border: #86efac; --hc-accent: #16a34a; }
+.how-track { position: relative; height: 6px; background: #e2e8f0; border-radius: 999px; margin-top: 18px; }
+.how-dot { position: absolute; top: -5px; left: 12px; width: 16px; height: 16px; border-radius: 50%; background: #2563eb; transition: left .6s ease; }
+@media (max-width: 640px) { .how-steps { grid-template-columns: 1fr; } }
+
 /* Animation button */
 .anim-box { margin: 18px 0; }
 .anim-toggle {
@@ -392,12 +433,35 @@ nav.sidebar .subnav a.last-read { box-shadow: inset 3px 0 0 var(--accent); font-
   }
 
   // Show or hide the animation for each section.
+  function startHowCards(box) {
+    var cards = box.querySelectorAll(".how-card");
+    if (!cards.length) return;
+    var dot = box.querySelector(".how-dot");
+    var i = 0;
+    function show() {
+      cards.forEach(function (c, idx) { c.classList.toggle("is-active", idx === i); });
+      if (dot) dot.style.left = "calc(" + (((i + 0.5) / cards.length) * 100) + "% - 8px)";
+      i = (i + 1) % cards.length;
+    }
+    show();
+    box._howTimer = setInterval(show, 2000);
+  }
+  function stopHowCards(box) {
+    if (box._howTimer) { clearInterval(box._howTimer); box._howTimer = null; }
+    box.querySelectorAll(".how-card").forEach(function (c) { c.classList.remove("is-active"); });
+  }
   document.querySelectorAll(".anim-toggle").forEach(function (btn) {
     btn.addEventListener("click", function () {
       var box = btn.closest(".anim-box");
       var wrap = box.querySelector(".anim-wrap");
       var open = wrap.hasAttribute("hidden");
-      if (open) wrap.removeAttribute("hidden"); else wrap.setAttribute("hidden", "");
+      if (open) {
+        wrap.removeAttribute("hidden");
+        if (box.querySelector(".how-cards")) startHowCards(box);
+      } else {
+        wrap.setAttribute("hidden", "");
+        stopHowCards(box);
+      }
       btn.setAttribute("aria-expanded", open ? "true" : "false");
       var caret = btn.querySelector(".anim-caret");
       if (caret) caret.textContent = open ? "▼" : "▶";

@@ -226,6 +226,7 @@ function totalClean(s) {
 }
 
 let total = 0;
+const manifest = {};
 const stats = { 2: 0, 3: 0, 4: 0 };
 for (const file of files) {
   const nn = file.slice(0, 2);
@@ -259,6 +260,8 @@ for (const file of files) {
       used.add(name);
     }
     const rel = `images/${name}.svg`;
+    const prettyLabel = label === "SHORT ANSWER" ? "Short answer" : label === "IN SHORT" ? "In short" : "Topic";
+    manifest[name] = { label: prettyLabel, summary, items };
     fs.writeFileSync(rel, makeSvg(s.heading, label, summary, items));
     total++;
     if (s.existing) continue;
@@ -269,4 +272,5 @@ for (const file of files) {
   }
   fs.writeFileSync(file, lines.join('\n'));
 }
-console.log(`Generated ${total} section SVGs. Card counts:`, stats);
+fs.writeFileSync('images/section-cards.json', JSON.stringify(manifest));
+console.log(`Generated ${total} section SVGs and ${Object.keys(manifest).length} card entries. Card counts:`, stats);
