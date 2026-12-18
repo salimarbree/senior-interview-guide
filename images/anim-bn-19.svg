@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" font-family="'Noto Sans Bengali', 'Hind Siliguri', 'Nirmala UI', 'Bangla Sangam MN', Arial, sans-serif">
+  <style>
+    @keyframes f0 { 0%, 18.0% { opacity: 1; } 20.0%, 100% { opacity: 0; } }
+    .f0 { animation: f0 12s linear infinite; }
+    @keyframes f1 { 0%, 20.5% { opacity: 0; } 21.5%, 38.0% { opacity: 1; } 40.0%, 100% { opacity: 0; } }
+    .f1 { animation: f1 12s linear infinite; }
+    @keyframes f2 { 0%, 40.5% { opacity: 0; } 41.5%, 58.0% { opacity: 1; } 60.0%, 100% { opacity: 0; } }
+    .f2 { animation: f2 12s linear infinite; }
+    @keyframes f3 { 0%, 60.5% { opacity: 0; } 61.5%, 78.0% { opacity: 1; } 80.0%, 100% { opacity: 0; } }
+    .f3 { animation: f3 12s linear infinite; }
+    @keyframes f4 { 0%, 80.5% { opacity: 0; } 81.5%, 98.0% { opacity: 1; } 100.0%, 100% { opacity: 0; } }
+    .f4 { animation: f4 12s linear infinite; }
+  </style>
+  <rect width="1200" height="630" fill="#ffffff"/>
+  <text x="40" y="42" font-size="24" font-weight="700" fill="#0f172a">সহজ উদাহরণ: MongoDB-তে blog post সেভ আর খোঁজা</text>
+  <text x="40" y="74" font-size="14.5" fill="#475569">একটি document সেভ হয় এবং slug field-এ index থাকে। খোঁজার সময় index ব্যবহার হয় কি না explain দিয়ে</text>
+  <text x="40" y="95" font-size="14.5" fill="#475569">দেখা যায়।</text>
+
+<rect x="40.0" y="140" width="211.2" height="286" rx="14" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+  <circle cx="145.6" cy="178" r="19" fill="#1d4ed8"/>
+  <text x="145.6" y="184" font-size="15" font-weight="700" fill="#ffffff" text-anchor="middle">1</text>
+  <text x="145.6" y="222" font-size="13.5" font-weight="700" fill="#1d4ed8" text-anchor="middle">insertOne</text>
+  <text x="145.6" y="245" font-size="11.5" font-weight="700" fill="#1d4ed8" text-anchor="middle">কী: post document সেভ</text>
+  <text x="145.6" y="268" font-size="11.5" font-weight="700" fill="#c2410c" text-anchor="middle">কেন: সম্পর্কিত ডাটা একসাথে থাকে</text>
+<rect x="267.2" y="140" width="211.2" height="286" rx="14" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.5"/>
+  <circle cx="372.8" cy="178" r="19" fill="#6d28d9"/>
+  <text x="372.8" y="184" font-size="15" font-weight="700" fill="#ffffff" text-anchor="middle">2</text>
+  <text x="372.8" y="222" font-size="13.5" font-weight="700" fill="#6d28d9" text-anchor="middle">index</text>
+  <text x="372.8" y="245" font-size="11.5" font-weight="700" fill="#1d4ed8" text-anchor="middle">কী: slug-এ unique index</text>
+  <text x="372.8" y="268" font-size="11.5" font-weight="700" fill="#c2410c" text-anchor="middle">কেন: একই slug দুবার হয় না</text>
+<rect x="494.4" y="140" width="211.2" height="286" rx="14" fill="#fff7ed" stroke="#ea580c" stroke-width="1.5"/>
+  <circle cx="600.0" cy="178" r="19" fill="#c2410c"/>
+  <text x="600.0" y="184" font-size="15" font-weight="700" fill="#ffffff" text-anchor="middle">3</text>
+  <text x="600.0" y="222" font-size="13.5" font-weight="700" fill="#c2410c" text-anchor="middle">find</text>
+  <text x="600.0" y="245" font-size="11.5" font-weight="700" fill="#1d4ed8" text-anchor="middle">কী: slug দিয়ে খোঁজা</text>
+  <text x="600.0" y="268" font-size="11.5" font-weight="700" fill="#c2410c" text-anchor="middle">কেন: পোস্ট পেতে এক document পড়া</text>
+<rect x="721.6" y="140" width="211.2" height="286" rx="14" fill="#ecfdf5" stroke="#16a34a" stroke-width="1.5"/>
+  <circle cx="827.2" cy="178" r="19" fill="#15803d"/>
+  <text x="827.2" y="184" font-size="15" font-weight="700" fill="#ffffff" text-anchor="middle">4</text>
+  <text x="827.2" y="222" font-size="13.5" font-weight="700" fill="#15803d" text-anchor="middle">explain</text>
+  <text x="827.2" y="245" font-size="11.5" font-weight="700" fill="#1d4ed8" text-anchor="middle">কী: IXSCAN দেখে</text>
+  <text x="827.2" y="268" font-size="11.5" font-weight="700" fill="#c2410c" text-anchor="middle">কেন: index ব্যবহার হচ্ছে কি না</text>
+<rect x="948.8" y="140" width="211.2" height="286" rx="14" fill="#fffbeb" stroke="#d97706" stroke-width="1.5"/>
+  <circle cx="1054.4" cy="178" r="19" fill="#92400e"/>
+  <text x="1054.4" y="184" font-size="15" font-weight="700" fill="#ffffff" text-anchor="middle">5</text>
+  <text x="1054.4" y="222" font-size="13.5" font-weight="700" fill="#92400e" text-anchor="middle">ফল</text>
+  <text x="1054.4" y="245" font-size="11.5" font-weight="700" fill="#1d4ed8" text-anchor="middle">কী: document ফেরে</text>
+  <text x="1054.4" y="268" font-size="11.5" font-weight="700" fill="#c2410c" text-anchor="middle">কেন: পোস্ট পেজ দেখানো যায়</text>
+
+  <g stroke="#94a3b8" stroke-width="2" fill="#94a3b8">
+<line x1="252.2" y1="280" x2="260.2" y2="280"/><polygon points="258.2,275 266.2,280 258.2,285"/>
+    <line x1="479.4" y1="280" x2="487.4" y2="280"/><polygon points="485.4,275 493.4,280 485.4,285"/>
+    <line x1="706.6" y1="280" x2="714.6" y2="280"/><polygon points="712.6,275 720.6,280 712.6,285"/>
+    <line x1="933.8" y1="280" x2="941.8" y2="280"/><polygon points="939.8,275 947.8,280 939.8,285"/>
+  </g>
+
+<rect class="f0" x="36.0" y="136" width="219.2" height="294" rx="17" fill="none" stroke="#f59e0b" stroke-width="3.5"/>
+  <rect class="f1" x="263.2" y="136" width="219.2" height="294" rx="17" fill="none" stroke="#f59e0b" stroke-width="3.5"/>
+  <rect class="f2" x="490.4" y="136" width="219.2" height="294" rx="17" fill="none" stroke="#f59e0b" stroke-width="3.5"/>
+  <rect class="f3" x="717.6" y="136" width="219.2" height="294" rx="17" fill="none" stroke="#f59e0b" stroke-width="3.5"/>
+  <rect class="f4" x="944.8" y="136" width="219.2" height="294" rx="17" fill="none" stroke="#f59e0b" stroke-width="3.5"/>
+
+  <line x1="145.6" y1="464" x2="1054.4" y2="464" stroke="#cbd5e1" stroke-width="4" stroke-linecap="round"/>
+  <circle cx="145.6" cy="464" r="4.5" fill="#94a3b8"/>
+  <circle cx="372.8" cy="464" r="4.5" fill="#94a3b8"/>
+  <circle cx="600.0" cy="464" r="4.5" fill="#94a3b8"/>
+  <circle cx="827.2" cy="464" r="4.5" fill="#94a3b8"/>
+  <circle cx="1054.4" cy="464" r="4.5" fill="#94a3b8"/>
+  <circle r="8" fill="#1f6feb">
+    <animateMotion dur="12s" repeatCount="indefinite" calcMode="linear" path="M145.6,464 L1054.4,464"/>
+  </circle>
+
+  <rect x="40" y="494" width="1120" height="96" rx="12" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+  <text x="62" y="526" font-size="13.5" fill="#334155">নিয়ম: যা নিয়ে খোঁজা বা sort করবেন তাতে index দিন।</text>
+  <text x="62" y="552" font-size="13.5" fill="#334155">বারবার বদলানো ডাটায় embedded document বড় করবেন না।</text>
+  <text x="40" y="616" font-size="11.5" fill="#64748b">ছবিটি নিজে নিজে চলছে। নীল বিন্দু ধাপ ১ থেকে শেষ ধাপে যায়। প্রতিটি কার্ডে আছে কী হচ্ছে ও কেন হচ্ছে।</text>
+</svg>

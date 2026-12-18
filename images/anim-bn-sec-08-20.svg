@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="570" viewBox="0 0 1200 570" font-family="'Hind Siliguri', 'Noto Sans Bengali', 'Nirmala UI', 'Vrinda', sans-serif">
+  <style>
+    @keyframes h0 { 0%, 23.0% { opacity: 1; } 25.0%, 100% { opacity: 0; } }
+    .h0 { animation: h0 8s linear infinite; }
+    @keyframes h1 { 0%, 25.0% { opacity: 0; } 27.0%, 48.0% { opacity: 1; } 50.0%, 100% { opacity: 0; } }
+    .h1 { animation: h1 8s linear infinite; }
+    @keyframes h2 { 0%, 50.0% { opacity: 0; } 52.0%, 73.0% { opacity: 1; } 75.0%, 100% { opacity: 0; } }
+    .h2 { animation: h2 8s linear infinite; }
+    @keyframes h3 { 0%, 75.0% { opacity: 0; } 77.0%, 98.0% { opacity: 1; } 100.0%, 100% { opacity: 0; } }
+    .h3 { animation: h3 8s linear infinite; }
+  </style>
+  <rect width="1200" height="570" fill="#ffffff"/>
+  <text x="40" y="46" font-size="21" font-weight="700" fill="#0f172a">অ্যানিমেশন: প্রশ্ন ১৮. fetch আর অন্য HTTP call-এ timeout কীভাবে দেবেন?</text>
+  <rect x="40" y="76" width="1120" height="124" rx="12" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+  <text x="62" y="104" font-size="12" font-weight="700" fill="#2563eb">ছোট উত্তর</text>
+  <text x="62" y="136" font-size="14.5" fill="#0f172a">fetch-এর ডিফল্ট timeout নেই। ধীর request বাতিল করতে AbortController বা AbortSignal.timeout(ms)।</text>
+  <text x="62" y="158" font-size="14.5" fill="#0f172a">Signal fetch আর cancellation সমর্থন করা অন্য async কাজে পাঠান।</text>
+  <rect x="40" y="226" width="262" height="246" rx="12" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+  <circle cx="74" cy="258" r="16" fill="#1d4ed8"/>
+  <text x="74" y="263" font-size="14" font-weight="700" fill="#ffffff" text-anchor="middle">1</text>
+  <text x="56" y="302" font-size="13" fill="#1e293b">অন্য service-তে প্রতিটি call-এ</text>
+    <text x="56" y="323" font-size="13" fill="#1e293b">timeout দরকার। ঝুলে থাকা call</text>
+    <text x="56" y="344" font-size="13" fill="#1e293b">memory আর socket ধরে রাখে।</text>
+  <rect class="h0" x="36" y="222" width="270" height="254" rx="14" fill="none" stroke="#f59e0b" stroke-width="3"/>
+  <rect x="326" y="226" width="262" height="246" rx="12" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.5"/>
+  <circle cx="360" cy="258" r="16" fill="#6d28d9"/>
+  <text x="360" y="263" font-size="14" font-weight="700" fill="#ffffff" text-anchor="middle">2</text>
+  <text x="342" y="302" font-size="13" fill="#1e293b">Timeout-এ শুধু safe বা</text>
+    <text x="342" y="323" font-size="13" fill="#1e293b">idempotent request retry করুন,</text>
+    <text x="342" y="344" font-size="13" fill="#1e293b">backoff আর jitter সহ।</text>
+  <rect class="h1" x="322" y="222" width="270" height="254" rx="14" fill="none" stroke="#f59e0b" stroke-width="3"/>
+  <rect x="612" y="226" width="262" height="246" rx="12" fill="#fff7ed" stroke="#ea580c" stroke-width="1.5"/>
+  <circle cx="646" cy="258" r="16" fill="#c2410c"/>
+  <text x="646" y="263" font-size="14" font-weight="700" fill="#ffffff" text-anchor="middle">3</text>
+  <text x="628" y="302" font-size="13" fill="#1e293b">Request-এর signal downstream</text>
+    <text x="628" y="323" font-size="13" fill="#1e293b">call-এ পাঠান, যাতে cancellation</text>
+    <text x="628" y="344" font-size="13" fill="#1e293b">প্রবাহিত হয়।</text>
+  <rect class="h2" x="608" y="222" width="270" height="254" rx="14" fill="none" stroke="#f59e0b" stroke-width="3"/>
+  <rect x="898" y="226" width="262" height="246" rx="12" fill="#ecfdf5" stroke="#16a34a" stroke-width="1.5"/>
+  <circle cx="932" cy="258" r="16" fill="#15803d"/>
+  <text x="932" y="263" font-size="14" font-weight="700" fill="#ffffff" text-anchor="middle">4</text>
+  <text x="914" y="302" font-size="13" fill="#1e293b">লম্বা request-এ প্রতি call নয়,</text>
+    <text x="914" y="323" font-size="13" fill="#1e293b">পুরো request-এর timeout budget</text>
+    <text x="914" y="344" font-size="13" fill="#1e293b">দিন।</text>
+  <rect class="h3" x="894" y="222" width="270" height="254" rx="14" fill="none" stroke="#f59e0b" stroke-width="3"/>
+  <line x1="40" y1="502" x2="1160" y2="502" stroke="#cbd5e1" stroke-width="3"/>
+  <circle r="7" fill="#2563eb">
+    <animateMotion dur="8s" repeatCount="indefinite" calcMode="linear" path="M40,502 L1160,502"/>
+  </circle>
+  <rect x="40" y="524" width="1120" height="26" fill="#ffffff"/>
+  <text x="40" y="542" font-size="12" fill="#64748b">নিজে নিজে লুপ হয়। প্রতিটি কার্ড একটি মূল পয়েন্ট। বিস্তারিত উপরের উত্তরে দেখুন।</text>
+</svg>

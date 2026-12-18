@@ -34,23 +34,23 @@ const DOCS = [
   ["04", "bn/04-redis.md", "bn"],
   ["05", "bn/05-kafka.md", "bn"],
   ["06", "bn/06-extras.md", "bn"],
-  ["07", "07-python.md", "en"],
-  ["08", "08-nodejs.md", "en"],
-  ["09", "09-django.md", "en"],
-  ["10", "10-react-nextjs.md", "en"],
-  ["11", "11-databases.md", "en"],
-  ["12", "12-servers-web.md", "en"],
-  ["13", "13-javascript-typescript.md", "en"],
-  ["14", "14-fastapi.md", "en"],
-  ["15", "15-sql-queries.md", "en"],
-  ["16", "16-system-design.md", "en"],
-  ["17", "17-security-auth.md", "en"],
-  ["18", "18-testing-qa.md", "en"],
-  ["19", "19-mongodb-nosql.md", "en"],
-  ["20", "20-graphql.md", "en"],
-  ["21", "21-cloud-aws.md", "en"],
-  ["22", "22-microservices-grpc.md", "en"],
-  ["23", "23-comparisons.md", "en"],
+  ["07", "bn/07-python.md", "bn"],
+  ["08", "bn/08-nodejs.md", "bn"],
+  ["09", "bn/09-django.md", "bn"],
+  ["10", "bn/10-react-nextjs.md", "bn"],
+  ["11", "bn/11-databases.md", "bn"],
+  ["12", "bn/12-servers-web.md", "bn"],
+  ["13", "bn/13-javascript-typescript.md", "bn"],
+  ["14", "bn/14-fastapi.md", "bn"],
+  ["15", "bn/15-sql-queries.md", "bn"],
+  ["16", "bn/16-system-design.md", "bn"],
+  ["17", "bn/17-security-auth.md", "bn"],
+  ["18", "bn/18-testing-qa.md", "bn"],
+  ["19", "bn/19-mongodb-nosql.md", "bn"],
+  ["20", "bn/20-graphql.md", "bn"],
+  ["21", "bn/21-cloud-aws.md", "bn"],
+  ["22", "bn/22-microservices-grpc.md", "bn"],
+  ["23", "bn/23-comparisons.md", "bn"],
 ];
 
 const fileToAnchor = new Map([
@@ -229,7 +229,7 @@ function build() {
 <div class="hero">
   <span class="hero-chip">বাংলা শেখার গাইড</span>
   <h1>সিনিয়র ডেভেলপার ইন্টারভিউ গাইড</h1>
-  <p class="hero-sub">২৩টি অধ্যায়ের প্রশ্নোত্তর, ধাপে ধাপে উদাহরণ আর চলমান অ্যানিমেশন। অধ্যায় ০১–০৬ সম্পূর্ণ বাংলায়; অধ্যায় ০৭–২৩ এখন ইংরেজি লেখায়, একই পাতায়।</p>
+  <p class="hero-sub">২৩টি অধ্যায়ের প্রশ্নোত্তর, ধাপে ধাপে উদাহরণ আর চলমান অ্যানিমেশন। সব ২৩টি অধ্যায় সম্পূর্ণ বাংলায়।</p>
   <div class="hero-stats">
     <div><b>${toBn(DOCS.length - 1)}</b><span>অধ্যায়</span></div>
     <div><b>${toBn(questionCount)}+</b><span>প্রশ্ন ও উত্তর</span></div>
@@ -499,9 +499,10 @@ mark { background: #fde68a; color: #1f2937; padding: 0 3px; border-radius: 4px; 
 .anim-box { margin: 18px 0; }
 .anim-toggle {
   display: inline-flex; align-items: center; gap: 8px;
-  padding: 9px 14px; border: 1px solid var(--accent); border-radius: 8px;
-  background: var(--panel); color: var(--accent);
+  padding: 10px 16px; border: 1px solid var(--accent); border-radius: 10px;
+  background: var(--surface); color: var(--accent);
   font: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
+  box-shadow: 0 1px 2px rgba(15,23,42,.04);
 }
 .anim-toggle:hover, .anim-box.open .anim-toggle { background: var(--accent); color: #fff; }
 .anim-wrap { margin-top: 12px; }

@@ -297,7 +297,7 @@ kafka-topics.sh --create --topic orders \
 
 ## অতিরিক্ত প্রশ্ন ২: Kafka Connect কী, কী কাজে লাগে?
 
-**ছোট উত্তর:** Kafka Connect হলো connector framework। Source connector DB, file বা HTTP থেকে Kafka-তে data পাঠায়। Sink connector Kafka থেকে DB, S3 বা Elasticsearch-এ data দেয়। কম код লিখে config দিয়ে pipeline চালিয়ে নেওয়া যায়।
+**ছোট উত্তর:** Kafka Connect হলো connector framework। Source connector DB, file বা HTTP থেকে Kafka-তে data পাঠায়। Sink connector Kafka থেকে DB, S3 বা Elasticsearch-এ data দেয়। কম কোড লিখে config দিয়ে pipeline চালিয়ে নেওয়া যায়।
 
 **উদাহরণ:**
 ```json

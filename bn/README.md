@@ -2,7 +2,7 @@
 
 DevOps, Docker, Kubernetes, Redis, Kafka এবং অন্যান্য topic-এর প্রশ্ন ও উত্তর।
 
-> **নোট:** এই পাতায় ইংরেজি গাইডের সব ২৩টি অধ্যায় আছে। অধ্যায় ০১–০৬ সম্পূর্ণ বাংলায় (সহজ উদাহরণ, ধাপে ধাপে ফ্লো, **কী হচ্ছে / কেন হচ্ছে** ব্যাখ্যা)। অধ্যায় ০৭–২৩ এখন ইংরেজি লেখায় আছে, কিন্তু একই পাতায়, একই অ্যানিমেশন বোতাম ও সার্চ নিয়ে। বাংলা অনুবাদ ধাপে ধাপে যোগ হবে। ইংরেজি গাইড: [English Guide](../index.html)।
+> **নোট:** এই পাতায় ইংরেজি গাইডের সব ২৩টি অধ্যায় সম্পূর্ণ বাংলায় আছে (সহজ উদাহরণ, ধাপে ধাপে ফ্লো, **কী হচ্ছে / কেন হচ্ছে** ব্যাখ্যা)। ইংরেজি গাইড: [English Guide](../index.html)।
 
 প্রতিটি প্রশ্নে আছে:
 1. **ছোট উত্তর** — ইন্টারভিউতে প্রথমে এটাই বলবেন।
@@ -20,6 +20,23 @@ DevOps, Docker, Kubernetes, Redis, Kafka এবং অন্যান্য topi
 | [04-redis.md](04-redis.md) | Data type, caching, persistence, Sentinel/Cluster, lock |
 | [05-kafka.md](05-kafka.md) | Partition, consumer group, delivery, durability, monitoring |
 | [06-extras.md](06-extras.md) | Linux, networking, observability, reliability, CAP, behavioral |
+| [07-python.md](07-python.md) | Python, GIL, thread/process, asyncio, memory, typing, packaging |
+| [08-nodejs.md](08-nodejs.md) | Event loop, stream, cluster, worker_threads, Express, security, npm |
+| [09-django.md](09-django.md) | ORM, N+1, transaction, migration, DRF, Celery, testing |
+| [10-react-nextjs.md](10-react-nextjs.md) | React rendering, hooks, state, Next.js, performance |
+| [11-databases.md](11-databases.md) | Index, transaction, isolation, lock, replication, connection pool |
+| [12-servers-web.md](12-servers-web.md) | Nginx, reverse proxy, load balancer, Gunicorn, deploy, HTTPS |
+| [13-javascript-typescript.md](13-javascript-typescript.md) | Scope, closure, event loop, promise, TypeScript type |
+| [14-fastapi.md](14-fastapi.md) | ASGI, dependency injection, Pydantic, async, background task |
+| [15-sql-queries.md](15-sql-queries.md) | JOIN, GROUP BY, window function, index, EXPLAIN, query tuning |
+| [16-system-design.md](16-system-design.md) | Scaling, cache, queue, rate limit, short URL, feed design |
+| [17-security-auth.md](17-security-auth.md) | OWASP, password, JWT, session, OAuth2, OIDC, secret |
+| [18-testing-qa.md](18-testing-qa.md) | Unit, integration, contract, E2E, mock, CI, flaky test |
+| [19-mongodb-nosql.md](19-mongodb-nosql.md) | Document model, index, aggregation, replica set, sharding |
+| [20-graphql.md](20-graphql.md) | Schema, resolver, N+1, complexity, caching, subscription |
+| [21-cloud-aws.md](21-cloud-aws.md) | VPC, EC2, S3, RDS, IAM, Route 53, CloudFront, cost |
+| [22-microservices-grpc.md](22-microservices-grpc.md) | gRPC, protobuf, service discovery, saga, idempotency, tracing |
+| [23-comparisons.md](23-comparisons.md) | Tool ও পদ্ধতির তুলনা: কোনটি কখন ব্যবহার করবেন |
 
 **পড়ার পাতা (HTML):** [index.html](index.html) — পরিষ্কার ডিজাইন, ডার্ক মোড, লেখার আকার ছোট/বড় করার বোতাম, প্রশ্ন খোঁজা, আর চলমান ফ্লো ডায়াগ্রাম। প্রতিটি সহজ উদাহরণে আছে **কী হচ্ছে** ও **কেন হচ্ছে** ব্যাখ্যা। প্রতিটি প্রশ্নের সাথে **অ্যানিমেশন দেখুন — কীভাবে কাজ করে** বোতাম আছে; সেটি চাপলে ওই প্রশ্নের ধাপে ধাপে অ্যানিমেশন খোলে।
 

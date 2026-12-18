@@ -1,0 +1,95 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" font-family="'Noto Sans Bengali', 'Hind Siliguri', 'Nirmala UI', 'Bangla Sangam MN', Arial, sans-serif">
+  <style>
+    @keyframes f0 { 0%, 14.7% { opacity: 1; } 16.7%, 100% { opacity: 0; } }
+    .f0 { animation: f0 14.399999999999999s linear infinite; }
+    @keyframes f1 { 0%, 17.2% { opacity: 0; } 18.2%, 31.3% { opacity: 1; } 33.3%, 100% { opacity: 0; } }
+    .f1 { animation: f1 14.399999999999999s linear infinite; }
+    @keyframes f2 { 0%, 33.8% { opacity: 0; } 34.8%, 48.0% { opacity: 1; } 50.0%, 100% { opacity: 0; } }
+    .f2 { animation: f2 14.399999999999999s linear infinite; }
+    @keyframes f3 { 0%, 50.5% { opacity: 0; } 51.5%, 64.7% { opacity: 1; } 66.7%, 100% { opacity: 0; } }
+    .f3 { animation: f3 14.399999999999999s linear infinite; }
+    @keyframes f4 { 0%, 67.2% { opacity: 0; } 68.2%, 81.3% { opacity: 1; } 83.3%, 100% { opacity: 0; } }
+    .f4 { animation: f4 14.399999999999999s linear infinite; }
+    @keyframes f5 { 0%, 83.8% { opacity: 0; } 84.8%, 98.0% { opacity: 1; } 100.0%, 100% { opacity: 0; } }
+    .f5 { animation: f5 14.399999999999999s linear infinite; }
+  </style>
+  <rect width="1200" height="630" fill="#ffffff"/>
+  <text x="40" y="42" font-size="24" font-weight="700" fill="#0f172a">সহজ উদাহরণ: Python-এ তিনটি web page আনা</text>
+  <text x="40" y="74" font-size="14.5" fill="#475569">Thread pool একসাথে কয়েকটি কাজ চালায়। I/O-র অপেক্ষায় থাকলে thread GIL ছেড়ে দেয়, তাই অপেক্ষা গুলো</text>
+  <text x="40" y="95" font-size="14.5" fill="#475569">একসাথে চলে।</text>
+
+<rect x="40.0" y="140" width="173.3" height="286" rx="14" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+  <circle cx="126.7" cy="178" r="19" fill="#1d4ed8"/>
+  <text x="126.7" y="184" font-size="15" font-weight="700" fill="#ffffff" text-anchor="middle">1</text>
+  <text x="126.7" y="222" font-size="13.5" font-weight="700" fill="#1d4ed8" text-anchor="middle">অনুরোধ</text>
+  <text x="126.7" y="245" font-size="11.5" font-weight="700" fill="#1d4ed8" text-anchor="middle">কী: তিনটি URL-এর তালিকা</text>
+  <text x="126.7" y="268" font-size="11.5" font-weight="700" fill="#c2410c" text-anchor="middle">কেন: প্রতিটির জন্য আলাদা</text>
+  <text x="126.7" y="285" font-size="11.2" font-weight="500" fill="#334155" text-anchor="middle">অপেক্ষা করতে হবে না</text>
+<rect x="229.3" y="140" width="173.3" height="286" rx="14" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.5"/>
+  <circle cx="316.0" cy="178" r="19" fill="#6d28d9"/>
+  <text x="316.0" y="184" font-size="15" font-weight="700" fill="#ffffff" text-anchor="middle">2</text>
+  <text x="316.0" y="222" font-size="13.5" font-weight="700" fill="#6d28d9" text-anchor="middle">thread pool</text>
+  <text x="316.0" y="245" font-size="11.5" font-weight="700" fill="#1d4ed8" text-anchor="middle">কী: ৩টি worker নেয়</text>
+  <text x="316.0" y="268" font-size="11.5" font-weight="700" fill="#c2410c" text-anchor="middle">কেন: একসাথে কয়েকটি কাজ</text>
+  <text x="316.0" y="285" font-size="11.2" font-weight="500" fill="#334155" text-anchor="middle">শুরু হয়</text>
+<rect x="418.7" y="140" width="173.3" height="286" rx="14" fill="#fff7ed" stroke="#ea580c" stroke-width="1.5"/>
+  <circle cx="505.3" cy="178" r="19" fill="#c2410c"/>
+  <text x="505.3" y="184" font-size="15" font-weight="700" fill="#ffffff" text-anchor="middle">3</text>
+  <text x="505.3" y="222" font-size="13.5" font-weight="700" fill="#c2410c" text-anchor="middle">URL খোলা</text>
+  <text x="505.3" y="245" font-size="11.5" font-weight="700" fill="#1d4ed8" text-anchor="middle">কী: প্রতিটি thread fetch</text>
+  <text x="505.3" y="262" font-size="11.2" font-weight="500" fill="#334155" text-anchor="middle">করে</text>
+  <text x="505.3" y="285" font-size="11.5" font-weight="700" fill="#c2410c" text-anchor="middle">কেন: network অপেক্ষায়</text>
+  <text x="505.3" y="302" font-size="11.2" font-weight="500" fill="#334155" text-anchor="middle">CPU খালি থাকে</text>
+<rect x="608.0" y="140" width="173.3" height="286" rx="14" fill="#ecfdf5" stroke="#16a34a" stroke-width="1.5"/>
+  <circle cx="694.7" cy="178" r="19" fill="#15803d"/>
+  <text x="694.7" y="184" font-size="15" font-weight="700" fill="#ffffff" text-anchor="middle">4</text>
+  <text x="694.7" y="222" font-size="13.5" font-weight="700" fill="#15803d" text-anchor="middle">GIL ছাড়া</text>
+  <text x="694.7" y="245" font-size="11.5" font-weight="700" fill="#1d4ed8" text-anchor="middle">কী: I/O-তে GIL ছাড়ে</text>
+  <text x="694.7" y="268" font-size="11.5" font-weight="700" fill="#c2410c" text-anchor="middle">কেন: অন্য thread তখন কাজ</text>
+  <text x="694.7" y="285" font-size="11.2" font-weight="500" fill="#334155" text-anchor="middle">চালাতে পারে</text>
+<rect x="797.3" y="140" width="173.3" height="286" rx="14" fill="#fffbeb" stroke="#d97706" stroke-width="1.5"/>
+  <circle cx="884.0" cy="178" r="19" fill="#92400e"/>
+  <text x="884.0" y="184" font-size="15" font-weight="700" fill="#ffffff" text-anchor="middle">5</text>
+  <text x="884.0" y="222" font-size="13.5" font-weight="700" fill="#92400e" text-anchor="middle">ফল জোড়া</text>
+  <text x="884.0" y="245" font-size="11.5" font-weight="700" fill="#1d4ed8" text-anchor="middle">কী: তিনটি উত্তর একসাথে</text>
+  <text x="884.0" y="268" font-size="11.5" font-weight="700" fill="#c2410c" text-anchor="middle">কেন: ক্রম না মেনেই সব শেষ</text>
+  <text x="884.0" y="285" font-size="11.2" font-weight="500" fill="#334155" text-anchor="middle">হয়</text>
+<rect x="986.7" y="140" width="173.3" height="286" rx="14" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+  <circle cx="1073.3" cy="178" r="19" fill="#1d4ed8"/>
+  <text x="1073.3" y="184" font-size="15" font-weight="700" fill="#ffffff" text-anchor="middle">6</text>
+  <text x="1073.3" y="222" font-size="13.5" font-weight="700" fill="#1d4ed8" text-anchor="middle">সময়</text>
+  <text x="1073.3" y="245" font-size="11.5" font-weight="700" fill="#1d4ed8" text-anchor="middle">কী: প্রায় এক URL-এর সময়</text>
+  <text x="1073.3" y="268" font-size="11.5" font-weight="700" fill="#c2410c" text-anchor="middle">কেন: সিরিয়ালের চেয়ে</text>
+  <text x="1073.3" y="285" font-size="11.2" font-weight="500" fill="#334155" text-anchor="middle">অনেক দ্রুত</text>
+
+  <g stroke="#94a3b8" stroke-width="2" fill="#94a3b8">
+<line x1="214.3" y1="280" x2="222.3" y2="280"/><polygon points="220.3,275 228.3,280 220.3,285"/>
+    <line x1="403.7" y1="280" x2="411.7" y2="280"/><polygon points="409.7,275 417.7,280 409.7,285"/>
+    <line x1="593.0" y1="280" x2="601.0" y2="280"/><polygon points="599.0,275 607.0,280 599.0,285"/>
+    <line x1="782.3" y1="280" x2="790.3" y2="280"/><polygon points="788.3,275 796.3,280 788.3,285"/>
+    <line x1="971.7" y1="280" x2="979.7" y2="280"/><polygon points="977.7,275 985.7,280 977.7,285"/>
+  </g>
+
+<rect class="f0" x="36.0" y="136" width="181.3" height="294" rx="17" fill="none" stroke="#f59e0b" stroke-width="3.5"/>
+  <rect class="f1" x="225.3" y="136" width="181.3" height="294" rx="17" fill="none" stroke="#f59e0b" stroke-width="3.5"/>
+  <rect class="f2" x="414.7" y="136" width="181.3" height="294" rx="17" fill="none" stroke="#f59e0b" stroke-width="3.5"/>
+  <rect class="f3" x="604.0" y="136" width="181.3" height="294" rx="17" fill="none" stroke="#f59e0b" stroke-width="3.5"/>
+  <rect class="f4" x="793.3" y="136" width="181.3" height="294" rx="17" fill="none" stroke="#f59e0b" stroke-width="3.5"/>
+  <rect class="f5" x="982.7" y="136" width="181.3" height="294" rx="17" fill="none" stroke="#f59e0b" stroke-width="3.5"/>
+
+  <line x1="126.7" y1="464" x2="1073.3" y2="464" stroke="#cbd5e1" stroke-width="4" stroke-linecap="round"/>
+  <circle cx="126.7" cy="464" r="4.5" fill="#94a3b8"/>
+  <circle cx="316.0" cy="464" r="4.5" fill="#94a3b8"/>
+  <circle cx="505.3" cy="464" r="4.5" fill="#94a3b8"/>
+  <circle cx="694.7" cy="464" r="4.5" fill="#94a3b8"/>
+  <circle cx="884.0" cy="464" r="4.5" fill="#94a3b8"/>
+  <circle cx="1073.3" cy="464" r="4.5" fill="#94a3b8"/>
+  <circle r="8" fill="#1f6feb">
+    <animateMotion dur="14.399999999999999s" repeatCount="indefinite" calcMode="linear" path="M126.7,464 L1073.3,464"/>
+  </circle>
+
+  <rect x="40" y="494" width="1120" height="96" rx="12" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+  <text x="62" y="526" font-size="13.5" fill="#334155">নিয়ম: I/O-ভারী কাজে thread বা asyncio, CPU-ভারী কাজে multiprocessing।</text>
+  <text x="62" y="552" font-size="13.5" fill="#334155">GIL একসাথে একটিই Python bytecode চালায়; তাই CPU কাজ thread-এ দ্রুত হয় না।</text>
+  <text x="40" y="616" font-size="11.5" fill="#64748b">ছবিটি নিজে নিজে চলছে। নীল বিন্দু ধাপ ১ থেকে শেষ ধাপে যায়। প্রতিটি কার্ডে আছে কী হচ্ছে ও কেন হচ্ছে।</text>
+</svg>

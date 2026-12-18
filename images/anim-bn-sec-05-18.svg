@@ -14,7 +14,7 @@
   <rect x="40" y="76" width="1120" height="124" rx="12" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
   <text x="62" y="104" font-size="12" font-weight="700" fill="#2563eb">ছোট উত্তর</text>
   <text x="62" y="136" font-size="14.5" fill="#0f172a">Kafka Connect হলো connector framework। Source connector DB, file বা HTTP থেকে Kafka-তে data</text>
-  <text x="62" y="158" font-size="14.5" fill="#0f172a">পাঠায়। Sink connector Kafka থেকে DB, S3 বা Elasticsearch-এ data দেয়। কম код লিখে config দিয়ে</text>
+  <text x="62" y="158" font-size="14.5" fill="#0f172a">পাঠায়। Sink connector Kafka থেকে DB, S3 বা Elasticsearch-এ data দেয়। কম কোড লিখে config দিয়ে</text>
   <text x="62" y="180" font-size="14.5" fill="#0f172a">pipeline চালিয়ে নেওয়া যায়।</text>
   <rect x="40" y="226" width="262" height="246" rx="12" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
   <circle cx="74" cy="258" r="16" fill="#1d4ed8"/>
