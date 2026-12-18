@@ -714,7 +714,7 @@ nav.sidebar .nav-chapter.open > .subnav { display: block; }
   document.addEventListener("keydown", function (e) {
     if (e.key === "Escape") closeNav();
   });
-  document.querySelectorAll("nav.sidebar a").forEach(function (a) {
+  document.querySelectorAll("nav.sidebar .subnav a").forEach(function (a) {
     a.addEventListener("click", closeNav);
   });
   // Expand or collapse the question list of a chapter.
