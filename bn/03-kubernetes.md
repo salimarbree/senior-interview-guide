@@ -504,6 +504,331 @@ kubectl patch deployment api -p '{"spec":{"replicas":3}}'
 
 ---
 
+## অতিরিক্ত প্রশ্ন ৬: ConfigMap আর Secret কীভাবে কাজ করে, আর restart ছাড়া config কীভাবে আপডেট করবেন?
+
+**ছোট উত্তর:** ConfigMap-এ গোপন নয় এমন config আর Secret-এ সংবেদনশীল ডাটা থাকে। env var (`envFrom`) বা volume-এ ফাইল হিসেবে mount করুন। Env var pod start-এ স্থির থাকে; mounted ফাইল কিছু সময় পর জায়গাতেই আপডেট হয়। নিরাপদ reload-এর জন্য checksum annotation, sidecar reloader, বা পরিবর্তনে rolling restart ব্যবহার করুন।
+
+**উদাহরণ:**
+```yaml
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: api-config
+data:
+  LOG_LEVEL: info
+  APP_MODE: production
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api
+spec:
+  template:
+    metadata:
+      annotations:
+        checksum/config: "${CONFIG_SHA}"
+    spec:
+      containers:
+        - name: api
+          image: ghcr.io/acme/api:1.0
+          envFrom:
+            - configMapRef: { name: api-config }
+            - secretRef: { name: api-secrets }
+          volumeMounts:
+            - name: config-files
+              mountPath: /etc/api
+      volumes:
+        - name: config-files
+          configMap:
+            name: api-config
+```
+
+**বিস্তারিত:**
+- Secret base64-encoded, ডিফল্টে encrypt করা নয়। etcd-তে encryption at rest চালু করুন আর RBAC দিন, যাতে শুধু namespace-এর workload পড়তে পারে। আসল secret-এর জন্য External Secrets বা CSI secret store।
+- ConfigMap বা Secret বদলালে pod restart হয় না। Deployment annotation আপডেট করুন (যেমন ConfigMap-এর hash), যাতে rolling update হয়।
+- Mounted ফাইল অবশেষে আপডেট হয়, কিন্তু অ্যাপকে watch করে আবার পড়তে হবে। অনেক অ্যাপ শুধু startup-এ config পড়ে।
+- যে ConfigMap/Secret কখনো বদলান না তাতে `immutable: true` দিন, যাতে ভুলে এডিট না হয় আর API server load কমে।
+- ConfigMap-এ বড় ফাইল রাখবেন না (১ MB সীমা)। Volume বা object storage ব্যবহার করুন।
+- `envFrom`-এ env var নামের আগে অ্যাপের নাম দিন, যাতে সংঘর্ষ না হয়।
+
+**সিনিয়র উত্তর:** Config পরিবর্তনও deployment। কোড পরিবর্তনের মতোই review, rollout, আর rollback দিন।
+
+![অ্যানিমেশন: অতিরিক্ত প্রশ্ন ৬: ConfigMap আর Secret কীভাবে কাজ করে, আর restart ছাড়া config ক](../images/anim-bn-sec-03-37.svg)
+
+---
+
+## অতিরিক্ত প্রশ্ন ৭: Liveness, readiness, আর startup probe-এর পার্থক্য কী?
+
+**ছোট উত্তর:** Startup probe অ্যাপ ওঠার সময় অন্য probe আটকে রাখে। Readiness probe ঠিক করে pod ট্রাফিক পাবে কি না। Liveness probe আটকে থাকলে container restart করে। Readiness ব্যর্থ হলে restart ছাড়াই pod Service endpoint থেকে সরে যায়; liveness ব্যর্থ হলে container মেরে আবার বানায়।
+
+**উদাহরণ:**
+```yaml
+containers:
+  - name: api
+    image: ghcr.io/acme/api:1.0
+    ports: [{ containerPort: 3000 }]
+    startupProbe:
+      httpGet: { path: /health, port: 3000 }
+      failureThreshold: 30
+      periodSeconds: 2
+    readinessProbe:
+      httpGet: { path: /ready, port: 3000 }
+      periodSeconds: 5
+      failureThreshold: 3
+    livenessProbe:
+      httpGet: { path: /health, port: 3000 }
+      periodSeconds: 10
+      failureThreshold: 3
+```
+
+**বিস্তারিত:**
+- Readiness ট্রাফিক দিতে অ্যাপের দরকারি নির্ভরতা (DB ping, cache) দেখবে। Liveness শুধু process নিজে সুস্থ কি না দেখবে, DB নয়; না হলে DB outage-এ সব pod একসাথে restart হবে।
+- ধীরে ওঠা অ্যাপে লম্বা `initialDelaySeconds`-এর বদলে startup probe। এটি চলাকালে liveness আর readiness বন্ধ থাকে।
+- Threshold আর timeout বাস্তবসম্মত রাখুন। খুব আক্রমণাত্মক probe load-এ restart loop বানায়।
+- `terminationGracePeriodSeconds` দিন আর `SIGTERM` সামলান; আগে readiness fail করতে হবে যাতে load balancer ট্রাফিক থামায়।
+- সম্ভব হলে probe-এর জন্য আলাদা port দিন, যাতে probe ট্রাফিক rate limiter বা auth middleware-এ না পড়ে।
+- `kubectl describe pod` event-এ probe ব্যর্থতা দেখুন।
+
+**সিনিয়র উত্তর:** Readiness user-কে ট্রাফিক দিতে না পারা pod থেকে বাঁচায়; liveness cluster-কে আটকে থাকা process থেকে বাঁচায়। দুটো মেশালে এলোমেলো restart-এর মতো outage হয়।
+
+![অ্যানিমেশন: অতিরিক্ত প্রশ্ন ৭. Liveness, readiness, আর startup probe-এর পার্থক্য কী?](../images/anim-bn-sec-03-30.svg)
+
+---
+
+## অতিরিক্ত প্রশ্ন ৮: Request, limit, আর QoS class কী?
+
+**ছোট উত্তর:** Request scheduling-এ resource ধরে রাখে; limit runtime-এ container কতটুকু নিতে পারবে তা সীমিত করে। Memory limit ছাড়ালে container নিহত হয় (`OOMKilled`); CPU limit ছাড়ালে throttle হয়। QoS class: Guaranteed (request = limit), Burstable (কিছু সেট), আর BestEffort (কিছুই সেট নয়)।
+
+**উদাহরণ:**
+```yaml
+resources:
+  requests:
+    cpu: "250m"
+    memory: "256Mi"
+  limits:
+    cpu: "1"
+    memory: "512Mi"
+```
+
+**বিস্তারিত:**
+- Node-এ চাওয়া CPU আর memory থাকলেই scheduler pod বসায়। স্থিতিশীলতায় request limit-এর চেয়ে বেশি গুরুত্বপূর্ণ।
+- Memory limit না দিলে container node খেয়ে প্রতিবেশীর OOM ঘটাতে পারে। প্রতিটি workload-এ memory limit দিন।
+- CPU limit না দিলে noisy neighbor হয়, কিন্তু CPU limit throttle যোগ করে। সাধারণ প্যাটার্ন: request দিন আর CPU limit না দিন, বা উদার CPU limit দিন।
+- `OOMKilled` `kubectl describe pod` আর restart count-এ দেখা যায়। Memory profile ও heap দেখুন, তারপর limit বাড়ান বা leak ঠিক করুন।
+- `LimitRange` namespace-এ ডিফল্ট request আর limit দেয়। `ResourceQuota` namespace-এর মোট ব্যবহার সীমিত করে।
+- Guaranteed QoS (সব container-এ request = limit) শুধু latency-critical pod-এ নিন; এটি capacity ধরে রাখে আর bin-packing কমাতে পারে।
+
+**সিনিয়র উত্তর:** Limit বাছার আগে আসল ব্যবহার মাপুন। p95 ব্যবহার দেখে request দিন, headroom-সহ memory limit দিন, আর load টেস্টের পর দেখুন।
+
+![অ্যানিমেশন: অতিরিক্ত প্রশ্ন ৮: Request, limit, আর QoS class কী?](../images/anim-bn-sec-03-31.svg)
+
+---
+
+## অতিরিক্ত প্রশ্ন ৯: HorizontalPodAutoscaler (HPA) কীভাবে কাজ করে?
+
+**ছোট উত্তর:** HPA মেট্রিক (ডিফল্টে CPU) দেখে Deployment-এর `replicas` বদলায়। এতে `metrics-server` (বা metric adapter) লাগে, আর CPU স্কেলিংয়ে pod-এ CPU request থাকতে হবে। `minReplicas`, `maxReplicas`, আর target utilization দিন, আর অ্যাপ যেন অনুভূমিকভাবে scale হয় (stateless)।
+
+**উদাহরণ:**
+```yaml
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: api
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: api
+  minReplicas: 2
+  maxReplicas: 10
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70
+```
+
+**বিস্তারিত:**
+- HPA control loop চালায় আর মেট্রিক target-এর উপরে থাকলে বাড়ায়। Flapping এড়াতে ডিফল্টে scale-down ধীর; `behavior.scaleDown.stabilizationWindowSeconds` দেখুন।
+- CPU utilization request-এর শতাংশ। CPU request না থাকা pod CPU utilization দিয়ে scale হয় না।
+- Custom মেট্রিক (queue length, requests per second)-এ Prometheus Adapter বা KEDA।
+- Bottleneck database হলে scale up সাহায্য করে না। Connection pool limit আর DB পরিকল্পনা দিন।
+- `PodDisruptionBudget` আর cluster autoscaling দিন, যাতে নতুন pod-এর node থাকে। HPA শুধু replica বদলায়; Cluster Autoscaler node বাড়ায়।
+- দ্রুত startup আর readiness probe গুরুত্বপূর্ণ: ধীরে ওঠা pod ট্রাফিক স্পাইকে সাহায্য করে না।
+
+**সিনিয়র উত্তর:** Autoscaling-এ headroom আর সঠিক মেট্রিক দরকার। CPU একটি proxy, user-এর লক্ষ্য নয়; request-চালিত workload-এ queue length বা RPS প্রায়ই ভালো scale করে।
+
+![অ্যানিমেশন: অতিরিক্ত প্রশ্ন ৯: HorizontalPodAutoscaler (HPA) কীভাবে কাজ করে?](../images/anim-bn-sec-03-32.svg)
+
+---
+
+## অতিরিক্ত প্রশ্ন ১০: Job আর CronJob কীভাবে কাজ করে?
+
+**ছোট উত্তর:** Job pod চালায় যতক্ষণ না কাজ সফলভাবে শেষ হয়। CronJob schedule অনুযায়ী Job বানায়। `completions` আর `parallelism` কত pod চলবে ঠিক করে, `backoffLimit` retry সীমিত করে, `activeDeadlineSeconds` সময় সীমা দেয়, আর `concurrencyPolicy` একসাথে চলা আটকায়।
+
+**উদাহরণ:**
+```yaml
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: nightly-report
+spec:
+  schedule: "30 2 * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 1800
+      template:
+        spec:
+          restartPolicy: OnFailure
+          containers:
+            - name: report
+              image: ghcr.io/acme/report:1.0
+```
+
+**বিস্তারিত:**
+- Job idempotent হওয়া উচিত: retry কাজ আবার চালাতে পারে। Unique key দিন বা কাজ শেষ হয়েছে কি না দেখুন।
+- `restartPolicy: Never` বা `OnFailure` দিন; Job-এ `Always` চলে না।
+- `backoffLimit` retry গণনা করে; দুর্বল external API-তে বুঝে ঠিক করুন। `activeDeadlineSeconds` আটকে থাকা job থামায়।
+- প্রতি ঘণ্টার job ব্যবধানের চেয়ে দীর্ঘ হতে পারলে `concurrencyPolicy: Forbid` জরুরি।
+- Cluster-native কাজে তবেই CronJob। নির্ভরযোগ্য scheduling, retry, UI দরকার হলে external scheduler বা queue ভালো হতে পারে।
+- `timeZone` না দিলে CronJob controller manager-এর timezone ব্যবহার করে (নতুন Kubernetes-এ `timeZone` সেট করা যায়)।
+
+**সিনিয়র উত্তর:** কেউ না দেখলে scheduled job চুপচাপ ব্যর্থ হয়। ব্যর্থ Job-এ alert দিন, আর debug-এর জন্য যথেষ্ট Job ইতিহাস রাখুন।
+
+![অ্যানিমেশন: অতিরিক্ত প্রশ্ন ১০: Job আর CronJob কীভাবে কাজ করে?](../images/anim-bn-sec-03-33.svg)
+
+---
+
+## অতিরিক্ত প্রশ্ন ১১: Deployment-এর বদলে StatefulSet কখন ব্যবহার করবেন?
+
+**ছোট উত্তর:** Pod-এ স্থির network নাম, প্রতি replica-তে স্থির storage, আর ক্রমানুসারে start/stop দরকার হলে StatefulSet। প্রতিটি pod নির্দিষ্ট নাম (`app-0`, `app-1`) আর নিজের PersistentVolumeClaim পায়। Stateless অ্যাপে Deployment, আর database-এ তবেই StatefulSet যখন operational খরচ মানেন বা operator ব্যবহার করেন।
+
+**উদাহরণ:**
+```yaml
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgres
+spec:
+  serviceName: postgres
+  replicas: 3
+  selector:
+    matchLabels: { app: postgres }
+  template:
+    metadata:
+      labels: { app: postgres }
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:16
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+  volumeClaimTemplates:
+    - metadata: { name: data }
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources: { requests: { storage: 50Gi } }
+```
+
+**বিস্তারিত:**
+- Headless Service (`clusterIP: None`) প্রতি pod-কে স্থির DNS নাম দেয়: `postgres-0.postgres.default.svc.cluster.local`।
+- `volumeClaimTemplates` থেকে বানানো PVC pod মুছলেও থাকে; StatefulSet মুছলে ডিফল্টে PVC মুছে যায় না। সেগুলো স্পষ্টভাবে পরিষ্কার করুন।
+- StatefulSet pod ক্রমানুসারে চালায় আর readiness-র অপেক্ষা করে। এতে boot সময় আর failure recovery প্রভাবিত হয়।
+- Kubernetes-এ database চালাতে backup, failover, upgrade, আর storage দক্ষতা লাগে। নিজে চালানোর চেয়ে managed database প্রায়ই সস্তা।
+- StatefulSet-এর pod-এও PostgreSQL বা Kafka-র মতো database-এ application-level replication আর leader election লাগে।
+- Stateless web app-এ শেয়ার করা external DB-সহ Deployment সহজ আর ভালো scale করে।
+
+**সিনিয়র উত্তর:** StatefulSet পরিচয় আর storage দেয়, high-availability database নয়। Kubernetes-এ state রাখার আগে replication, failover, আর backup কে সামলায় তা জানুন।
+
+![অ্যানিমেশন: অতিরিক্ত প্রশ্ন ১১: Deployment-এর বদলে StatefulSet কখন ব্যবহার করবেন?](../images/anim-bn-sec-03-34.svg)
+
+---
+
+## অতিরিক্ত প্রশ্ন ১২: NetworkPolicy কীভাবে কাজ করে?
+
+**ছোট উত্তর:** NetworkPolicy label, namespace, আর port দেখে ঠিক করে কোন pod কোন pod-এর সাথে কথা বলতে পারবে (ingress) আর কোন pod কোথায় connect করতে পারবে (egress)। Policy যোগ হয়; কোনো pod ingress-এ select হলে শুধু allowed ট্রাফিক নেয়। CNI plugin-কে policy সমর্থন করতে হবে (Calico, Cilium, আর বেশিরভাগ managed CNI করে)।
+
+**উদাহরণ:**
+```yaml
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: api-allow
+spec:
+  podSelector:
+    matchLabels: { app: api }
+  policyTypes: ["Ingress", "Egress"]
+  ingress:
+    - from:
+        - podSelector: { matchLabels: { app: web } }
+          namespaceSelector: { matchLabels: { team: frontend } }
+      ports:
+        - protocol: TCP
+          port: 3000
+  egress:
+    - to:
+        - podSelector: { matchLabels: { app: db } }
+      ports:
+        - protocol: TCP
+          port: 5432
+    - to:
+        - namespaceSelector: {}   # DNS
+      ports:
+        - protocol: UDP
+          port: 53
+```
+
+**বিস্তারিত:**
+- Namespace-এ default deny দিয়ে শুরু করুন, তারপর DNS আর আসল app flow allow করুন। DNS egress নিয়ম না থাকলে অনেক অ্যাপ ভেঙে যায়।
+- `policyTypes: ["Ingress"]` সহ কোনো `ingress` নিয়ম না থাকলে selected pod-এ সব ingress নিষিদ্ধ।
+- Policy namespaced। আন্তঃnamespace নিয়মে namespace selector ব্যবহার করুন, আর namespace-এ সংগতভাবে label দিন।
+- CNI সমর্থন টেস্ট করুন: একটি নিষিদ্ধ কল চালিয়ে দেখুন timeout হয় কি না। তারপর allowed পথ টেস্ট করুন।
+- NetworkPolicy L3/L4-এ কাজ করে, HTTP-তে নয়। L7 নিয়ম (path, method) দরকার হলে Istio বা Cilium network policy।
+- সংবেদনশীল ট্রাফিকের encryption-এ NetworkPolicy-র উপর ভরসা করবেন না; mTLS বা TLS ব্যবহার করুন।
+
+**সিনিয়র উত্তর:** Default-deny আর স্পষ্ট allow নিয়মই blast radius কমায়। প্রতিটি পরিবর্তনের পর policy টেস্ট করুন, যাতে DNS বা health check না ভাঙে।
+
+![অ্যানিমেশন: অতিরিক্ত প্রশ্ন ১২: NetworkPolicy কীভাবে কাজ করে?](../images/anim-bn-sec-03-35.svg)
+
+---
+
+## অতিরিক্ত প্রশ্ন ১৩: Pending, CrashLoopBackOff, বা ImagePullBackOff pod কীভাবে debug করবেন?
+
+**ছোট উত্তর:** আগে `kubectl describe pod` (বা `kubectl get events --sort-by=.lastTimestamp`) দিয়ে event পড়ুন। Pending-এ scheduling আর resource দেখুন। ImagePullBackOff-এ image নাম, registry auth, আর network দেখুন। CrashLoopBackOff-এ `kubectl logs --previous` আর exit code দেখুন। node দেখতে `kubectl get pod -o wide`।
+
+**উদাহরণ:**
+```bash
+kubectl get pods -o wide
+kubectl describe pod api-7d9c8b7f4-x2z9q | tail -40
+kubectl logs api-7d9c8b7f4-x2z9q
+kubectl logs api-7d9c8b7f4-x2z9q --previous
+kubectl get events --sort-by=.lastTimestamp | tail -20
+kubectl exec -it api-7d9c8b7f4-x2z9q -- sh
+kubectl debug -it api-7d9c8b7f4-x2z9q --image=busybox --target=api
+```
+
+**বিস্তারিত:**
+- Pending: যথেষ্ট CPU/memory নেই, node selector বা affinity অসম্ভব, taint, unbind PVC, বা node-এ অনেক pod।
+- ImagePullBackOff: image নাম বা tag-এ ভুল, private registry-তে `imagePullSecret` দরকার, বা node registry-তে পৌঁছাতে পারে না।
+- CrashLoopBackOff: অ্যাপ startup-এ exit করে। `--previous` log আর exit code দেখুন: 1 অ্যাপ error, 137 OOMKilled বা SIGKILL, 143 SIGTERM।
+- OOM থেকে exit code 137 মানে সাধারণত memory limit কম বা leak আছে। Startup-এর ব্যবহার তুলনা করুন।
+- Config error (env var নেই, ভাঙা ConfigMap mount)ও crash দেখায়; log-এর শেষ নয়, প্রথম লাইন পড়ুন।
+- Image-এ shell না থাকলে (`distroless`) ephemeral debug container ব্যবহার করুন। শুধু debug-এর জন্য production image-এ tool ইনস্টল করবেন না।
+- Readiness ব্যর্থ হলে pod not-ready দেখায় আর service 503 দেয়; probe path আর port দেখুন।
+
+**সিনিয়র উত্তর:** অনুমানের চেয়ে event আর previous log দ্রুত কারণ বলে। উপসর্গ নয়, কারণ ঠিক করুন; বারবার ব্যর্থ pod মুছবেন না।
+
+![অ্যানিমেশন: অতিরিক্ত প্রশ্ন ১৩: Pending, CrashLoopBackOff, বা ImagePullBackOff pod কীভাবে de](../images/anim-bn-sec-03-36.svg)
+
+---
+
 ## Scenario প্রশ্ন
 
 **"Deployment 2/3 replicas-এ আটকে আছে। কারণ কীভাবে খুঁজবেন?"**

@@ -534,6 +534,613 @@ const id = res?.data?.[0]?.id;
 
 ---
 
+## প্রশ্ন ১৮. JavaScript-এ Map, Set, WeakMap আর Symbol কখন ব্যবহার করবেন?
+
+**ছোট উত্তর:** Key string না হলে, বা insertion order আর size দরকার হলে `Map`। Unique মান আর দ্রুত সদস্যতা যাচাইয়ে `Set`। `WeakMap` আর `WeakSet` object দুর্বলভাবে ধরে রাখে, তাই garbage collection আটকায় না। `Symbol` এমন unique key বানায় যা string key-এর সাথে সংঘর্ষ করে না।
+
+**উদাহরণ:**
+```js
+const cache = new Map();
+cache.set(userId, { name: "Ada" });
+cache.has(userId);                 // true
+cache.delete(userId);
+
+const unique = [...new Set(["a", "b", "a"])];  // ["a", "b"]
+
+const meta = new WeakMap();
+function attach(el, data) { meta.set(el, data); }  // el garbage collect হতে পারে
+
+const ID = Symbol("id");
+const obj = { [ID]: 123 };
+obj[ID];                           // 123, সাধারণ string key থেকে লুকানো
+```
+
+**বিস্তারিত:**
+- Object-এর key string বা symbol। `Map` যেকোনো মানকে key রাখে, object-সহ, আর key-কে string-এ বদলায় না।
+- `Set` আর `Map` insertion order রাখে। `new Set(arr)` দিয়ে duplicate মুছে আবার array বানানো সাধারণ প্যাটার্ন।
+- `WeakMap`-এর key অবশ্যই object। DOM node বা class instance-এর মতো প্রতি-object গোপন ডাটায় ব্যবহার করুন, memory leak ছাড়াই।
+- `WeakMap` iterable নয় আর `size` নেই, কারণ entry যেকোনো সময় হারাতে পারে।
+- `Symbol` key `JSON.stringify` আর `Object.keys` এড়িয়ে যায়, যা internal flag-এর জন্য ভালো।
+- সাধারণ record-এ `Object.keys` / `Object.entries`; key dynamic বা non-string হলে `Map`।
+
+**সিনিয়র উত্তর:** বড় hot path-এ `Set.has` `array.includes`-এর চেয়ে অনেক দ্রুত (O(1) বনাম O(n))। অভ্যাস নয়, কাজের জন্য structure বাছুন।
+
+![অ্যানিমেশন: প্রশ্ন ১৮. JavaScript-এ Map, Set, WeakMap আর Symbol কখন ব্যবহার করবেন?](../images/anim-bn-sec-13-32.svg)
+
+---
+
+## প্রশ্ন ১৯. Debounce আর throttle-এর পার্থক্য কী?
+
+**ছোট উত্তর:** Debounce N মিলিসেকেন্ড ধরে কল বন্ধ হওয়ার অপেক্ষা করে, তারপর একবার চালায়। Search input আর form validation-এ ব্যবহার করুন। Throttle কল চলতে থাকলেও প্রতি N মিলিসেকেন্ডে সর্বোচ্চ একবার চালায়। Scroll, resize, আর mouse move event-এ ব্যবহার করুন।
+
+**উদাহরণ:**
+```js
+function debounce(fn, ms) {
+  let timer;
+  return (...args) => {
+    clearTimeout(timer);
+    timer = setTimeout(() => fn(...args), ms);
+  };
+}
+
+function throttle(fn, ms) {
+  let last = 0;
+  return (...args) => {
+    const now = Date.now();
+    if (now - last >= ms) {
+      last = now;
+      fn(...args);
+    }
+  };
+}
+
+const search = debounce((q) => fetchResults(q), 300);
+const onScroll = throttle(() => updateHeader(), 100);
+```
+
+**বিস্তারিত:**
+- অনেক input একসাথে এলে যেখানে শেষ মানটাই দরকার, সেখানে debounce। নিয়মিত আপডেট দরকার হলে throttle।
+- Timer handle রাখুন আর unmount-এ clear করুন। React-এ `useEffect` থেকে cleanup ফেরত দিন।
+- পুরোনো async ফল বাতিল বা উপেক্ষা করুন: request sequence number রাখুন আর পুরোনো response বাদ দিন।
+- Leading আর trailing option আচরণ বদলায়। প্রথম কল সাথে সাথে চলবে কি না ঠিক করুন।
+- জটিল ক্ষেত্রে নিজে লিখবেন না; ছোট টেস্ট করা utility বা framework helper ব্যবহার করুন।
+- Server code-এ rate limiter আর debounce এক নয়। সঠিক tool ব্যবহার করুন।
+
+**সিনিয়র উত্তর:** Debounce load কমায়, কিন্তু feedback-ও দেরি করায়। Search box-এ loading state দেখান আর নিশ্চিত করুন শেষ keystroke-এর ফলই জেতে।
+
+![অ্যানিমেশন: প্রশ্ন ১৯. Debounce আর throttle-এর পার্থক্য কী?](../images/anim-bn-sec-13-31.svg)
+
+---
+
+## প্রশ্ন ২০. Currying কী, আর কখন কাজে লাগে?
+
+**ছোট উত্তর:** Currying অনেক argument নেওয়া function-কে এক এক argument নেওয়া function-এর শিকলে বদলায়। Partial application এখন কিছু argument ঠিক করে বাকিটার জন্য function ফেরত দেয়। দুটোই function পুনর্ব্যবহার আর ছোট, composable helper বানাতে সাহায্য করে।
+
+**উদাহরণ:**
+```js
+// Curried add
+const add = (a) => (b) => a + b;
+add(2)(3);                      // 5
+
+// bind দিয়ে partial application
+function log(level, module, message) {
+  console.log(`[${level}] [${module}] ${message}`);
+}
+const infoAuth = log.bind(null, "INFO", "auth");
+infoAuth("login ok");
+
+// পুনর্ব্যবহারযোগ্য validator
+const hasMinLength = (min) => (value) => value.length >= min;
+const isValidName = hasMinLength(3);
+["Al", "Ada"].filter(isValidName);   // ["Ada"]
+```
+
+**বিস্তারিত:**
+- Currying এক-argument function নিয়ে; partial application একসাথে কয়েকটি argument ঠিক করতে পারে। মানুষ প্রায়ই দুটো শব্দ একই ভাবার্থে ব্যবহার করে।
+- `map`, `filter`, আর callback-এ config আগে থেকে ভরতে চাইলে কাজে লাগে।
+- গভীর point-free code-এর বদলে স্পষ্ট curried helper লিখুন। পড়ার সহজতাই চতুরতার চেয়ে ভালো।
+- TypeScript type দেখতে `(a: number) => (b: number) => number`।
+- Logging বা middleware-এ factory function (`createLogger(module)`) প্রায়ই currying-এর চেয়ে পরিষ্কার।
+- তিনটির বেশি argument বা option object সহজ হলে currying এড়ান।
+
+**সিনিয়র উত্তর:** ছোট curried helper module boundary-তে দারুণ। বড় codebase-এ অতিরিক্ত point-free style stack trace আর code search কঠিন করে।
+
+![অ্যানিমেশন: প্রশ্ন ২০. Currying কী, আর কখন কাজে লাগে?](../images/anim-bn-sec-13-25.svg)
+
+---
+
+## প্রশ্ন ২১. Generator আর iterator কী, আর কখন ব্যবহার করবেন?
+
+**ছোট উত্তর:** Iterator `next()` দিয়ে এক এক করে মান দেয়। Generator (`function*`) `yield` দিয়ে iterator লেখে। বড় বা অলস (lazy) sequence প্রসেস করতে, custom iterable বানাতে, আর `for await...of` দিয়ে async flow লিখতে generator ব্যবহার করুন।
+
+**উদাহরণ:**
+```js
+function* range(start, end) {
+  for (let i = start; i < end; i++) yield i;
+}
+for (const n of range(1, 1000000)) {
+  if (n > 3) break;              // ৪টি মানের পর থামে, memory ছোট থাকে
+}
+
+async function* paginate(url) {
+  let next = url;
+  while (next) {
+    const res = await fetch(next);
+    const page = await res.json();
+    yield page.items;
+    next = page.nextUrl;
+  }
+}
+
+for await (const items of paginate("/api/items")) {
+  console.log(items.length);
+}
+```
+
+**বিস্তারিত:**
+- Generator `yield`-এ থামে আর `next()`-এ আবার চলে। বড় array memory-তে না বানানো অলস pipeline-এ কাজে লাগে।
+- `yield*` আরেকটি generator-এ কাজ দেয়।
+- Async generator `for await...of` দিয়ে চলে, paginated API আর streaming ডাটায় দারুণ।
+- Loop ভাঙলে iterator-এর `return()` cleanup চালায় (যেমন generator-এর `finally`)।
+- Custom iterable `[Symbol.iterator]() { return { next() {...} }; }` বাস্তবায়ন করে।
+- Laziness বা custom iteration সুবিধা না দিলে সাধারণ array loop-এর বদলে generator ব্যবহার করবেন না।
+
+**সিনিয়র উত্তর:** এক এক করে মান দরকার হলে generator data flow পরিষ্কার করে। বড় export job-এ সব row memory-তে না নিয়ে async generator প্রায়ই পরিষ্কার।
+
+![অ্যানিমেশন: প্রশ্ন ২১. Generator আর iterator কী, আর কখন ব্যবহার করবেন?](../images/anim-bn-sec-13-26.svg)
+
+---
+
+## প্রশ্ন ২২. ESM আর CommonJS module-এর পার্থক্য কী?
+
+**ছোট উত্তর:** ESM (`import`/`export`) JavaScript-এর অফিসিয়াল module সিস্টেম: static import, ডিফল্টে strict mode, top-level `await`, আর live binding। CommonJS (`require`/`module.exports`) Node-এর পুরোনো সিস্টেম: synchronous loading আর dynamic require। নতুন কোডে ESM ব্যবহার করুন, আর library হলে দুটোই সমর্থন করুন।
+
+**উদাহরণ:**
+```js
+// ESM
+import fs from "node:fs/promises";
+import { fileURLToPath } from "node:url";
+export const name = "api";
+export default function handler() {}
+
+// Dynamic import (দুটোতেই চলে)
+const mod = await import("./plugins/plugin.js");
+
+// CommonJS
+const path = require("node:path");
+module.exports = { handler };
+```
+
+**বিস্তারিত:**
+- ESM import কোড চলার আগেই resolve হয়, যা tree shaking আর static analysis সম্ভব করে। CommonJS function বা condition-এর ভেতরে `require` করতে পারে।
+- ESM strict mode-এ চলে আর `__dirname` বা `__filename` দেয় না। `import.meta.url`-এর সাথে `fileURLToPath` ব্যবহার করুন।
+- ESM-এ `require` নেই (`createRequire` ব্যবহার না করলে)। CommonJS-এ `import` চলে না।
+- Package-এ `"type": "module"` দিলে `.js` ফাইল ESM হয়। অন্যটির জন্য `.cjs` বা `.mjs`।
+- CommonJS থেকে named import-এ `default` interop লাগতে পারে। Library-র doc দেখুন আর নিজের Node version-এ টেস্ট করুন।
+- কারণ ছাড়া module সিস্টেম মেশাবেন না। এতে resolution বাগ আর বিভ্রান্তিকর error হয়।
+
+**সিনিয়র উত্তর:** নতুন Node service-এ ESM নিন আর প্রতি package-এ একই style রাখুন। Repo-তে সিদ্ধান্ত লিখে রাখুন, যাতে tooling আর টেস্ট মেলে।
+
+![অ্যানিমেশন: প্রশ্ন ২২. ESM আর CommonJS module-এর পার্থক্য কী?](../images/anim-bn-sec-13-27.svg)
+
+---
+
+## প্রশ্ন ২৩. TypeScript: Zod দিয়ে API input কীভাবে যাচাই করবেন আর type পুনর্ব্যবহার করবেন?
+
+**ছোট উত্তর:** Zod দিয়ে runtime schema বানান, input parse করুন, আর `z.infer` দিয়ে schema থেকে TypeScript type নিন। শুধু type runtime-এ ডাটা যাচাই করে না: JSON request তা ভাঙতে পারে। Boundary-তে যাচাই করুন: HTTP input, env var, queue message, আর third-party response।
+
+**উদাহরণ:**
+```ts
+import { z } from "zod";
+
+const CreateOrder = z.object({
+  item: z.string().min(1),
+  qty: z.number().int().positive().max(99),
+  note: z.string().max(200).optional(),
+});
+type CreateOrder = z.infer<typeof CreateOrder>;
+
+function parseOrder(raw: unknown): CreateOrder {
+  const result = CreateOrder.safeParse(raw);
+  if (!result.success) {
+    throw new Error(result.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; "));
+  }
+  return result.data;
+}
+```
+
+**বিস্তারিত:**
+- অবৈধ ডাটায় `parse` throw করে; `safeParse` `{ success, data, error }` দেয়। Request handler-এ `safeParse` ব্যবহার করুন, যাতে বিস্তারিতসহ 400 দিতে পারেন।
+- Parse-এর পর যাচাই করা ডাটার type ঠিক থাকে। আগে external input-কে `unknown` ভাবুন।
+- একই schema type আর validation দুটোতেই ব্যবহার করুন: এক উৎস, কোনো drift নেই।
+- Environment variable startup-এ একবার যাচাই করুন, যেমন `DATABASE_URL` আর `PORT`, আর না থাকলে দ্রুত fail করুন।
+- Mass assignment ঝুঁকি থাকলে অজানা field বাদ দিন বা নাকচ করুন (`z.object({...}).strict()`)।
+- Raw validation error internal schema নাম ফাঁস করলে সরাসরি দেখাবেন না; নিরাপদ response-এ বদলান।
+
+**সিনিয়র উত্তর:** TypeScript compile-time type-এর নিশ্চয়তা দেয়, runtime নিরাপত্তার নয়। প্রতিটি API boundary-তে runtime চেক দরকার, আর shared schema type সৎ রাখার সবচেয়ে সস্তা উপায়।
+
+![অ্যানিমেশন: প্রশ্ন ২৩. TypeScript: Zod দিয়ে API input কীভাবে যাচাই করবেন আর type পুনর্ব্যবহ](../images/anim-bn-sec-13-28.svg)
+
+---
+
+## প্রশ্ন ২৪. TypeScript: keyof, typeof, indexed access, mapped type, আর conditional type কী?
+
+**ছোট উত্তর:** `keyof T` `T`-এর key-এর union দেয়। `typeof value` variable বা object-এর type দেয়। `T["key"]` হলো indexed access type। Mapped type key-এর union থেকে নতুন object type বানায়। Conditional type `extends ? :` দিয়ে type বাছে। এগুলো মিলেই পুনর্ব্যবহারযোগ্য utility type বানায়।
+
+**উদাহরণ:**
+```ts
+type User = { id: string; name: string; role: "admin" | "member" };
+
+type UserKeys = keyof User;                 // "id" | "name" | "role"
+type UserName = User["name"];              // string
+
+const defaults = { page: 1, size: 20 };
+type Defaults = typeof defaults;            // { page: number; size: number }
+
+type Readonly<T> = { readonly [K in keyof T]: T[K] };
+type Nullable<T> = { [K in keyof T]: T[K] | null };
+
+type IsString<T> = T extends string ? "yes" : "no";
+type A = IsString<"hi">;                    // "yes"
+
+// Nested field type নিরাপদে নিন
+type UserId = User["id"];
+```
+
+**বিস্তারিত:**
+- `keyof` আর indexed access দিয়ে `function get<T, K extends keyof T>(obj: T, key: K): T[K]` লেখা যায়। এটি type-safe property access।
+- `[K in keyof T]`-সহ mapped type `readonly`, `?`, বা value type বদলাতে পারে। `as` remapping দিয়ে key নাম বদলানো যায়।
+- Conditional type union-এর উপর distribute করে। `Exclude`, `Extract`, `ReturnType`, আর `Awaited` এগুলো দিয়েই বানানো।
+- App service-এ খুব জটিল type-level কোড লিখবেন না; debug কঠিন আর compile ধীর হয়।
+- Type-level টেস্ট বা ছোট consumer ফাইল দিয়ে type টেস্ট করুন, যাতে refactor inference না ভাঙে।
+- Public type সহজ আর পড়ার মতো রাখুন। Type ব্যাখ্যা করতে প্যারাগ্রাফ লাগলে নির্দিষ্ট interface ব্যবহার করুন।
+
+**সিনিয়র উত্তর:** Advanced type library লেখক আর shared helper-এর হাতিয়ার। App code-এ পরিষ্কার type আর runtime validation চতুর conditional type-এর চেয়ে বেশি বাগ আটকায়।
+
+![অ্যানিমেশন: প্রশ্ন ২৪. TypeScript: keyof, typeof, indexed access, mapped type, আর conditiona](../images/anim-bn-sec-13-29.svg)
+
+---
+
+## প্রশ্ন ২৫. JavaScript-এ date আর time zone কীভাবে সামলাবেন?
+
+**ছোট উত্তর:** Timestamp UTC-তে (বা `Z`-সহ ISO 8601 string) রাখুন, শুধু দেখানোর সময় user-এর time zone-এ বদলান, আর server-এর local time zone-এর উপর কখনো ভরসা করবেন না। দেখানোর জন্য স্পষ্ট `timeZone`-সহ `Intl.DateTimeFormat`, আর date হিসাবে date-fns-tz, Luxon, বা Day.js-এর মতো library। Runtime সমর্থন করলে নতুন `Temporal` API দেখুন।
+
+**উদাহরণ:**
+```js
+// UTC-তে রাখুন
+const now = new Date();
+const iso = now.toISOString();             // "2026-12-18T10:00:00.000Z"
+
+// নির্দিষ্ট zone-এ দেখান
+const fmt = new Intl.DateTimeFormat("bn-BD", {
+  dateStyle: "medium",
+  timeStyle: "short",
+  timeZone: "Asia/Dhaka",
+});
+fmt.format(new Date(iso));
+
+// Non-standard string parse করা এড়ান
+new Date("2026-12-18");          // UTC midnight, local midnight নয়
+new Date(2026, 11, 18);           // local time; অন্য zone-এ সরে যেতে পারে
+```
+
+**বিস্তারিত:**
+- `Date` হলো সময়ের একটি instant (epoch থেকে মিলিসেকেন্ড) আর local-time getter। Getter মেশিনের time zone-এর উপর নির্ভর করে।
+- Database-এ UTC রাখুন (PostgreSQL-এ `timestamptz`) আর API-তে ISO string পাঠান।
+- জন্মদিন বা all-day event-এ timestamp নয়, সাধারণ date (`YYYY-MM-DD`) রাখুন, যাতে দিন সরে না যায়।
+- `new Date("YYYY-MM-DD")` UTC midnight; `new Date(2026, 11, 18)` local midnight। মেশালে এক দিন কম-বেশি বাগ হয়।
+- DST (daylight saving time) দিনের দৈর্ঘ্য আর offset বদলায়। `24 * 60 * 60 * 1000` নয়, time-zone-aware library দিয়ে দিন যোগ করুন।
+- Server আর টেস্টে `TZ=UTC` দিন, আর দুটি time zone-এর user দিয়ে টেস্ট করুন।
+
+**সিনিয়র উত্তর:** Project-এ নিয়ম লিখে রাখুন: UTC-তে রাখুন, নামকরা zone-এ দেখান, আর শুধু ক্যালেন্ডারের মানে সাধারণ date রাখুন। বেশিরভাগ date বাগ এই তিনটি মেশানো থেকেই আসে।
+
+![অ্যানিমেশন: প্রশ্ন ২৫. JavaScript-এ date আর time zone কীভাবে সামলাবেন?](../images/anim-bn-sec-13-30.svg)
+
+---
+
+## প্রশ্ন ২৬. ArrayBuffer আর typed array কী, আর কখন ব্যবহার করবেন?
+
+**ছোট উত্তর:** `ArrayBuffer` হলো কাঁচা bytes-এর নির্দিষ্ট ব্লক। Typed array (`Uint8Array`, `Int32Array`, `Float64Array`) আর `DataView` সেই bytes-কে সংখ্যা হিসেবে পড়ে ও লেখে। Binary ডাটা, ছবি ও অডিও প্রসেসিং, ফাইল ফরম্যাট, WebSocket, আর performance-গুরুত্বপূর্ণ সংখ্যার কাজে ব্যবহার করুন। Node.js-এ `Buffer` হলো `Uint8Array`-এর subclass।
+
+**উদাহরণ:**
+```js
+const buf = new ArrayBuffer(8);
+const view = new DataView(buf);
+view.setInt32(0, 1024);              // ডিফল্টে big-endian
+view.setInt32(4, 2048);
+console.log(view.getInt32(0));       // 1024
+
+const bytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47]); // PNG magic bytes
+const text = new TextEncoder().encode("hello");
+const back = new TextDecoder().decode(text);
+
+// Node Buffer হলো Uint8Array
+const b = Buffer.from("hello", "utf8");
+console.log(b.length, b.toString("hex"));
+```
+
+**বিস্তারিত:**
+- Typed array একই buffer শেয়ার করে। `subarray()` কপি না করে view বানায়; `slice()` কপি করে।
+- Typed array-র element size আর type নির্দিষ্ট। `DataView` দিয়ে network বা ফাইল ফরম্যাটে byte order (`littleEndian` flag) বাছা যায়।
+- Worker-এ পাঠানো `ArrayBuffer` sender থেকে বিচ্ছিন্ন (detached) হয়ে যায়। ব্রাউজারে `SharedArrayBuffer`-এ cross-origin isolation লাগে।
+- Binary protocol পড়ার সময় endianness গুরুত্বপূর্ণ। `DataView` তা স্পষ্ট করে।
+- UTF-8 রূপান্তরে `TextEncoder` / `TextDecoder`; হাতে code point ম্যাপ করবেন না।
+- সাধারণ JSON আর string ডাটায় typed array জটিলতা বাড়ায়। Payload সত্যিই bytes হলে ব্যবহার করুন।
+
+**সিনিয়র উত্তর:** Binary বাগ চুপচাপ থাকে: একটা ভুল offset পুরো ফাইল সরা দেয়। লেখা প্রতিটি parser-এর জন্য জানা bytes দিয়ে ছোট টেস্ট লিখুন।
+
+![অ্যানিমেশন: প্রশ্ন ২৬. ArrayBuffer আর typed array কী, আর কখন ব্যবহার করবেন?](../images/anim-bn-sec-13-40.svg)
+
+---
+
+## প্রশ্ন ২৭. JavaScript-এ garbage collection কীভাবে কাজ করে, আর memory leak-এর কারণ কী?
+
+**ছোট উত্তর:** JavaScript engine mark-and-sweep garbage collection ব্যবহার করে: কোনো live reference থেকে object-এ পৌঁছানো না গেলে সেটি মুক্ত হয়। Leak হয় যখন কিছু এমন reference ধরে রাখে যা ধরা উচিত নয়: ভুলে যাওয়া timer, global variable, event listener, সীমাহীন cache, আর বিচ্ছিন্ন DOM node।
+
+**উদাহরণ:**
+```js
+// Leak: module-level cache-এ array চিরকাল বাড়ে
+const cache = new Map();
+function save(key, value) { cache.set(key, value); }
+
+// সমাধান: LRU দিয়ে size সীমিত করুন বা পুরোনো entry মুছুন
+function saveBounded(key, value) {
+  cache.set(key, value);
+  if (cache.size > 1000) cache.delete(cache.keys().next().value);
+}
+
+// Leak: listener কখনো সরানো হয় না
+window.addEventListener("resize", handler);
+// সমাধান: component unmount-এ সরান
+window.removeEventListener("resize", handler);
+```
+
+**বিস্তারিত:**
+- Node.js-এ Chrome DevTools-সহ `--inspect`, heap snapshot নিন, আর একই কাজ বারবার করার পর retained object তুলনা করুন।
+- Closure variable-কে ততদিন বাঁচিয়ে রাখে যতদিন function পৌঁছানোর মতো থাকে। Timer callback পুরো request object memory-তে ধরে রাখতে পারে।
+- `clearInterval` ছাড়া `setInterval` Node আর ব্রাউজার দুটোতেই সাধারণ leak।
+- Cache-এ size limit আর TTL দরকার। সীমাহীন Map memory বাড়ার বড় কারণ।
+- WeakMap আর WeakSet object-এ ডাটা রাখে collection না আটকেই।
+- ব্রাউজারে JS reference থাকলে বিচ্ছিন্ন DOM node বেঁচে থাকে; memory tab দেখুন।
+
+**সিনিয়র উত্তর:** Memory leak ধীরে দেখা দেয়: দিনের পর দিন RSS বাড়ে, তারপর pod OOM-kill হয়। সময়ের সাথে memory ট্র্যাক করুন আর hot path load-test করুন।
+
+![অ্যানিমেশন: প্রশ্ন ২৭. JavaScript-এ garbage collection কীভাবে কাজ করে, আর memory leak-এর কার](../images/anim-bn-sec-13-39.svg)
+
+---
+
+## প্রশ্ন ২৮. Object.is, NaN, আর Map key-তে equality কীভাবে কাজ করে?
+
+**ছোট উত্তর:** `===`-এ `NaN` নিজের সমান নয় আর `+0 === -0` সত্য। `Object.is` দুটোই ঠিক করে: `Object.is(NaN, NaN)` সত্য আর `Object.is(+0, -0)` মিথ্যা। `Map` আর `Set` SameValueZero নিয়ম ব্যবহার করে: `NaN`-এর সাথে `NaN` মেলে, আর `+0` ও `-0` একই key।
+
+**উদাহরণ:**
+```js
+NaN === NaN;              // false
+Object.is(NaN, NaN);      // true
+Object.is(0, -0);         // false
+0 === -0;                 // true
+
+const set = new Set([NaN, NaN, +0, -0]);
+console.log(set.size);    // 2 (একটি NaN, একটি zero)
+
+const m = new Map();
+m.set(NaN, "unknown");
+console.log(m.get(NaN));  // "unknown"
+```
+
+**বিস্তারিত:**
+- প্রায় সব equality চেকে `===` ব্যবহার করুন। `null` আর `undefined` দুটোই ধরতে স্পষ্ট `x == null` ছাড়া `==` এড়ান।
+- Object আর array `===`-এ reference দিয়ে তুলনা হয়, content দিয়ে নয়: `{} === {}` মিথ্যা।
+- React আর state library-তে পরিবর্তন ধরতে `Object.is` কাজে লাগে, কারণ এটি `NaN` আর signed zero ঠিক সামলায়।
+- Deep equality-তে recursive বা library চেক (`deepEqual`) দরকার, আর cycle সামলাতে হবে।
+- `Map` key SameValueZero-এ তুলনা হয়, তাই একই field-এর দুটি আলাদা object আলাদা key।
+- `Object.is` object-এর deep তুলনার বিকল্প নয়।
+
+**সিনিয়র উত্তর:** দুটি object মানে সমান হতে হলে একটি key (যেমন ID) ঠিক করুন আর Map বা Set-এ সেই key ব্যবহার করুন।
+
+![অ্যানিমেশন: প্রশ্ন ২৮. Object.is, NaN, আর Map key-তে equality কীভাবে কাজ করে?](../images/anim-bn-sec-13-33.svg)
+
+---
+
+## প্রশ্ন ২৯. কোন আধুনিক array আর object helper জানা উচিত?
+
+**ছোট উত্তর:** `flat` আর `flatMap` nested array সমান করে, `at` ঋণাত্মক index দিয়ে শেষ থেকে পড়ে, `findLast` / `findLastIndex` শেষ থেকে খোঁজে, `Object.groupBy` callback দিয়ে item দল করে, আর `structuredClone` cycle-সহ ডাটার deep copy করে। এগুলো পুরোনো অনেক utility function-এর কাজ করে।
+
+**উদাহরণ:**
+```js
+const arr = [[1, 2], [3, [4]]];
+arr.flat();                 // [1, 2, 3, [4]]
+arr.flat(Infinity);         // [1, 2, 3, 4]
+
+const users = [{ name: "Ada" }, { name: "Linus" }];
+users.flatMap((u) => u.name.split(""));  // ["A","d","a","L","i","n","u","s"]
+
+const last = [10, 20, 30].at(-1);        // 30
+const odd = [1, 2, 3, 4].findLast((n) => n % 2 === 1); // 3
+
+const byRole = Object.groupBy(users, (u) => (u.name === "Ada" ? "admin" : "member"));
+
+const copy = structuredClone({ a: 1, b: { c: 2 } });
+```
+
+**বিস্তারিত:**
+- `Object.groupBy` null prototype-সহ object দেয়; key string না হলে `Map.groupBy` ব্যবহার করুন।
+- `structuredClone` function আর DOM node-এ throw করে, আর cycle ও Map/Set সামলায়। JSON clone সেগুলো হারায়।
+- `[...arr].reverse().find(...)` array কপি করে; `findLast` পরিষ্কার।
+- `flatMap` হলো `map` তারপর `flat(1)`। Flatten না চাইলে সাধারণ `map`।
+- পুরোনো ব্রাউজার দরকার হলে runtime আর TypeScript lib target দেখুন; polyfill বা utility ব্যবহার করুন।
+- Loop পড়তে সহজ হলে আধুনিক helper loop-এর বিকল্প নয়।
+
+**সিনিয়র উত্তর:** আধুনিক built-in dependency কমায়। এক লাইনের কাজে library যোগ করার আগে দেখুন ভাষা বা runtime-এ সেটি আছে কি না।
+
+![অ্যানিমেশন: প্রশ্ন ২৯. কোন আধুনিক array আর object helper জানা উচিত?](../images/anim-bn-sec-13-34.svg)
+
+---
+
+## প্রশ্ন ৩০. Intl দিয়ে text, সংখ্যা, তারিখ, আর তালিকা কীভাবে ফরম্যাট করবেন?
+
+**ছোট উত্তর:** `Intl` API locale নিয়মে সংখ্যা ফরম্যাট করে `Intl.NumberFormat` দিয়ে, তারিখ `Intl.DateTimeFormat` দিয়ে, আপেক্ষিক সময় `Intl.RelativeTimeFormat` দিয়ে, ভাষা-সচেতন তুলনা `Intl.Collator` দিয়ে, আর plural `Intl.PluralRules` দিয়ে। এটি ব্রাউজার আর Node-এ বিল্ট-ইন, তাই দেখানোর জন্য library লাগে না।
+
+**উদাহরণ:**
+```js
+const nf = new Intl.NumberFormat("bn-BD", { style: "currency", currency: "BDT" });
+nf.format(1234.5);                       // "৳১,২৩৪.৫০"
+
+const df = new Intl.DateTimeFormat("bn-BD", { dateStyle: "medium", timeZone: "Asia/Dhaka" });
+df.format(new Date("2026-12-18T10:00:00Z"));
+
+const rtf = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
+rtf.format(-2, "day");                   // "2 days ago"
+
+const lf = new Intl.ListFormat("en", { type: "conjunction" });
+lf.format(["A", "B", "C"]);            // "A, B, and C"
+
+const pr = new Intl.PluralRules("en");
+pr.select(1);                            // "one"
+```
+
+**বিস্তারিত:**
+- Formatter object cache করুন। Loop-এ নতুন `Intl.NumberFormat` বানানো ধীর।
+- তারিখে সবসময় স্পষ্ট `timeZone` দিন। না দিলে server-এর zone output-এ ঢুকে যায়।
+- বাংলা সংখ্যা (`bn-BD`) বনাম বাংলা লেখায় ইংরেজি সংখ্যা চাইলে `numberingSystem` বা locale tag দিন।
+- `Intl.Collator` accent আর non-Latin script-এ সঠিক sort order দেয়: `arr.sort(new Intl.Collator("bn").compare)`।
+- `Intl` ফরম্যাটিং runtime-এর ICU ডাটার উপর নির্ভর করে। Server আর client-এ output দেখুন, কারণ version আলাদা হতে পারে।
+- `Intl.Segmenter` text-কে grapheme, word, বা sentence-এ ভাগ করে, যা search আর character গণনায় সাহায্য করে।
+
+**সিনিয়র উত্তর:** দেখানোর ফরম্যাট presentation layer-এর কাজ, database-এর নয়। UTC আর সংখ্যা ডাটা হিসেবে রাখুন; user-এর কাছে একবার ফরম্যাট করুন।
+
+![অ্যানিমেশন: প্রশ্ন ৩০. Intl দিয়ে text, সংখ্যা, তারিখ, আর তালিকা কীভাবে ফরম্যাট করবেন?](../images/anim-bn-sec-13-35.svg)
+
+---
+
+## প্রশ্ন ৩১. TypeScript: React prop, state, আর event কীভাবে type করবেন?
+
+**ছোট উত্তর:** Prop-কে interface বা type দিয়ে type করুন, দরকারে `children: React.ReactNode` দিন। সাধারণ মানে `useState`-কে infer করতে দিন, জটিল state-এ union বা object type দিন। Event handler-কে সঠিক React event type দিন: `React.ChangeEvent<HTMLInputElement>`, `React.FormEvent<HTMLFormElement>`, `React.MouseEvent<HTMLButtonElement>`।
+
+**উদাহরণ:**
+```tsx
+type Status = "idle" | "loading" | "error";
+
+type ButtonProps = {
+  label: string;
+  onClick: () => void;
+  disabled?: boolean;
+  children?: React.ReactNode;
+};
+
+export function Button({ label, onClick, disabled = false }: ButtonProps) {
+  return <button onClick={onClick} disabled={disabled}>{label}</button>;
+}
+
+export function NameForm({ onSave }: { onSave: (name: string) => void }) {
+  const [name, setName] = useState("");
+  function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    onSave(name);
+  }
+  return (
+    <form onSubmit={handleSubmit}>
+      <input value={name} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setName(e.target.value)} />
+      <Button label="Save" onClick={() => onSave(name)} disabled={!name} />
+    </form>
+  );
+}
+```
+
+**বিস্তারিত:**
+- ডিফল্টে `React.FC` ব্যবহার করবেন না; typed prop-সহ সাধারণ function সহজ আর ভালো compose করে।
+- `useState<Status>("idle")` state-কে union-এ সীমিত করে। ডাটাসহ state-এ discriminated union: `{ status: "error"; message: string }`।
+- Generic component: `function List<T>({ items, render }: { items: T[]; render: (item: T) => React.ReactNode })`।
+- বাইরের ডাটায় `unknown` দিন, তারপর যাচাই করে type সংকুচিত করুন।
+- Handler-কে `any` type করবেন না। Event type `e.target` আর `e.currentTarget` ঠিক দেয়।
+- `ComponentProps<"button">` দিয়ে native prop বাড়ান: `type Props = React.ComponentProps<"button"> & { variant: "primary" | "ghost" }`।
+
+**সিনিয়র উত্তর:** ভালো prop type হলো component-এর API। Error চাপা দিতে `any` বাড়াবাড়ি করবেন না; type কঠিন হলে component boundary ঠিক করুন বা state-কে union হিসেবে মডেল করুন।
+
+![অ্যানিমেশন: প্রশ্ন ৩১. TypeScript: React prop, state, আর event কীভাবে type করবেন?](../images/anim-bn-sec-13-36.svg)
+
+---
+
+## প্রশ্ন ৩২. TypeScript: satisfies, as const, আর discriminated union কখন ব্যবহার করবেন?
+
+**ছোট উত্তর:** `as const` literal-কে তার সঠিক মানের type-এ জমিয়ে দেয়। `satisfies Type` মান type-এর সাথে মেলে কি না দেখে, কিন্তু সংকীর্ণ inferred type ধরে রাখে। Discriminated union হলো শেয়ার করা literal field (`type` বা `status`)-সহ object type-এর সেট, যা `switch`-এ পুরো object সংকুচিত করতে দেয়।
+
+**উদাহরণ:**
+```ts
+type Route = { path: string; auth: boolean };
+const routes = {
+  home: { path: "/", auth: false },
+  admin: { path: "/admin", auth: true },
+} satisfies Record<string, Route>;
+// routes.admin.path থাকে "/admin" (সংকীর্ণ), কিন্তু ভুল লেখা ধরা পড়ে
+
+const COLORS = ["red", "green", "blue"] as const;
+type Color = (typeof COLORS)[number];    // "red" | "green" | "blue"
+
+type Result =
+  | { status: "ok"; data: string }
+  | { status: "error"; message: string };
+
+function handle(r: Result) {
+  if (r.status === "ok") return r.data.toUpperCase();
+  return r.message;                       // error variant-এ সংকুচিত
+}
+```
+
+**বিস্তারিত:**
+- `satisfies` মানকে annotated type-এ চওড়া না করেই গঠন যাচাই করে। Config map আর constant-এ দারুণ।
+- `as const` array-কে readonly tuple আর object property-কে readonly literal type বানায়। সত্য না হতে পারে এমন type-এ `as` cast করবেন না।
+- Discriminated union প্রায়ই `loading`, `error`, `data` বুলিয়ানের বদলে অসম্ভব state আটকায়।
+- Compile time-এ বাদ পড়া case ধরতে default branch-এ `never` চেক দিন।
+- Type guard (`x is Foo`) আর `in` চেক runtime কোডে union সংকুচিত করে।
+- Union ছোট আর সমতল রাখুন। এক branch-এ অনেক field থাকলে type ভাগ করুন।
+
+**সিনিয়র উত্তর:** Discriminated union দিয়ে অসম্ভব state মডেল থেকেই সরিয়ে দিন। তখন এক শ্রেণির runtime বাগ compile error হয়ে যায়।
+
+![অ্যানিমেশন: প্রশ্ন ৩২. TypeScript: satisfies, as const, আর discriminated union কখন ব্যবহার ক](../images/anim-bn-sec-13-37.svg)
+
+---
+
+## প্রশ্ন ৩৩. অ্যাপের জন্য TypeScript strictness আর module resolution কীভাবে সেট করবেন?
+
+**ছোট উত্তর:** `strict: true` চালু করুন আর চালু রাখুন। সম্ভব হলে `noUncheckedIndexedAccess`, `noImplicitOverride`, আর `forceConsistentCasingInFileNames` যোগ করুন। Node অ্যাপে `module: "NodeNext"` (বা `"Node16"`), আর Vite, Next.js, বা bundler-এ বানানো অ্যাপে `moduleResolution: "Bundler"`। শুধু source ফাইল include করুন আর third-party type কোলাহল এড়াতে `skipLibCheck: true` রাখুন।
+
+**উদাহরণ:**
+```json
+// tsconfig.json (Node.js API)
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noImplicitOverride": true,
+    "outDir": "dist",
+    "rootDir": "src",
+    "skipLibCheck": true,
+    "esModuleInterop": true,
+    "sourceMap": true
+  },
+  "include": ["src/**/*.ts"],
+  "exclude": ["node_modules", "dist"]
+}
+```
+
+**বিস্তারিত:**
+- `strict` চালু করে `noImplicitAny`, `strictNullChecks`, `strictFunctionTypes` আরও অনেক কিছু। Deadline-এ এটি বন্ধ করবেন না; type ঠিক করুন।
+- `noUncheckedIndexedAccess` `arr[i]`-কে `T | undefined` বানায়, যা আসল বাগ ধরে, তবে ছোট চেক লাগতে পারে।
+- Next.js-এ তৈরি config ব্যবহার করুন আর `"@/*": ["./*"]`-এর মতো `paths` যোগ করুন।
+- মিশ্র repo-তে app, test, আর tool-এর জন্য project reference বা আলাদা `tsconfig`।
+- `moduleResolution: "Bundler"` bundler-এর মতো extension ছাড়া import দেয়; `NodeNext`-এ ESM import-এ `.js` extension লাগে।
+- CI-তে `tsc --noEmit` চালান, আর editor যে error দেখায় CI সেটি না দেখে থাকতে দেবেন না।
+
+**সিনিয়র উত্তর:** Strict TypeScript team-এর চুক্তি। নতুন project-এ strict শুরু করুন, আর পুরোনো কোড global চেক বন্ধ না করে ফাইল ধরে ধরে migrate করুন।
+
+![অ্যানিমেশন: প্রশ্ন ৩৩. অ্যাপের জন্য TypeScript strictness আর module resolution কীভাবে সেট কর](../images/anim-bn-sec-13-38.svg)
+
+---
+
 ## Scenario প্রশ্ন
 
 **"React-এ button ক্লিক করলে পুরোনো count দেখায়।"**

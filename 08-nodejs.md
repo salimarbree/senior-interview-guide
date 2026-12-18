@@ -1440,6 +1440,650 @@ await transport.sendMail({
 
 ---
 
+## Q52. How do you handle graceful shutdown in Node.js?
+
+**Short answer:** On `SIGTERM`, stop accepting new connections, let in-flight requests finish, close DB and queue connections, then exit. Add a hard timeout so a stuck request cannot keep the process alive forever. In Kubernetes, also fail the readiness check first so traffic drains.
+
+**Easy example:**
+```js
+const server = app.listen(3000);
+let shuttingDown = false;
+
+async function shutdown(signal) {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  console.log({ signal }, "shutting down");
+
+  server.close(async (err) => {
+    if (err) console.error(err);
+    await pool.end();
+    await redis.quit();
+    process.exit(err ? 1 : 0);
+  });
+
+  setTimeout(() => {
+    console.error("forced exit after timeout");
+    process.exit(1);
+  }, 10_000).unref();
+}
+
+process.on("SIGTERM", () => shutdown("SIGTERM"));
+process.on("SIGINT", () => shutdown("SIGINT"));
+```
+
+**Deep dive:**
+- `server.close()` stops new connections but waits for active requests. Keep-alive idle sockets can delay it; call `server.closeIdleConnections()` on modern Node.
+- Close resources in reverse order of use: HTTP server, queue worker, DB pool, Redis, logger flush.
+- A hard timeout must be shorter than the orchestrator grace period (`terminationGracePeriodSeconds`).
+- Do not call `process.exit()` before async cleanup finishes. Use `await` or the close callback.
+- Background workers should finish or release the current job, not ack a job they did not complete.
+- Test shutdown by sending `kill -TERM <pid>` and checking logs and exit code.
+
+**Senior point:** A deploy that kills the process with `SIGKILL` loses in-flight requests. Make shutdown fast, idempotent, and observable, and alert when the forced timeout fires.
+
+![Animated: Q52. How do you handle graceful shutdown in Node.js?](images/anim-sec-08-62.svg)
+
+---
+
+## Q53. How do you add rate limiting to a Node.js API?
+
+**Short answer:** Count requests per key (IP, user, or API key) in a shared store such as Redis, and reject over the limit with HTTP 429 and a `Retry-After` header. Use a sliding window or token bucket for smoother limits. Apply stricter limits to login, signup, and password reset.
+
+**Easy example:**
+```js
+import { RateLimiterRedis } from "rate-limiter-flexible";
+
+const limiter = new RateLimiterRedis({
+  storeClient: redis,
+  keyPrefix: "rl",
+  points: 100,          // requests
+  duration: 60,         // per 60 seconds
+  blockDuration: 60,
+});
+
+app.use(async (req, res, next) => {
+  try {
+    await limiter.consume(req.ip);
+    next();
+  } catch (rej) {
+    res.set("Retry-After", Math.ceil((rej.msBeforeNext || 1000) / 1000));
+    res.status(429).json({ error: "Too many requests" });
+  }
+});
+```
+
+**Deep dive:**
+- In-memory counters break with more than one instance. Use Redis or another shared store.
+- Fixed windows allow bursts at the boundary. Sliding window or token bucket is smoother.
+- Behind a proxy, read the real client IP from a trusted header only. Do not trust `X-Forwarded-For` from the public internet.
+- Rate limit by user ID when logged in, and by IP for anonymous traffic. Add a separate limit per API key for partners.
+- Return `RateLimit-Limit`, `RateLimit-Remaining`, and `RateLimit-Reset` headers if clients need them.
+- Rate limiting is not a DDoS fix. Use a CDN or WAF for large attacks.
+
+**Senior point:** Make the limiter fail open or closed on purpose. For login, fail closed and add account lockout plus audit logs. For read APIs, fail open with a metric so a Redis outage does not take the whole API down.
+
+![Animated: Q53. How do you add rate limiting to a Node.js API?](images/anim-sec-08-55.svg)
+
+---
+
+## Q54. How do you test a Node.js API with node:test and Supertest?
+
+**Short answer:** Use the built-in `node:test` runner and `assert`, and call the Express app with Supertest so you test routes without opening a real port. Use a test database or transaction rollback, and mock external services. Test success, validation errors, auth failures, and one edge case per route.
+
+**Easy example:**
+```js
+import test from "node:test";
+import assert from "node:assert/strict";
+import request from "supertest";
+import { app } from "../src/app.js";
+
+test("GET /health returns ok", async () => {
+  const res = await request(app).get("/health").expect(200);
+  assert.equal(res.body.status, "ok");
+});
+
+test("POST /orders rejects a missing item", async () => {
+  const res = await request(app).post("/orders").send({ qty: 1 }).expect(400);
+  assert.match(res.body.error, /item/i);
+});
+```
+
+**Deep dive:**
+- Export `app` separately from `server.listen()` so tests can import it without binding a port.
+- Use a separate test database and reset it between tests, or wrap each test in a transaction.
+- Mock email, payment, and third-party HTTP with a fake server or library such as MSW/nock. Never call real services in tests.
+- Test the contract: status code, body shape, and important headers. Do not assert on full error messages that change often.
+- Run tests with `node --test` and enable coverage with `--experimental-test-coverage` on modern Node.
+- For integration tests, start dependencies with Docker Compose and wait for health checks before tests.
+
+**Senior point:** A test that passes only with a shared, dirty database is a flaky test. Isolate data per test, seed only what the test needs, and keep the suite fast enough to run on every pull request.
+
+![Animated: Q54. How do you test a Node.js API with node:test and Supertest?](images/anim-sec-08-56.svg)
+
+---
+
+## Q55. How do you handle file uploads safely in Node.js?
+
+**Short answer:** Accept uploads with a size limit, check the real file type from content (not just the extension), store files outside the web root or in object storage, and generate a new random file name. Never trust the client's file name or MIME type. Scan or sandbox untrusted files.
+
+**Easy example:**
+```js
+import multer from "multer";
+import crypto from "node:crypto";
+import path from "node:path";
+
+const upload = multer({
+  storage: multer.diskStorage({
+    destination: "/var/app/uploads",
+    filename: (req, file, cb) => cb(null, crypto.randomUUID()),
+  }),
+  limits: { fileSize: 5 * 1024 * 1024, files: 1 },
+  fileFilter: (req, file, cb) => {
+    const ok = ["image/jpeg", "image/png", "application/pdf"].includes(file.mimetype);
+    cb(ok ? null : new Error("Unsupported file type"), ok);
+  },
+});
+
+app.post("/avatar", upload.single("avatar"), async (req, res) => {
+  // Also check magic bytes with file-type before trusting mimetype.
+  res.json({ id: path.basename(req.file.filename) });
+});
+```
+
+**Deep dive:**
+- Check magic bytes with a library such as `file-type`. The MIME header from the browser is easy to fake.
+- Store uploads in S3 or another object store with a private bucket. Serve them through signed URLs or a controlled proxy.
+- Set a hard size limit at the proxy (Nginx `client_max_body_size`) and in the app.
+- Use a random name and keep the original name only as metadata. Reject names with `..` or path separators.
+- Images can be processed with a library that strips metadata and limits dimensions. PDFs and archives need a sandbox or scanner.
+- Clean up orphan files and set a retention policy.
+
+**Senior point:** An upload endpoint is an attack surface. Treat every file as hostile: limit size, validate content, isolate storage, and never execute or serve it from the same origin without care.
+
+![Animated: Q55. How do you handle file uploads safely in Node.js?](images/anim-sec-08-57.svg)
+
+---
+
+## Q56. When do you use worker_threads in Node.js, and how do you use a pool?
+
+**Short answer:** Use `worker_threads` for CPU-heavy work that would block the event loop: image resizing, PDF generation, encryption, large JSON parsing, or compression. Create a small pool of workers, send jobs to them, and keep the main thread free for I/O.
+
+**Easy example:**
+```js
+// worker.js
+import { parentPort } from "node:worker_threads";
+import { createHash } from "node:crypto";
+
+parentPort.on("message", ({ id, data }) => {
+  const hash = createHash("sha256").update(data).digest("hex");
+  parentPort.postMessage({ id, hash });
+});
+```
+```js
+// main.js
+import { Worker } from "node:worker_threads";
+
+function runJob(data) {
+  return new Promise((resolve, reject) => {
+    const worker = new Worker(new URL("./worker.js", import.meta.url));
+    worker.once("message", resolve);
+    worker.once("error", reject);
+    worker.postMessage({ data });
+  });
+}
+```
+
+**Deep dive:**
+- A worker has its own event loop and memory. Data is copied or transferred; use `SharedArrayBuffer` only when you really need shared memory.
+- Creating a worker per request is expensive. Use a pool (for example `piscina`) with a queue and a concurrency limit.
+- `worker_threads` are for CPU work inside one process. Use `cluster` to use multiple CPU cores for HTTP servers, and `child_process` to run external programs.
+- A worker crash should not crash the server. Handle `error` and `exit` events and replace the worker.
+- Set a timeout per job and limit the queue size so memory does not grow without bound.
+- For heavy background jobs, a separate worker service with a queue is often simpler to scale.
+
+**Senior point:** Measure first. If the event loop lag is low, a worker adds complexity for no gain. If lag is high and CPU is pegged, move the CPU work out of the request path.
+
+![Animated: Q56. When do you use worker_threads in Node.js, and how do you use a pool?](images/anim-sec-08-58.svg)
+
+---
+
+## Q57. How do you make a POST endpoint idempotent?
+
+**Short answer:** Let the client send an `Idempotency-Key` header. Store the key with the request hash and the response in Redis or the database. On a retry with the same key, return the saved response instead of doing the work again. Use a unique constraint so two concurrent requests cannot both create the order.
+
+**Easy example:**
+```js
+app.post("/payments", async (req, res) => {
+  const key = req.get("Idempotency-Key");
+  if (!key) return res.status(400).json({ error: "Idempotency-Key required" });
+
+  const cached = await redis.get(`idem:${key}`);
+  if (cached) return res.status(200).json(JSON.parse(cached));
+
+  const result = await db.transaction(async (tx) => {
+    const existing = await tx.payments.findByKey(key);
+    if (existing) return existing;
+    const payment = await chargeCard(req.body);
+    return tx.payments.insert({ key, ...payment });
+  });
+
+  await redis.set(`idem:${key}`, JSON.stringify(result), "EX", 86400);
+  res.status(201).json(result);
+});
+```
+
+**Deep dive:**
+- The key must be unique per client and per operation. A UUID from the client is fine.
+- Store the request hash and reject the same key with a different body (HTTP 409 or 422).
+- The database unique index is the real guarantee. Redis alone can lose data on restart.
+- Keep the saved response for a limited time (for example 24 hours) and clean it up.
+- For payment providers, also pass the idempotency key to the provider API.
+- Return the same status code and body on a retry so the client sees a stable result.
+
+**Senior point:** Retries happen on mobile networks, load balancers, and queue consumers. Design every create or charge endpoint to be safe to call twice, and test a duplicate request in parallel.
+
+![Animated: Q57. How do you make a POST endpoint idempotent?](images/anim-sec-08-59.svg)
+
+---
+
+## Q58. How do you use transactions with pg in Node.js?
+
+**Short answer:** Check out one client from the pool with `pool.connect()`, run `BEGIN`, do all queries on that same client, then `COMMIT` or `ROLLBACK` in a `try/catch/finally`, and always call `client.release()`. Never run transaction queries on the pool directly, because each query may use a different connection.
+
+**Easy example:**
+```js
+async function transfer(fromId, toId, amount) {
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    await client.query(
+      "UPDATE accounts SET balance = balance - $1 WHERE id = $2",
+      [amount, fromId]
+    );
+    await client.query(
+      "UPDATE accounts SET balance = balance + $1 WHERE id = $2",
+      [amount, toId]
+    );
+    await client.query("COMMIT");
+  } catch (err) {
+    await client.query("ROLLBACK");
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+```
+
+**Deep dive:**
+- Use parameterized queries (`$1`, `$2`) to prevent SQL injection.
+- Keep transactions short. Do not call external APIs or send email inside a transaction.
+- Set a statement timeout and lock timeout so a stuck query does not hold locks forever.
+- Use `SELECT ... FOR UPDATE` when you read a row and then update it, to avoid lost updates.
+- For retries on serialization failures, use a retry loop with backoff.
+- `client.release(true)` destroys a broken connection instead of returning it to the pool.
+
+**Senior point:** A transaction is a correctness tool, not a performance tool. Know the isolation level you need, and test concurrent requests against the same row.
+
+![Animated: Q58. How do you use transactions with pg in Node.js?](images/anim-sec-08-60.svg)
+
+---
+
+## Q59. How do you add structured logging and request IDs in Node.js?
+
+**Short answer:** Use a logger such as Pino to write JSON logs with a level, timestamp, request ID, route, status, and duration. Create a request ID at the edge (or read a trusted one), put it in `AsyncLocalStorage`, and return it in the `x-request-id` response header. Redact secrets and personal data.
+
+**Easy example:**
+```js
+import pino from "pino";
+import { randomUUID } from "node:crypto";
+import { AsyncLocalStorage } from "node:async_hooks";
+
+const log = pino({ redact: ["req.headers.authorization", "password", "token"] });
+const als = new AsyncLocalStorage();
+
+app.use((req, res, next) => {
+  const requestId = req.get("x-request-id") || randomUUID();
+  res.set("x-request-id", requestId);
+  als.run({ requestId }, () => {
+    const start = Date.now();
+    res.on("finish", () => {
+      log.info({ requestId, method: req.method, url: req.url, status: res.statusCode, ms: Date.now() - start }, "request");
+    });
+    next();
+  });
+});
+```
+
+**Deep dive:**
+- Log one line per request in production, not many lines. JSON logs are easy to search and ship to Loki, Elasticsearch, or CloudWatch.
+- Never log passwords, tokens, cookies, full card numbers, or full request bodies with personal data.
+- Use log levels with meaning: `error` for failures that need action, `warn` for recoverable issues, `info` for business events, `debug` for local work.
+- Pass the request ID to downstream services in a header so you can trace one request across services.
+- Log errors with stack and context, but avoid duplicate logs in both middleware and the error handler.
+- Use sampling for high-volume debug logs.
+
+**Senior point:** Logs are for operators, not for debugging only. Make every error log answer: what failed, for which user or request, and what to do next.
+
+![Animated: Q59. How do you add structured logging and request IDs in Node.js?](images/anim-sec-08-61.svg)
+
+---
+
+## Q60. How do you process large files with streams in Node.js?
+
+**Short answer:** Do not read a large file into memory with `fs.readFile`. Use `fs.createReadStream` and `fs.createWriteStream` with `stream.pipeline`, or `readline` for line-by-line work. `pipeline` handles errors and closes streams, and streams apply backpressure so a fast reader cannot flood a slow writer.
+
+**Easy example:**
+```js
+import { createReadStream, createWriteStream } from "node:fs";
+import { createGzip } from "node:zlib";
+import { pipeline } from "node:stream/promises";
+import readline from "node:readline";
+
+// Compress a 5 GB log file with constant memory
+await pipeline(
+  createReadStream("/var/log/app.log"),
+  createGzip(),
+  createWriteStream("/var/log/app.log.gz")
+);
+
+// Count error lines without loading the whole file
+const rl = readline.createInterface({ input: createReadStream("/var/log/app.log"), crlfDelay: Infinity });
+let errors = 0;
+for await (const line of rl) {
+  if (line.includes(" ERROR ")) errors++;
+}
+```
+
+**Deep dive:**
+- Use `pipeline()` from `node:stream/promises` instead of `.pipe()`. `pipe()` does not forward errors or clean up all streams by default.
+- Streams work in chunks (usually 64 KB). `highWaterMark` controls the buffer size.
+- For CSV, use a streaming parser such as `csv-parse`; do not split on newlines, because quoted fields can contain newlines.
+- For HTTP downloads, stream the response to a temp file, then rename after a complete download. Never trust `Content-Length` alone.
+- Backpressure means the writer says "slow down". If you ignore `write()` returning `false`, memory grows.
+- Always handle `error` and remove listeners on abort.
+
+**Senior point:** A 2 GB `readFile` can crash a container with a 512 MB limit. Stream large files and set a size cap at the proxy and in the app.
+
+![Animated: Q60. How do you process large files with streams in Node.js?](images/anim-sec-08-70.svg)
+
+---
+
+## Q61. How do you handle cookies and sessions securely in Express?
+
+**Short answer:** Use `httpOnly`, `secure`, and `sameSite` on session cookies. Store sessions in a shared store such as Redis, not in memory. Regenerate the session ID on login, destroy it on logout, and set an expiry. Add CSRF protection for cookie-based forms and APIs.
+
+**Easy example:**
+```js
+import session from "express-session";
+import RedisStore from "connect-redis";
+
+app.set("trust proxy", 1); // only behind a trusted proxy
+app.use(session({
+  name: "sid",
+  secret: process.env.SESSION_SECRET,
+  store: new RedisStore({ client: redis }),
+  resave: false,
+  saveUninitialized: false,
+  cookie: {
+    httpOnly: true,
+    secure: true,
+    sameSite: "lax",
+    maxAge: 1000 * 60 * 60 * 24 * 7,
+  },
+}));
+```
+
+**Deep dive:**
+- `httpOnly` stops JavaScript from reading the cookie, which limits XSS damage. `secure` sends it only over HTTPS.
+- `sameSite=lax` blocks most cross-site POSTs. Use `strict` for high-risk admin areas, and add a CSRF token for state-changing forms.
+- In-memory sessions are lost on restart and break with multiple processes. Use Redis or a database.
+- Regenerate the session after login to prevent session fixation: `req.session.regenerate(...)`.
+- Do not store large objects in the session. Store a user ID and load the user from the DB.
+- Rotate the session secret with care; old sessions become invalid if you change it without a plan.
+
+**Senior point:** Cookies are credentials. Treat them like passwords: no logging, short lifetime for admin sessions, and invalidate all sessions on password change or logout everywhere.
+
+![Animated: Q61. How do you handle cookies and sessions securely in Express?](images/anim-sec-08-63.svg)
+
+---
+
+## Q62. How do you cache data in a Node.js API without stale or stampede bugs?
+
+**Short answer:** Use HTTP cache headers for public responses, an in-memory LRU for per-process hot data, and Redis for shared cache. Use the cache-aside pattern: read from cache, on miss load from the DB, write to cache with a TTL. Protect the DB from a cache stampede with a lock or single-flight.
+
+**Easy example:**
+```js
+async function getProduct(id) {
+  const key = `product:${id}`;
+  const hit = await redis.get(key);
+  if (hit) return JSON.parse(hit);
+
+  // Single-flight: only one request loads this key at a time
+  const lock = await redis.set(`${key}:lock`, "1", "NX", "EX", 10);
+  if (!lock) {
+    await new Promise((r) => setTimeout(r, 100));
+    return getProduct(id);
+  }
+  try {
+    const product = await db.products.findById(id);
+    await redis.set(key, JSON.stringify(product), "EX", 300);
+    return product;
+  } finally {
+    await redis.del(`${key}:lock`);
+  }
+}
+```
+
+**Deep dive:**
+- Cache-aside is simple: the app controls reads and writes. Write-through updates cache on every write. Pick one and stay consistent.
+- TTL plus random jitter avoids many keys expiring at the same moment.
+- Invalidate by key when data changes; do not wait for TTL on critical writes.
+- Cache only serializable data and define a version in the key (`v2:product:1`) so a shape change does not break old entries.
+- For public GET responses, `Cache-Control: public, max-age=60, stale-while-revalidate=30` lets a CDN serve stale content while refreshing.
+- In-memory cache is per instance. Do not use it for data that must be shared across pods.
+- Monitor hit rate, memory, and evictions. A cache with low hit rate is just extra complexity.
+
+**Senior point:** Cache invalidation is a correctness problem. Decide what stale data is acceptable for each endpoint, and never cache a user-specific response under a shared key.
+
+![Animated: Q62. How do you cache data in a Node.js API without stale or stampede bugs?](images/anim-sec-08-64.svg)
+
+---
+
+## Q63. How do you validate configuration at startup in Node.js?
+
+**Short answer:** Read env vars once in a config module, validate them with a schema (Zod, envalid, or manual checks), and fail fast on startup if something is missing or invalid. Do not scatter `process.env.X` through the codebase. Keep secrets out of logs and use different values per environment.
+
+**Easy example:**
+```js
+import { z } from "zod";
+
+const Env = z.object({
+  NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+  PORT: z.coerce.number().int().min(1).max(65535).default(3000),
+  DATABASE_URL: z.string().url(),
+  REDIS_URL: z.string().url(),
+  SESSION_SECRET: z.string().min(32),
+});
+
+const parsed = Env.safeParse(process.env);
+if (!parsed.success) {
+  console.error("Invalid environment:", parsed.error.issues.map((i) => i.path.join(".")));
+  process.exit(1);
+}
+export const config = parsed.data;
+```
+
+**Deep dive:**
+- Fail at boot, not on the first request at 3 a.m. A missing `DATABASE_URL` should stop the process before it takes traffic.
+- `z.coerce.number()` turns the string `"3000"` into a number, and the schema enforces ranges.
+- In production, load env vars from the platform or a secret manager, not from a committed `.env` file.
+- Do not log the whole config object; secret values end up in logs.
+- Set defaults only for safe development values, never for secrets.
+- Test config validation in CI so a missing variable fails before deploy.
+
+**Senior point:** The config schema is documentation of what the service needs. Keep it in one file next to the code, and review it when you add a new dependency or feature.
+
+![Animated: Q63. How do you validate configuration at startup in Node.js?](images/anim-sec-08-65.svg)
+
+---
+
+## Q64. How do you handle uncaught errors in a Node.js process?
+
+**Short answer:** Handle expected errors where they happen with `try/catch` and an Express error handler. Add `process.on("uncaughtException")` and `process.on("unhandledRejection")` to log the error and exit cleanly, not to continue running with a broken state. Use a process manager or orchestrator to restart the process.
+
+**Easy example:**
+```js
+process.on("unhandledRejection", (reason) => {
+  logger.fatal({ err: reason }, "unhandled rejection");
+  process.exit(1);
+});
+process.on("uncaughtException", (err) => {
+  logger.fatal({ err }, "uncaught exception");
+  process.exit(1);
+});
+
+app.use((err, req, res, next) => {
+  const requestId = req.id;
+  logger.error({ err, requestId }, "request failed");
+  if (res.headersSent) return next(err);
+  res.status(500).json({ error: "Internal server error", requestId });
+});
+```
+
+**Deep dive:**
+- After an uncaught exception, the process state may be corrupt. Logging and exiting is safer than continuing.
+- Always return a generic message to clients. Do not send `err.stack` in production.
+- `express-async-errors` or Express 5 forwards async handler rejections to the error handler. In older Express, wrap async handlers or use a helper.
+- Mark operational errors (validation, not found, upstream timeout) as 4xx/5xx with clear codes, and log unexpected errors with full stack.
+- Exit with a non-zero code on fatal errors so the supervisor restarts and alerts.
+- Do not call `process.exit()` inside a request after sending a response if background cleanup is still running; use graceful shutdown.
+
+**Senior point:** Crash-only design is healthy if restarts are fast and safe. The danger is swallowing errors and returning 200 while data is half-written.
+
+![Animated: Q64. How do you handle uncaught errors in a Node.js process?](images/anim-sec-08-66.svg)
+
+---
+
+## Q65. How do you design pagination for a Node.js API?
+
+**Short answer:** Use cursor pagination for large or changing tables: return `items`, `nextCursor`, and `hasMore`. Use offset pagination only for small, stable admin tables where users need page numbers. Always cap `limit` (for example max 100), and sort by an indexed unique column.
+
+**Easy example:**
+```js
+app.get("/orders", async (req, res) => {
+  const limit = Math.min(Number(req.query.limit) || 20, 100);
+  const cursor = req.query.cursor ? new Date(req.query.cursor) : null;
+
+  const rows = await db.query(
+    `SELECT id, created_at, total FROM orders
+     WHERE ($1::timestamptz IS NULL OR created_at < $1)
+     ORDER BY created_at DESC, id DESC
+     LIMIT $2`,
+    [cursor, limit + 1]
+  );
+
+  const hasMore = rows.length > limit;
+  const page = hasMore ? rows.slice(0, limit) : rows;
+  const nextCursor = hasMore ? page[page.length - 1].created_at.toISOString() : null;
+  res.json({ items: page, nextCursor, hasMore });
+});
+```
+
+**Deep dive:**
+- Offset pagination (`LIMIT 20 OFFSET 10000`) gets slower as the page grows and can skip or repeat rows when data changes.
+- A cursor should encode all sort columns, such as `(created_at, id)`, to break ties.
+- Return a cursor that is opaque to clients, for example base64 of the sort values. Do not let clients pass raw SQL.
+- Add the same filter to the count query, or skip total count when it is expensive; many UIs only need "Load more".
+- Validate `limit` and cursor format. A bad cursor should return 400, not a database error.
+- Add an index that matches the filter and sort order.
+
+**Senior point:** Pagination is part of the API contract. Document the cursor shape, keep it stable across versions, and test the first page, last page, and an empty result.
+
+![Animated: Q65. How do you design pagination for a Node.js API?](images/anim-sec-08-67.svg)
+
+---
+
+## Q66. How do you call external APIs safely from Node.js?
+
+**Short answer:** Set a timeout on every call, limit retries with backoff and jitter, and only retry idempotent requests. Use a circuit breaker for a failing dependency, validate the response, and log latency and status. Never let an external call hang a request handler forever.
+
+**Easy example:**
+```js
+async function fetchWithTimeout(url, options = {}) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 3000);
+  try {
+    const res = await fetch(url, { ...options, signal: controller.signal });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return await res.json();
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function callWithRetry(url, options, attempts = 3) {
+  let lastErr;
+  for (let i = 0; i < attempts; i++) {
+    try {
+      return await fetchWithTimeout(url, options);
+    } catch (err) {
+      lastErr = err;
+      const delay = Math.min(2000, 200 * 2 ** i) + Math.random() * 100;
+      await new Promise((r) => setTimeout(r, delay));
+    }
+  }
+  throw lastErr;
+}
+```
+
+**Deep dive:**
+- `fetch` has no default timeout. Always pass an `AbortSignal`.
+- Retry on network errors, 429, and 5xx, not on 400 or 401. For 429, respect `Retry-After`.
+- The circuit breaker opens after repeated failures, fails fast for a cool-down, then tests one request.
+- Validate the response with Zod or a schema. An upstream change should be a clear error, not `undefined` in your code.
+- Run independent calls in parallel with `Promise.allSettled` and handle partial failure.
+- Log the dependency name, status, latency, and retry count, but never log auth headers.
+
+**Senior point:** Every external dependency is a source of latency and failure. Give it a timeout budget, a fallback or cached value when possible, and an alert when its error rate rises.
+
+![Animated: Q66. How do you call external APIs safely from Node.js?](images/anim-sec-08-68.svg)
+
+---
+
+## Q67. How do you improve the security of a Node.js service?
+
+**Short answer:** Set security headers with Helmet, validate all input, use parameterized queries, run as a non-root user, keep dependencies patched, rate limit auth endpoints, and never put secrets in code. Avoid `eval` and dynamic `require` on user input, and guard against prototype pollution.
+
+**Easy example:**
+```js
+import helmet from "helmet";
+import rateLimit from "express-rate-limit";
+
+app.disable("x-powered-by");
+app.use(helmet());
+app.use(express.json({ limit: "100kb" }));
+app.use("/login", rateLimit({ windowMs: 60_000, limit: 10, standardHeaders: true }));
+
+// Validate input and allow only known fields
+const body = CreateUser.safeParse(req.body);
+if (!body.success) return res.status(400).json({ error: "Invalid input" });
+```
+
+**Deep dive:**
+- Helmet sets headers such as CSP, `X-Content-Type-Options`, and HSTS (when HTTPS is on).
+- Use `npm audit --omit=dev` and a lockfile in CI. Review major upgrades instead of blind `npm audit fix`.
+- Parameterized SQL prevents injection. For MongoDB, reject keys starting with `$` or containing `.` in query objects when they come from users.
+- Prototype pollution: avoid deep merge on raw user objects, and check `Object.prototype.hasOwnProperty.call(obj, key)` before using untrusted keys.
+- Run containers as a non-root user, mount the filesystem read-only when possible, and do not expose the database to the internet.
+- Keep secrets in env or a secret manager, not in source, logs, or error messages.
+- Add `cors` with an allowed-origin list; do not use `*` with credentials.
+
+**Senior point:** Security is layered: input validation, auth checks, least privilege, patched dependencies, and monitoring. One missing layer should not expose the whole service.
+
+![Animated: Q67. How do you improve the security of a Node.js service?](images/anim-sec-08-69.svg)
+
+---
+
 ## Quick revision: top 10 Node.js questions
 
 1. Event loop phases and microtasks

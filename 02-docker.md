@@ -424,6 +424,298 @@ COPY . .
 
 ---
 
+## Extra question 6: How do you build images for both amd64 and arm64?
+
+**Short answer:** Use BuildKit with `docker buildx`. Create a builder, then run `docker buildx build --platform linux/amd64,linux/arm64 -t repo/app:tag --push .`. Buildx sends one manifest list, and Docker pulls the image that matches the host CPU. For local testing use `--load` with one platform.
+
+**Easy example:**
+```bash
+# Create and use a multi-platform builder
+docker buildx create --name multi --use
+docker buildx inspect --bootstrap
+
+# Build and push for two architectures
+docker buildx build \
+  --platform linux/amd64,linux/arm64 \
+  -t ghcr.io/acme/api:1.4.0 \
+  --push .
+
+# Check what the registry serves
+docker buildx imagetools inspect ghcr.io/acme/api:1.4.0
+```
+
+**Deep dive:**
+- Apple Silicon laptops and ARM cloud servers need `linux/arm64`. A `linux/amd64` image runs slower with emulation or not at all.
+- A multi-platform build cannot `--load` into the local daemon; push to a registry or use `--output type=oci`.
+- Some base images or native modules do not support one platform. Test both in CI.
+- Reuse the same Dockerfile; use `ARG TARGETPLATFORM` only when you need platform-specific paths.
+- Cache layers across builds with `--cache-from` and `--cache-to type=registry` in CI.
+- Pin base images by digest when reproducibility matters.
+
+**Senior point:** Publish a manifest list, not separate tags per CPU. Then the same deployment manifest works on both x86 and ARM nodes.
+
+![Animated: Extra question 6: How do you build images for both amd64 and arm64?](images/anim-sec-02-27.svg)
+
+---
+
+## Extra question 7: How does Docker networking work between containers?
+
+**Short answer:** On a user-defined bridge network, containers reach each other by service or container name through Docker's embedded DNS. The default bridge does not give DNS names between containers; use a user-defined network instead. `host` shares the host network, `none` has no network, and `-p` publishes a port to the host.
+
+**Easy example:**
+```yaml
+services:
+  api:
+    build: .
+    environment:
+      DATABASE_URL: postgres://app:secret@db:5432/app   # "db" is the Compose service name
+    depends_on:
+      db:
+        condition: service_healthy
+  db:
+    image: postgres:16-alpine
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U app"]
+      interval: 5s
+      retries: 10
+```
+```bash
+# Manual user-defined network with DNS names
+docker network create appnet
+docker run -d --name redis --network appnet redis:7
+docker run --rm --network appnet redis redis-cli -h redis ping
+```
+
+**Deep dive:**
+- Containers on the same user-defined bridge network are isolated from other networks. That is better than putting everything on the default bridge.
+- Inside a container, `localhost` means the container itself, not the host or another service. Use service names.
+- Port publishing is only for traffic from outside: `-p 8080:80` maps host 8080 to container 80. Containers on the same network do not need it.
+- Compose creates a network per project. Service names are DNS names, and scaled replicas can resolve to multiple IPs.
+- `network_mode: host` removes isolation; use it only for tools that need raw host networking.
+- In Kubernetes, this maps to Pod IPs, Services, and DNS (`service.namespace.svc.cluster.local`).
+
+**Senior point:** If two containers should talk, put them on the same user-defined network and use names. Do not use `links`, and do not hard-code container IPs.
+
+![Animated: Extra question 7: How does Docker networking work between containers?](images/anim-sec-02-20.svg)
+
+---
+
+## Extra question 8: How do you back up and restore data from Docker volumes?
+
+**Short answer:** Mount the volume and a backup folder into a temporary container, then `tar` the volume contents to the backup folder. For databases, use the database's own dump tool (`pg_dump`, `mysqldump`) instead of copying live files. Test a restore, not only a backup.
+
+**Easy example:**
+```bash
+# PostgreSQL logical backup
+docker compose exec -T db pg_dump -U app app > backup-$(date +%F).sql
+
+# Volume archive using a helper container
+docker run --rm \
+  -v app_uploads:/data:ro \
+  -v "$PWD":/backup \
+  alpine tar czf /backup/uploads-$(date +%F).tar.gz -C /data .
+
+# Restore the archive into a new volume
+docker run --rm -v app_uploads_new:/data -v "$PWD":/backup alpine \
+  sh -c 'tar xzf /backup/uploads-2026-12-18.tar.gz -C /data'
+```
+
+**Deep dive:**
+- `:ro` protects the source volume during backup. Check the tar archive with `tar tzf` before deleting anything.
+- For databases, dump with a consistent method and stop writes if needed. A file copy of a running database can be corrupt.
+- Named volumes live under `/var/lib/docker/volumes` and should be managed through Docker, not by manual path edits.
+- Keep at least one backup off the host and encrypt it if it has personal data.
+- After restore, start the service and check a real row or file, not just that the container is running.
+- Document the restore command. A backup nobody knows how to restore is not a backup.
+
+**Senior point:** Backups need owners, retention, and a restore test. Automate the backup and alert when the archive is missing or too small.
+
+![Animated: Extra question 8: How do you back up and restore data from Docker volumes?](images/anim-sec-02-21.svg)
+
+---
+
+## Extra question 9: How do health checks and restart policies work in Docker and Compose?
+
+**Short answer:** A `HEALTHCHECK` runs a command inside the container and marks it `healthy` or `unhealthy`. Compose `depends_on` with `condition: service_healthy` waits for that state. Restart policies (`unless-stopped`, `on-failure`) let Docker restart a dead container, but they do not fix an unhealthy app by themselves.
+
+**Easy example:**
+```dockerfile
+HEALTHCHECK --interval=10s --timeout=3s --start-period=20s --retries=3 \
+  CMD wget -qO- http://127.0.0.1:3000/health || exit 1
+```
+```yaml
+services:
+  api:
+    image: myapi:1.0
+    restart: unless-stopped
+  worker:
+    image: myworker:1.0
+    restart: on-failure:5
+```
+
+**Deep dive:**
+- `start-period` gives the app time to boot before failures count. Without it, a slow start can mark a good container unhealthy.
+- The health check should test the app's real dependency, not only that the port is open. Keep it cheap and fast.
+- Check state with `docker inspect --format '{{.State.Health.Status}}' <container>` or `docker ps`.
+- `restart: unless-stopped` starts on boot unless you manually stopped it. `on-failure:5` retries a failed exit up to five times.
+- A restart loop hides the cause. Check `docker logs` and exit code before letting it loop forever.
+- In Compose, `depends_on` with health condition only waits at startup; it does not restart a dependency later. In Kubernetes, probes handle that.
+
+**Senior point:** Health checks are for routing and visibility, restart policies are for recovery. A container that is alive but cannot serve traffic should be restarted or removed from the pool.
+
+![Animated: Extra question 9: How do health checks and restart policies work in Docker and Compose?](images/anim-sec-02-22.svg)
+
+---
+
+## Extra question 10: How do you handle Docker logs without filling the disk?
+
+**Short answer:** Docker captures stdout and stderr. Configure log rotation with `--log-opt max-size` and `max-file`, or set `log-driver` and options in `/etc/docker/daemon.json`. Send logs to stdout in your app, and do not write log files inside the container. Never log secrets or personal data.
+
+**Easy example:**
+```json
+{
+  "log-driver": "json-file",
+  "log-opts": { "max-size": "10m", "max-file": "3" }
+}
+```
+```bash
+docker run -d \
+  --log-driver json-file \
+  --log-opt max-size=10m --log-opt max-file=3 \
+  myapi:1.0
+
+docker logs -f --tail 100 myapi
+docker logs --since 10m --timestamps myapi
+```
+
+**Deep dive:**
+- The default `json-file` driver has no size limit unless you set it. Logs can fill `/var/lib/docker` on a busy host.
+- Write structured JSON logs to stdout/stderr. Do not write to files inside the container; those files vanish on recreate and are hard to collect.
+- On a platform, use the node's log collector (Fluent Bit, Vector) to ship logs to Loki, Elasticsearch, or CloudWatch.
+- Set log rotation in `daemon.json` for all new containers, and in Compose `logging:` for specific services.
+- `docker logs` reads only stdout/stderr of the container, not files the app writes elsewhere.
+- If a container is removed, its json-file logs are deleted. Ship important logs first.
+
+**Senior point:** Logs are operational data with cost and privacy. Set retention and size limits, centralize them, and redact secrets at the source.
+
+![Animated: Extra question 10: How do you handle Docker logs without filling the disk?](images/anim-sec-02-23.svg)
+
+---
+
+## Extra question 11: How do you harden a Docker container?
+
+**Short answer:** Run as a non-root user, use a minimal read-only base image, drop Linux capabilities, set `no-new-privileges`, use a read-only root filesystem with tmpfs for writable paths, limit resources, and scan images for vulnerabilities. Do not mount the Docker socket into app containers.
+
+**Easy example:**
+```dockerfile
+FROM node:22-alpine
+RUN addgroup -S app && adduser -S app -G app
+USER app
+WORKDIR /app
+COPY --chown=app:app package*.json ./
+RUN npm ci --omit=dev
+COPY --chown=app:app . .
+EXPOSE 3000
+CMD ["node", "server.js"]
+```
+```bash
+docker run --rm \
+  --read-only --tmpfs /tmp \
+  --cap-drop=ALL --security-opt=no-new-privileges \
+  --memory=256m --cpus=1 --pids-limit=100 \
+  myapi:1.0
+```
+
+**Deep dive:**
+- A `USER` line in the Dockerfile is the simplest and most important step. Verify with `docker exec <c> id`.
+- `--read-only` stops an attacker from writing to the image filesystem. Mount tmpfs or a volume for the few paths that need writes.
+- `--cap-drop=ALL` removes extra kernel powers. Add back only what the app needs.
+- Scan images in CI (Trivy, Grype, Docker Scout) and fail on critical issues. Rebuild base images regularly for patches.
+- Never mount `/var/run/docker.sock` into a public-facing container; that is root on the host.
+- Use secrets, not build args or env files committed to the repo.
+
+**Senior point:** Container isolation is not a security boundary by itself. Run with least privilege and patch the image like any server.
+
+![Animated: Extra question 11: How do you harden a Docker container?](images/anim-sec-02-24.svg)
+
+---
+
+## Extra question 12: When should you use Docker Compose, and when Kubernetes?
+
+**Short answer:** Use Compose for local development, small single-host deployments, tests, and CI services. Use Kubernetes when you need multi-node scheduling, self-healing, rolling deploys, autoscaling, and a platform many teams share. Do not run Compose as a fake production orchestrator for a large system.
+
+**Easy example:**
+```yaml
+# compose.yaml with a base file and a prod override
+services:
+  api:
+    image: ghcr.io/acme/api:${TAG:-latest}
+    deploy:
+      resources:
+        limits: { memory: 512M }
+
+# docker compose -f compose.yaml -f compose.prod.yaml up -d
+```
+
+**Deep dive:**
+- Compose is one host and one Docker daemon. If that host dies, everything dies. Good for dev, bad for high availability.
+- Compose profiles (`profiles: ["debug"]`) let you start optional services only when needed.
+- Override files keep dev settings (bind mounts, hot reload) out of production images.
+- Compose has `restart:` and health checks but no scheduler, node failover, or built-in autoscaler.
+- For a small product on one server, Compose plus a reverse proxy is a valid simple deployment.
+- Kubernetes costs more to learn and operate. Choose it when you need its features or your platform team already runs it.
+
+**Senior point:** Start with the simplest orchestrator that meets your availability target. Moving from Compose to Kubernetes later is easier if the app is already stateless and config-driven.
+
+![Animated: Extra question 12: When should you use Docker Compose, and when Kubernetes?](images/anim-sec-02-25.svg)
+
+---
+
+## Extra question 13: How do you speed up and cache Docker builds in CI?
+
+**Short answer:** Order Dockerfile layers from least to most frequently changing, use a `.dockerignore`, use multi-stage builds, and share the BuildKit cache between CI runs with `--cache-from` and `--cache-to`. Pin base images and avoid copying the whole repo before installing dependencies.
+
+**Easy example:**
+```dockerfile
+# Dependencies change rarely; source changes often
+FROM node:22-alpine AS deps
+WORKDIR /app
+COPY package*.json ./
+RUN --mount=type=cache,target=/root/.npm npm ci
+
+FROM node:22-alpine AS build
+WORKDIR /app
+COPY --from=deps /app/node_modules ./node_modules
+COPY . .
+RUN npm run build
+
+FROM node:22-alpine
+WORKDIR /app
+COPY --from=build /app/dist ./dist
+USER node
+CMD ["node", "dist/server.js"]
+```
+```bash
+docker buildx build \
+  --cache-from type=registry,ref=ghcr.io/acme/api:buildcache \
+  --cache-to type=registry,ref=ghcr.io/acme/api:buildcache,mode=max \
+  -t ghcr.io/acme/api:$GIT_SHA --push .
+```
+
+**Deep dive:**
+- A `COPY . .` before `npm ci` invalidates the dependency layer on every source change. Copy manifests first.
+- `.dockerignore` should exclude `.git`, `node_modules`, build output, test data, and secrets.
+- BuildKit cache mounts persist package manager caches between builds on the same builder; registry cache shares them across CI runners.
+- Multi-stage builds keep the final image small and free of compilers and dev dependencies.
+- Tag images with the commit SHA, not only `latest`. Keep base images pinned with a version or digest.
+- Run dependency install and unit tests in parallel jobs when possible, then build the image once.
+
+**Senior point:** A two-minute build that reuses cache beats a thirty-minute build with manual cleanup. Measure build time and cache hit rate like any other pipeline metric.
+
+![Animated: Extra question 13: How do you speed up and cache Docker builds in CI?](images/anim-sec-02-26.svg)
+
+---
+
 ## Scenario questions
 
 **S1. "A container gets OOMKilled in production. What do you do?"**

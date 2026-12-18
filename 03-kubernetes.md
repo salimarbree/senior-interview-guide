@@ -542,6 +542,331 @@ kubectl replace -f deploy.yaml    # full replace
 
 ---
 
+## Extra question 6: How do ConfigMaps and Secrets work, and how do you update config without a restart?
+
+**Short answer:** ConfigMaps hold non-secret config and Secrets hold sensitive data. Mount them as env vars (`envFrom`) or as files in a volume. Env vars are fixed at pod start; mounted files update in place after a short delay. For a safe reload, use a checksum annotation, a sidecar reloader, or a rolling restart on change.
+
+**Easy example:**
+```yaml
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: api-config
+data:
+  LOG_LEVEL: info
+  APP_MODE: production
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api
+spec:
+  template:
+    metadata:
+      annotations:
+        checksum/config: "${CONFIG_SHA}"
+    spec:
+      containers:
+        - name: api
+          image: ghcr.io/acme/api:1.0
+          envFrom:
+            - configMapRef: { name: api-config }
+            - secretRef: { name: api-secrets }
+          volumeMounts:
+            - name: config-files
+              mountPath: /etc/api
+      volumes:
+        - name: config-files
+          configMap:
+            name: api-config
+```
+
+**Deep dive:**
+- Secrets are base64-encoded, not encrypted by default. Enable encryption at rest in etcd and use RBAC so only the namespace's workloads can read them. For real secrets, use External Secrets or a CSI secret store.
+- Changing a ConfigMap or Secret does not restart pods. Update the Deployment annotation (for example a hash of the ConfigMap) to trigger a rolling update.
+- A mounted file updates eventually, but the app must watch and re-read it. Many apps read config only at startup.
+- Set `immutable: true` on a ConfigMap/Secret you never change, to avoid accidental edits and reduce API server load.
+- Do not put large files in ConfigMaps (1 MB limit). Use a volume or object storage.
+- Prefix env var names with the app name when using `envFrom`, to avoid collisions.
+
+**Senior point:** Config changes are deployments. Treat them with the same review, rollout, and rollback as code changes.
+
+![Animated: Extra question 6: How do ConfigMaps and Secrets work, and how do you update config without](images/anim-sec-03-37.svg)
+
+---
+
+## Extra question 7: How do liveness, readiness, and startup probes differ?
+
+**Short answer:** A startup probe gates the other probes while the app boots. A readiness probe decides whether the pod receives traffic. A liveness probe restarts the container when it is stuck. A failed readiness removes the pod from Service endpoints without a restart; a failed liveness kills and recreates the container.
+
+**Easy example:**
+```yaml
+containers:
+  - name: api
+    image: ghcr.io/acme/api:1.0
+    ports: [{ containerPort: 3000 }]
+    startupProbe:
+      httpGet: { path: /health, port: 3000 }
+      failureThreshold: 30
+      periodSeconds: 2
+    readinessProbe:
+      httpGet: { path: /ready, port: 3000 }
+      periodSeconds: 5
+      failureThreshold: 3
+    livenessProbe:
+      httpGet: { path: /health, port: 3000 }
+      periodSeconds: 10
+      failureThreshold: 3
+```
+
+**Deep dive:**
+- Readiness should check dependencies the app needs to serve traffic (DB ping, cache). Liveness should only check that the process itself is healthy, not the DB; otherwise a DB outage restarts every pod at once.
+- A startup probe replaces a long `initialDelaySeconds` for slow-booting apps. While it runs, liveness and readiness are disabled.
+- Keep thresholds and timeouts realistic. Too aggressive probes cause restart loops under load.
+- Add `terminationGracePeriodSeconds` and handle `SIGTERM`; readiness must fail first so the load balancer stops sending traffic.
+- Use a separate port for probes when possible, so probe traffic does not hit a rate limiter or auth middleware.
+- Check probe failures with `kubectl describe pod` events.
+
+**Senior point:** Readiness protects users from a pod that cannot serve; liveness protects the cluster from a hanging process. Mixing them causes outages that look like random restarts.
+
+![Animated: Extra question 7: How do liveness, readiness, and startup probes differ?](images/anim-sec-03-30.svg)
+
+---
+
+## Extra question 8: What are requests, limits, and QoS classes?
+
+**Short answer:** Requests reserve resources for scheduling; limits cap what a container may use at runtime. If a container exceeds its memory limit it is killed (`OOMKilled`); if it exceeds CPU limit it is throttled. QoS classes are Guaranteed (requests equal limits), Burstable (some set), and BestEffort (none set).
+
+**Easy example:**
+```yaml
+resources:
+  requests:
+    cpu: "250m"
+    memory: "256Mi"
+  limits:
+    cpu: "1"
+    memory: "512Mi"
+```
+
+**Deep dive:**
+- The scheduler places a pod on a node only if the node has the requested CPU and memory. Requests matter for stability more than limits.
+- No memory limit means the container can consume the node and cause OOM for neighbors. Set memory limits for every workload.
+- No CPU limit can cause noisy neighbors, but CPU limits also add throttling. A common pattern is requests set and no CPU limit, or a generous CPU limit.
+- `OOMKilled` shows in `kubectl describe pod` and the container restart count. Check the memory profile and heap, then raise the limit or fix the leak.
+- `LimitRange` sets default requests and limits in a namespace. `ResourceQuota` caps total namespace usage.
+- For Guaranteed QoS (all containers set requests equal to limits), use it only for latency-critical pods; it reserves capacity and can reduce bin-packing.
+
+**Senior point:** Measure real usage before choosing limits. Start with requests based on p95 usage, set memory limits with headroom, and review after load tests.
+
+![Animated: Extra question 8: What are requests, limits, and QoS classes?](images/anim-sec-03-31.svg)
+
+---
+
+## Extra question 9: How does HorizontalPodAutoscaler (HPA) work?
+
+**Short answer:** HPA changes the `replicas` count of a Deployment based on metrics, by default CPU. It needs `metrics-server` (or a metrics adapter), and the pods must have CPU requests for CPU-based scaling. Set `minReplicas`, `maxReplicas`, and a target utilization, and make sure the app scales horizontally (stateless).
+
+**Easy example:**
+```yaml
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: api
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: api
+  minReplicas: 2
+  maxReplicas: 10
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70
+```
+
+**Deep dive:**
+- HPA runs a control loop and periodically scales up if the average metric is above target. Scale-down is slower by default to avoid flapping; check `behavior.scaleDown.stabilizationWindowSeconds`.
+- CPU utilization is a percentage of the request. A pod with no CPU request cannot be scaled by CPU utilization.
+- For custom metrics (queue length, requests per second), use Prometheus Adapter or KEDA.
+- Scaling up does not help if the database is the bottleneck. Add a connection pool limit and a DB plan.
+- Add a `PodDisruptionBudget` and cluster autoscaling so new pods have nodes to land on. HPA only changes replicas; the Cluster Autoscaler adds nodes.
+- A fast startup and a readiness probe matter: slow-booting pods will not help during a traffic spike.
+
+**Senior point:** Autoscaling needs headroom and the right metric. CPU is a proxy, not the user goal; for request-driven workloads, queue length or RPS often scales better.
+
+![Animated: Extra question 9: How does HorizontalPodAutoscaler (HPA) work?](images/anim-sec-03-32.svg)
+
+---
+
+## Extra question 10: How do Jobs and CronJobs work?
+
+**Short answer:** A Job runs pods until a task completes successfully. A CronJob creates Jobs on a schedule. `completions` and `parallelism` control how many pods run, `backoffLimit` limits retries, `activeDeadlineSeconds` sets a time limit, and `concurrencyPolicy` stops overlapping runs.
+
+**Easy example:**
+```yaml
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: nightly-report
+spec:
+  schedule: "30 2 * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 1800
+      template:
+        spec:
+          restartPolicy: OnFailure
+          containers:
+            - name: report
+              image: ghcr.io/acme/report:1.0
+```
+
+**Deep dive:**
+- Jobs should be idempotent: a retry can run the task again. Use a unique key or check whether the work is done.
+- Set `restartPolicy: Never` or `OnFailure`; Jobs do not allow `Always`.
+- `backoffLimit` counts retries; adjust it for flaky external APIs. `activeDeadlineSeconds` stops a stuck job.
+- `concurrencyPolicy: Forbid` is essential for hourly jobs that may take longer than the interval.
+- Use a `CronJob` only for cluster-native tasks. For reliable scheduling with retries and UI, an external scheduler or queue may fit better.
+- The CronJob timezone uses the controller manager's timezone unless you set `timeZone` (newer Kubernetes).
+
+**Senior point:** Scheduled jobs fail silently if nobody watches them. Alert on failed Jobs, and keep Job history long enough to debug.
+
+![Animated: Extra question 10: How do Jobs and CronJobs work?](images/anim-sec-03-33.svg)
+
+---
+
+## Extra question 11: When do you use a StatefulSet instead of a Deployment?
+
+**Short answer:** Use a StatefulSet when pods need stable network names, stable storage per replica, and ordered start/stop. It gives each pod a fixed name (`app-0`, `app-1`) and its own PersistentVolumeClaim. Use Deployments for stateless apps and for databases only when you accept the operational cost or use an operator.
+
+**Easy example:**
+```yaml
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgres
+spec:
+  serviceName: postgres
+  replicas: 3
+  selector:
+    matchLabels: { app: postgres }
+  template:
+    metadata:
+      labels: { app: postgres }
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:16
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+  volumeClaimTemplates:
+    - metadata: { name: data }
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources: { requests: { storage: 50Gi } }
+```
+
+**Deep dive:**
+- A headless Service (`clusterIP: None`) gives each pod a stable DNS name: `postgres-0.postgres.default.svc.cluster.local`.
+- PVCs created from `volumeClaimTemplates` stay when a pod is deleted; deleting the StatefulSet does not delete PVCs by default. Clean them up explicitly.
+- StatefulSets start pods in order and wait for readiness. That affects boot time and failure recovery.
+- Running a database in Kubernetes requires backups, failover, upgrades, and storage expertise. A managed database is often cheaper than a self-run one.
+- Pods in a StatefulSet still need application-level replication and leader election for databases such as PostgreSQL or Kafka.
+- For stateless web apps, Deployments with a shared external DB are simpler and scale better.
+
+**Senior point:** StatefulSet gives identity and storage, not a high-availability database. Know who handles replication, failover, and backups before you deploy state on Kubernetes.
+
+![Animated: Extra question 11: When do you use a StatefulSet instead of a Deployment?](images/anim-sec-03-34.svg)
+
+---
+
+## Extra question 12: How do NetworkPolicies work?
+
+**Short answer:** A NetworkPolicy controls which pods may talk to a pod (ingress) and where a pod may connect (egress), based on labels, namespaces, and ports. Policies are additive; once a pod is selected for ingress, only allowed traffic is accepted. Your CNI plugin must support policies (Calico, Cilium, and most managed CNIs do).
+
+**Easy example:**
+```yaml
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: api-allow
+spec:
+  podSelector:
+    matchLabels: { app: api }
+  policyTypes: ["Ingress", "Egress"]
+  ingress:
+    - from:
+        - podSelector: { matchLabels: { app: web } }
+          namespaceSelector: { matchLabels: { team: frontend } }
+      ports:
+        - protocol: TCP
+          port: 3000
+  egress:
+    - to:
+        - podSelector: { matchLabels: { app: db } }
+      ports:
+        - protocol: TCP
+          port: 5432
+    - to:
+        - namespaceSelector: {}   # DNS
+      ports:
+        - protocol: UDP
+          port: 53
+```
+
+**Deep dive:**
+- Start with default deny in a namespace, then allow DNS and the exact app flows. Without a DNS egress rule, many apps break.
+- A policy with `policyTypes: ["Ingress"]` and no `ingress` rules denies all ingress to selected pods.
+- Policies are namespaced. Use namespace selectors for cross-namespace rules, and label namespaces consistently.
+- Check CNI support with a test: try a denied call and confirm it times out. Then test the allowed path.
+- NetworkPolicy works at L3/L4, not HTTP. For L7 rules (paths, methods), use a service mesh such as Istio or Cilium network policy.
+- Do not rely on NetworkPolicy for encryption; use mTLS or TLS for sensitive traffic.
+
+**Senior point:** Default-deny plus explicit allow rules is how you reduce blast radius. Test the policy after every change so you do not break DNS or health checks.
+
+![Animated: Extra question 12: How do NetworkPolicies work?](images/anim-sec-03-35.svg)
+
+---
+
+## Extra question 13: How do you debug a pod that is Pending, CrashLoopBackOff, or ImagePullBackOff?
+
+**Short answer:** Read events first with `kubectl describe pod` (or `kubectl get events --sort-by=.lastTimestamp`). For Pending, check scheduling and resources. For ImagePullBackOff, check the image name, registry auth, and network. For CrashLoopBackOff, check `kubectl logs --previous` and exit codes. Use `kubectl get pod -o wide` to see the node.
+
+**Easy example:**
+```bash
+kubectl get pods -o wide
+kubectl describe pod api-7d9c8b7f4-x2z9q | tail -40
+kubectl logs api-7d9c8b7f4-x2z9q
+kubectl logs api-7d9c8b7f4-x2z9q --previous
+kubectl get events --sort-by=.lastTimestamp | tail -20
+kubectl exec -it api-7d9c8b7f4-x2z9q -- sh
+kubectl debug -it api-7d9c8b7f4-x2z9q --image=busybox --target=api
+```
+
+**Deep dive:**
+- Pending: insufficient CPU/memory, unsatisfiable node selector or affinity, taints, an unbound PVC, or too many pods per node.
+- ImagePullBackOff: typo in image name or tag, private registry needs an `imagePullSecret`, or the node cannot reach the registry.
+- CrashLoopBackOff: the app exits at startup. Check `--previous` logs and exit code: 1 is app error, 137 is OOMKilled or SIGKILL, 143 is SIGTERM.
+- Exit code 137 from OOM usually means the memory limit is too low or there is a leak. Compare usage during startup.
+- Config errors (missing env var, bad ConfigMap mount) also show as crashes; read the first lines of logs, not only the last.
+- Use an ephemeral debug container when the image has no shell (`distroless`). Do not install tools into production images just for debugging.
+- Readiness failures show as not-ready pods with services returning 503; check probe path and port.
+
+**Senior point:** Events and previous logs tell the story faster than guesses. Fix the cause, not the symptom; do not keep deleting pods that will fail again.
+
+![Animated: Extra question 13: How do you debug a pod that is Pending, CrashLoopBackOff, or ImagePullB](images/anim-sec-03-36.svg)
+
+---
+
 ## Scenario questions
 
 **S1. "A Deployment is stuck at 2/3 replicas. How do you find out why?"**

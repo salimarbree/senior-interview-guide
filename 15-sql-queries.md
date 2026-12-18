@@ -479,6 +479,313 @@ GROUP BY customer_id;
 
 ---
 
+## Q17. What do INNER, LEFT, RIGHT, FULL, and CROSS JOIN return?
+
+**Short answer:** `INNER JOIN` returns only matching row pairs. `LEFT JOIN` keeps all rows from the left table and fills right-side columns with `NULL` when there is no match. `RIGHT JOIN` is the mirror of LEFT. `FULL OUTER JOIN` keeps unmatched rows from both sides. `CROSS JOIN` returns every pair (the Cartesian product).
+
+**Easy example:**
+```sql
+-- All users, with orders when they exist (users without orders get NULL)
+SELECT u.id, u.email, o.id AS order_id, o.total
+FROM users u
+LEFT JOIN orders o ON o.user_id = u.id
+ORDER BY u.id;
+
+-- Find users with no orders (anti-join with LEFT JOIN)
+SELECT u.id, u.email
+FROM users u
+LEFT JOIN orders o ON o.user_id = u.id
+WHERE o.id IS NULL;
+
+-- Small table cross join for a calendar or matrix
+SELECT d.day, s.store_id
+FROM days d CROSS JOIN stores s;
+```
+
+**Deep dive:**
+- Put the filter on the preserved table in `WHERE`, and the filter on the optional table in the `ON` clause. `WHERE o.status = 'paid'` after a LEFT JOIN turns it into an INNER JOIN and drops users without orders.
+- A condition on the right table in `ON` keeps unmatched left rows: `LEFT JOIN orders o ON o.user_id = u.id AND o.status = 'paid'`.
+- `RIGHT JOIN` is rare; most teams rewrite it as LEFT JOIN with tables swapped for readability.
+- CROSS JOIN on two large tables is dangerous. Always add a filter or use it only with tiny sets.
+- Join on indexed keys. A join on a computed column or type mismatch (text vs int) can prevent index use.
+- When joining many-to-many tables, a join multiplies rows. Use `COUNT(DISTINCT ...)` or aggregate in a subquery first to avoid double counting.
+
+**Senior point:** Start from the table whose rows must be preserved, then choose the join direction. Most join bugs are wrong direction or a filter in the wrong clause.
+
+![Animated: Q17. What do INNER, LEFT, RIGHT, FULL, and CROSS JOIN return?](images/anim-sec-15-27.svg)
+
+---
+
+## Q18. How do you find rows that are missing in another table?
+
+**Short answer:** Use an anti-join: `NOT EXISTS` with a correlated subquery, or `LEFT JOIN ... WHERE right.id IS NULL`. Avoid `NOT IN` when the subquery column can be `NULL`, because `NULL` makes the whole condition unknown and returns no rows.
+
+**Easy example:**
+```sql
+-- Users with no paid order - NOT EXISTS is the safest form
+SELECT u.id, u.email
+FROM users u
+WHERE NOT EXISTS (
+  SELECT 1 FROM orders o
+  WHERE o.user_id = u.id AND o.status = 'paid'
+);
+
+-- Same logic with LEFT JOIN
+SELECT u.id, u.email
+FROM users u
+LEFT JOIN orders o ON o.user_id = u.id AND o.status = 'paid'
+WHERE o.id IS NULL;
+
+-- Orphan rows: orders that point to a missing user
+SELECT o.id
+FROM orders o
+WHERE NOT EXISTS (SELECT 1 FROM users u WHERE u.id = o.user_id);
+```
+
+**Deep dive:**
+- `NOT IN (SELECT user_id FROM orders)` returns zero rows if any `user_id` is `NULL`. Use `NOT EXISTS` or add `WHERE user_id IS NOT NULL`.
+- `NOT EXISTS` handles `NULL` correctly and usually stops at the first match, so it can be fast with an index on the join column.
+- For orphan checks, a foreign key constraint prevents new orphans, but old data can still have them. Run the check before adding the constraint.
+- Compare both sides with an `EXCEPT` query when you want a set difference across many columns: `SELECT id FROM a EXCEPT SELECT id FROM b`.
+- Check the row count and add a `LIMIT 10` sample first on production.
+- `LEFT JOIN` can produce duplicate left rows if the right table has several matches. `NOT EXISTS` avoids that problem.
+
+**Senior point:** Prefer `NOT EXISTS` by default for anti-joins. It reads clearly, handles `NULL`, and does not multiply rows.
+
+![Animated: Q18. How do you find rows that are missing in another table?](images/anim-sec-15-20.svg)
+
+---
+
+## Q19. How do you use window frames and LAG/LEAD for reports?
+
+**Short answer:** `LAG` reads a previous row and `LEAD` reads a next row in the same result window. Add `ORDER BY` inside `OVER`. A frame clause such as `ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW` computes running totals. Always define tie-breakers in `ORDER BY` so results are stable.
+
+**Easy example:**
+```sql
+-- Daily revenue, running total, and change from the previous day
+SELECT day,
+       revenue,
+       SUM(revenue) OVER (ORDER BY day) AS running_total,
+       revenue - LAG(revenue) OVER (ORDER BY day) AS change_from_prev_day
+FROM daily_sales
+ORDER BY day;
+
+-- 7-day moving average (include today and the 6 days before)
+SELECT day,
+       AVG(revenue) OVER (
+         ORDER BY day
+         ROWS BETWEEN 6 PRECEDING AND CURRENT ROW
+       ) AS avg_7d
+FROM daily_sales;
+
+-- Latest order per user with a tie-breaker
+SELECT *
+FROM (
+  SELECT o.*,
+         ROW_NUMBER() OVER (PARTITION BY user_id ORDER BY created_at DESC, id DESC) AS rn
+  FROM orders o
+) t
+WHERE rn = 1;
+```
+
+**Deep dive:**
+- `PARTITION BY` restarts the window for each group. `ORDER BY` defines row order inside the window.
+- Without a frame clause, the default frame for aggregate windows with `ORDER BY` is `RANGE BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW`. Ties can be included together; `ROWS` counts physical rows.
+- `LAG(col, 1, 0)` returns `0` when there is no previous row. The default is `NULL`.
+- `ROW_NUMBER` always gives a unique number. `RANK` leaves gaps after ties, and `DENSE_RANK` does not.
+- Window functions run after `WHERE` and `GROUP BY`. You cannot filter on a window result in `WHERE`; use a CTE or subquery and filter outside.
+- For large tables, filter by date range before the window where possible.
+
+**Senior point:** Reports must be reproducible. Define the date grain, time zone, and tie-breaker in the query, and test month boundaries and days with no sales.
+
+![Animated: Q19. How do you use window frames and LAG/LEAD for reports?](images/anim-sec-15-21.svg)
+
+---
+
+## Q20. What are transactions and isolation levels, and what anomalies do they prevent?
+
+**Short answer:** A transaction groups statements into one all-or-nothing unit with `BEGIN`, `COMMIT`, and `ROLLBACK`. Isolation levels decide what other transactions may see before commit. `READ COMMITTED` is the common default and prevents dirty reads. `REPEATABLE READ` prevents non-repeatable reads. `SERIALIZABLE` prevents phantoms and behaves as if transactions ran one by one.
+
+**Easy example:**
+```sql
+BEGIN;
+
+UPDATE accounts
+SET balance = balance - 100
+WHERE id = 1 AND balance >= 100;
+-- check that exactly 1 row was updated before continuing
+
+UPDATE accounts
+SET balance = balance + 100
+WHERE id = 2;
+
+INSERT INTO transfers (from_id, to_id, amount)
+VALUES (1, 2, 100);
+
+COMMIT;
+-- On any error: ROLLBACK;
+```
+
+**Deep dive:**
+- Dirty read: seeing uncommitted data from another transaction. Prevented by `READ COMMITTED`.
+- Non-repeatable read: reading the same row twice gets different values. Prevented by `REPEATABLE READ` (snapshot isolation in PostgreSQL).
+- Phantom read: the same range query returns new rows after another transaction inserts them. Prevented by `SERIALIZABLE` or range locking.
+- Lost update: two transactions read and overwrite the same value. Fix with `SELECT ... FOR UPDATE`, an atomic update (`balance = balance - 100`), or a version column.
+- With `SERIALIZABLE`, be ready to retry transactions on serialization failure. Keep transactions short and do not call external services inside them.
+- Set a lock timeout and statement timeout so a stuck transaction does not block others forever.
+
+**Senior point:** Pick the lowest isolation level that is correct for the job. Then protect critical invariants with constraints and atomic updates, not only with application checks.
+
+![Animated: Q20. What are transactions and isolation levels, and what anomalies do they prevent?](images/anim-sec-15-22.svg)
+
+---
+
+## Q21. How do you optimize a slow SQL query step by step?
+
+**Short answer:** Reproduce the slow query with `EXPLAIN ANALYZE`, look for sequential scans on large tables, wrong row estimates, nested loops over many rows, and sorts that spill to disk. Fix the cause: add or fix an index, make predicates sargable, remove `SELECT *`, rewrite the query, or update statistics.
+
+**Easy example:**
+```sql
+-- 1. Measure the real plan and timing (PostgreSQL)
+EXPLAIN (ANALYZE, BUFFERS)
+SELECT o.id, o.total
+FROM orders o
+WHERE o.user_id = 42
+  AND o.created_at >= '2026-12-01'
+ORDER BY o.created_at DESC
+LIMIT 20;
+
+-- 2. Add an index that matches the filter and order
+CREATE INDEX CONCURRENTLY idx_orders_user_created
+  ON orders (user_id, created_at DESC);
+
+-- 3. Compare with the old plan and check buffers / rows removed by filter
+```
+
+**Deep dive:**
+- Sargable means the index column is not wrapped in a function: `WHERE created_at >= '2026-12-01'` can use an index; `WHERE DATE(created_at) = '2026-12-01'` usually cannot.
+- A leading wildcard `LIKE '%foo'` cannot use a normal B-tree index. Use full-text or trigram indexes for that.
+- Check the estimated rows vs actual rows in `EXPLAIN ANALYZE`. A big difference means stale statistics or a bad correlation; run `ANALYZE`.
+- `SELECT *` reads and sends extra columns, which can prevent an index-only scan and waste network.
+- `OFFSET` on deep pages is slow. Use keyset pagination (`WHERE id < :last_id ORDER BY id DESC LIMIT 20`).
+- `OR` across different columns often prevents index use; use `UNION ALL` or a composite index when needed.
+- For joins, check that join keys have matching types and indexes.
+- Use `pg_stat_statements` or `pg_stat_activity` to find queries that take the most total time.
+
+**Senior point:** Do not guess. Measure the plan before and after every change, test with production-size data, and check that the new index does not slow down writes more than it helps reads.
+
+![Animated: Q21. How do you optimize a slow SQL query step by step?](images/anim-sec-15-23.svg)
+
+---
+
+## Q22. How do you design good indexes without hurting writes?
+
+**Short answer:** Index the columns used in `WHERE`, `JOIN`, `ORDER BY`, and `GROUP BY`. For composite indexes, put equality columns first and the range/sort column last. Unique indexes enforce business rules. Partial indexes cover a common subset. Every index adds write cost, so remove unused ones.
+
+**Easy example:**
+```sql
+-- Query: WHERE tenant_id = ? AND status = ? ORDER BY created_at DESC
+CREATE INDEX idx_orders_tenant_status_created
+  ON orders (tenant_id, status, created_at DESC);
+
+-- Unique constraint: one active email per user table
+CREATE UNIQUE INDEX idx_users_email_lower
+  ON users (lower(email));
+
+-- Partial index for a hot subset only
+CREATE INDEX idx_orders_pending
+  ON orders (created_at)
+  WHERE status = 'pending';
+
+-- Find unused indexes (PostgreSQL)
+SELECT relname, indexrelname, idx_scan
+FROM pg_stat_user_indexes
+ORDER BY idx_scan ASC;
+```
+
+**Deep dive:**
+- Composite column order matters: `(tenant_id, status, created_at)` serves `tenant_id = ?`, `tenant_id = ? AND status = ?`, and the full filter. An index on `(created_at)` alone does not serve the tenant query.
+- A covering index includes extra columns (PostgreSQL `INCLUDE`) so the query can be answered from the index alone.
+- B-tree is good for equality, ranges, and sorting. For JSONB use GIN; for text search use GIN/GiST; for geo use GiST.
+- Indexes slow down `INSERT`, `UPDATE`, and `DELETE`. On write-heavy tables, keep only the indexes you need.
+- `NULL` values are indexed in B-tree. `IS NULL` can use an index.
+- Build indexes on large production tables with `CREATE INDEX CONCURRENTLY` to avoid long write locks.
+
+**Senior point:** Every index is a query you promised to keep fast. Review index usage after a release, and drop indexes that are never scanned.
+
+![Animated: Q22. How do you design good indexes without hurting writes?](images/anim-sec-15-24.svg)
+
+---
+
+## Q23. How do you search text with LIKE, trigrams, or full-text search?
+
+**Short answer:** `LIKE 'abc%'` can use a B-tree index for a prefix match. Leading wildcard `LIKE '%abc%'` scans the table; use a trigram (`pg_trgm`) GIN index or full-text search (`tsvector`) instead. Full-text search handles words, stemming, ranking, and languages; `ILIKE` handles simple case-insensitive matches.
+
+**Easy example:**
+```sql
+-- Prefix search (index friendly)
+SELECT id, name FROM products WHERE name LIKE 'phone%';
+
+-- Case-insensitive contains (small tables, or trigram index on large tables)
+SELECT id, name FROM products WHERE name ILIKE '%wireless%';
+CREATE EXTENSION IF NOT EXISTS pg_trgm;
+CREATE INDEX idx_products_name_trgm ON products USING gin (name gin_trgm_ops);
+
+-- Full-text search with ranking
+SELECT id, title,
+       ts_rank(to_tsvector('english', title || ' ' || body), plainto_tsquery('english', 'postgres index')) AS rank
+FROM articles
+WHERE to_tsvector('english', title || ' ' || body) @@ plainto_tsquery('english', 'postgres index')
+ORDER BY rank DESC
+LIMIT 20;
+```
+
+**Deep dive:**
+- Escape `%`, `_`, and `\` in user input before building a LIKE pattern, or use `ESCAPE`. Never paste user input into SQL string concatenation.
+- A prefix match is case-sensitive with `LIKE` in PostgreSQL; use `ILIKE` or `lower(col) LIKE lower(?)` with a matching expression index.
+- Trigram indexes help `ILIKE '%text%'` and fuzzy similarity (`%` operator, `similarity()`), not just prefixes.
+- Full-text search uses a dictionary per language. Use the right language config (`simple` only if you have no stemmer need).
+- Add a generated `tsvector` column and a GIN index so you do not compute `to_tsvector` on every query.
+- For typo tolerance and relevance at scale, consider a dedicated search engine, but keep the database as the source of truth.
+
+**Senior point:** Searching inside text is a product feature, not a quick `LIKE`. Choose prefix, trigram, or full-text based on the data size and the user's real queries.
+
+![Animated: Q23. How do you search text with LIKE, trigrams, or full-text search?](images/anim-sec-15-25.svg)
+
+---
+
+## Q24. How do you store money, dates, and enums safely in SQL?
+
+**Short answer:** Store money as fixed-point `NUMERIC(12,2)` (or integer cents), never binary floating point. Store timestamps as `TIMESTAMPTZ` in UTC and dates as `DATE`. Use `CHECK` constraints or a lookup table for enums instead of free text. Add `NOT NULL` and foreign keys where the business rule requires them.
+
+**Easy example:**
+```sql
+CREATE TABLE orders (
+  id BIGSERIAL PRIMARY KEY,
+  user_id BIGINT NOT NULL REFERENCES users(id),
+  status TEXT NOT NULL CHECK (status IN ('pending', 'paid', 'shipped', 'cancelled')),
+  total NUMERIC(12, 2) NOT NULL CHECK (total >= 0),
+  currency CHAR(3) NOT NULL DEFAULT 'BDT',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  shipped_on DATE
+);
+```
+
+**Deep dive:**
+- `REAL` / `DOUBLE PRECISION` cannot store `0.10` exactly. `0.1 + 0.2 = 0.30000000000000004` breaks totals. Use `NUMERIC` in the database and decimal libraries in code.
+- Keep the currency code next to the amount. Adding BDT and USD numbers without conversion is a bug.
+- `TIMESTAMPTZ` stores an instant in UTC and converts on display. `TIMESTAMP WITHOUT TIME ZONE` silently drops the offset; avoid it for events.
+- Use `DATE` for birthdays and all-day events. A timestamp at midnight shifts to the previous or next day in another zone.
+- `CHECK` constraints are fast and simple. A lookup table is better when values need labels, ordering, or admin editing.
+- Add `UNIQUE` for natural keys such as `(tenant_id, email)` and a foreign key `ON DELETE RESTRICT` by default; use `CASCADE` only when child rows truly have no meaning without the parent.
+- For soft delete, add `deleted_at TIMESTAMPTZ`; a partial unique index `WHERE deleted_at IS NULL` keeps active rows unique. Every query must filter `deleted_at IS NULL`.
+
+**Senior point:** Data types are part of the API contract. Pick types that make invalid states hard to store, not just easy to write in code.
+
+![Animated: Q24. How do you store money, dates, and enums safely in SQL?](images/anim-sec-15-26.svg)
+
+---
+
 ## Quick revision: top 10 SQL questions
 
 1. Logical query order

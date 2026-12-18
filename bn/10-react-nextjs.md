@@ -466,6 +466,658 @@ function Panel() {
 
 ---
 
+## অতিরিক্ত প্রশ্ন ৪: Next.js App Router-এ data কীভাবে fetch আর cache করবেন?
+
+**ছোট উত্তর:** ডিফল্টভাবে server-এ fetch করুন। Next.js `fetch`-এ caching আর revalidation যোগ করে: `cache: "force-cache"` (server component-এ ডিফল্ট), নতুন ডাটার জন্য `cache: "no-store"`, আর সময়ভিত্তিক আপডেটে `next: { revalidate: 60 }`। On-demand revalidation-এ tag ব্যবহার করে `revalidateTag` ডাকুন।
+
+**উদাহরণ:**
+```tsx
+// app/products/page.tsx (Server Component)
+async function getProducts() {
+  const res = await fetch("https://api.example.com/products", {
+    next: { revalidate: 60, tags: ["products"] },
+  });
+  if (!res.ok) throw new Error("Failed to load products");
+  return res.json();
+}
+
+export default async function Page() {
+  const products = await getProducts();
+  return <ProductList products={products} />;
+}
+```
+```ts
+// app/actions.ts (আপডেটের পর Server Action)
+"use server";
+import { revalidateTag } from "next/cache";
+export async function refreshProducts() { revalidateTag("products"); }
+```
+
+**বিস্তারিত:**
+- `cookies()`, `headers()`, `searchParams`-এর মতো dynamic API route-কে dynamic rendering-এ নেয়।
+- User-specific বা live ডাটায় `no-store`। একটু পুরোনো হলেও চলা ডাটায় `revalidate`।
+- Client Component-এ secret পাঠাবেন না। API key আর DB client Server Component বা route handler-এ রাখুন।
+- Cache tag দিয়ে পুরো page নয়, ঠিক যা বদলেছে তাকেই revalidate করুন।
+- API response-এর গঠন ভুল হলে ব্যবহারের আগে boundary-তে Zod দিয়ে যাচাই করুন।
+- Client Component-এ caching, retry, background refresh-এর জন্য SWR বা TanStack Query ব্যবহার করুন।
+
+**সিনিয়র উত্তর:** কোন ডাটা নতুন হতে হবে আর কোনটি cache করা যায় জানুন। একই page-এ cached আর per-user ডাটা মেশানো এক user-এর ডাটা আরেকজনের কাছে ফাঁসের সাধারণ কারণ।
+
+![অ্যানিমেশন: অতিরিক্ত প্রশ্ন ৪: Next.js App Router-এ data কীভাবে fetch আর cache করবেন?](../images/anim-bn-sec-10-30.svg)
+
+---
+
+## অতিরিক্ত প্রশ্ন ৫: Next.js-এ Suspense, loading.tsx আর error.tsx কীভাবে কাজ করে?
+
+**ছোট উত্তর:** Server component লোড হওয়ার সময় `loading.tsx` আর `<Suspense>` fallback দেখায়, আর বাকি page একসাথে stream হতে পারে। `error.tsx` হলো Client Component error boundary: নিজের segment-এর render আর data error ধরে reset বোতাম দেখায়।
+
+**উদাহরণ:**
+```tsx
+// app/dashboard/loading.tsx
+export default function Loading() {
+  return <p>Loading dashboard...</p>;
+}
+
+// app/dashboard/error.tsx
+"use client";
+export default function Error({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
+  return (
+    <div role="alert">
+      <h2>Something went wrong</h2>
+      <p>{error.message}</p>
+      <button onClick={() => reset()}>Try again</button>
+    </div>
+  );
+}
+
+// Suspense দিয়ে ধীর একটি section stream করুন
+<Suspense fallback={<p>Loading orders...</p>}>
+  <Orders />
+</Suspense>
+```
+
+**বিস্তারিত:**
+- `loading.tsx` পুরো route segment-এর জন্য Suspense boundary বানায়। ছোট অংশ ধীর হলে লোকাল `<Suspense>` ব্যবহার করুন।
+- `error.tsx` নিজের layout বা root layout-এর error ধরে না। Root error-এর জন্য `global-error.tsx` দিন।
+- `useEffect` বা server hook-এ error log করুন; production-এ user-কে stack trace বা internal message দেখাবেন না।
+- Segment আবার render করতে `reset()` ডাকুন। পুরো reload দরকার হলে mutation-এর পর `router.refresh()`।
+- Suspense-এর ভেতরের ধীর server component পরে stream হয়; দ্রুত heading সাথে সাথে দেখা যায়, ফলে perceived speed বাড়ে।
+- ঝুঁকিপূর্ণ widget-এর চারপাশে error boundary দিন, যাতে একটা ভাঙা card পুরো page ফাঁকা না করে।
+
+**সিনিয়র উত্তর:** Error UI-তে পরের ধাপ দিন, শুধু "error" নয়। Retry বোতাম দিন, navigation চালু রাখুন, আর segment কতবার error করে মাপুন।
+
+![অ্যানিমেশন: অতিরিক্ত প্রশ্ন ৫: Next.js-এ Suspense, loading.tsx আর error.tsx কীভাবে কাজ করে?](../images/anim-bn-sec-10-23.svg)
+
+---
+
+## অতিরিক্ত প্রশ্ন ৬: React-এ state management কীভাবে বাছবেন?
+
+**ছোট উত্তর:** Local state দিয়ে শুরু করুন। Server ডাটা server-state library-তে রাখুন (TanStack Query, SWR, বা framework-এর cache)। Theme বা auth-এর মতো ছোট global মানে Context। জটিল আপডেটসহ অনেক component-এ shared client state দরকার হলে তবেই Zustand বা Redux।
+
+**উদাহরণ:**
+```tsx
+// TanStack Query দিয়ে server state
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+
+function useOrders() {
+  return useQuery({
+    queryKey: ["orders"],
+    queryFn: () => fetch("/api/orders").then((r) => r.json()),
+    staleTime: 30_000,
+  });
+}
+
+function CreateOrder() {
+  const qc = useQueryClient();
+  const mutation = useMutation({
+    mutationFn: (body) => fetch("/api/orders", { method: "POST", body: JSON.stringify(body) }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["orders"] }),
+  });
+  return <button onClick={() => mutation.mutate({ item: "book", qty: 1 })}>Buy</button>;
+}
+```
+
+**বিস্তারিত:**
+- আগে state ভাগ করুন: server ডাটা, URL state, form state, local UI state, আর global client state। প্রতিটির জন্য ভালো tool আছে।
+- Server ডাটা Redux বা Context-এ কপি করবেন না; তাতে দুটি source of truth তৈরি হয়।
+- Filter, page number, search URL-এ রাখা ভালো, কারণ user শেয়ার আর bookmark করতে পারে।
+- Re-render কমাতে Context বিষয় অনুযায়ী ভাগ করুন (theme বনাম auth)। Provider value memoize করুন।
+- শুধু client state-এ Zustand ছোট আর সহজ। Devtools, কড়া নিয়ম আর বড় team দরকার হলে Redux Toolkit ভালো।
+- State যেখানে ব্যবহৃত হয় তার কাছে রাখুন। দুটি sibling-এ শেয়ার দরকার হলে তবেই উপরে তুলুন।
+
+**সিনিয়র উত্তর:** বেশিরভাগ "state সমস্যা" আসলে server-cache সমস্যা। Server-state library ব্যবহার করলে অনেক custom code মুছে যায়।
+
+![অ্যানিমেশন: অতিরিক্ত প্রশ্ন ৬: React-এ state management কীভাবে বাছবেন?](../images/anim-bn-sec-10-24.svg)
+
+---
+
+## অতিরিক্ত প্রশ্ন ৭: React-এ অপ্রয়োজনীয় re-render কীভাবে এড়াবেন?
+
+**ছোট উত্তর:** State যতটা সম্ভব নিচে রাখুন, বড় component ভাগ করুন, prop স্থির রাখুন, আর list-এ স্থির key দিন। React Profiler আসল সমস্যা দেখানোর পরেই `React.memo`, `useMemo`, `useCallback` ব্যবহার করুন। সব জায়গায় memo যোগ করার চেয়ে গঠন ঠিক করা সাধারণত ভালো।
+
+**উদাহরণ:**
+```tsx
+const Row = React.memo(function Row({ item, onSelect }: { item: Item; onSelect: (id: string) => void }) {
+  return <li onClick={() => onSelect(item.id)}>{item.name}</li>;
+});
+
+function List({ items }: { items: Item[] }) {
+  const handleSelect = useCallback((id: string) => {
+    // select logic
+  }, []);
+  return (
+    <ul>
+      {items.map((it) => (
+        <Row key={it.id} item={it} onSelect={handleSelect} />
+      ))}
+    </ul>
+  );
+}
+```
+
+**বিস্তারিত:**
+- নতুন object, array, বা inline arrow function প্রতি render-এ নতুন prop। প্রতিবার `style={{ color: "red" }}` দিলে `React.memo` কাজ করে না।
+- ব্যয়বহুল হিসাবে `useMemo`, memoized child-এ পাঠানো handler-এ `useCallback`। সস্তা মানে এটি বাঁচানোর চেয়ে বেশি খরচ করতে পারে।
+- Function দিয়ে `useState` (`setState((v) => v + 1)`) পুরোনো মান আর বাড়তি dependency এড়ায়।
+- State নিচে নামান: শুধু একটি panel-কে প্রভাবিত করা search input পুরো page re-render করাবে না।
+- List-এর key-তে ID দিন, array index নয়, বিশেষত যে list বারবার সাজায়।
+- প্রতি keystroke-এ বদলানো Context value প্রতিটি consumer re-render করায়। Context ভাগ করুন বা store selector ব্যবহার করুন।
+
+**সিনিয়র উত্তর:** অপটিমাইজের আগে React Profiler দিয়ে মাপুন। Parent-এর object prop-এর কারণে যে memoized component আবার re-render করে, সেটা শুধু অপচয় আর কঠিন কোড।
+
+![অ্যানিমেশন: অতিরিক্ত প্রশ্ন ৭: React-এ অপ্রয়োজনীয় re-render কীভাবে এড়াবেন?](../images/anim-bn-sec-10-25.svg)
+
+---
+
+## অতিরিক্ত প্রশ্ন ৮: React আর Next.js-এ optimistic update কীভাবে করবেন?
+
+**ছোট উত্তর:** সাথে সাথে UI বদলান, request পাঠান, ব্যর্থ হলে ফিরিয়ে আনুন। Server Action-এ React `useOptimistic` দেয়, আর TanStack Query-তে rollback callback-সহ `onMutate`। Next.js-এ request সফল হলে server ডাটাও revalidate করুন।
+
+**উদাহরণ:**
+```tsx
+"use client";
+import { useOptimistic, useTransition } from "react";
+
+export function LikeButton({ liked, likeAction }: { liked: boolean; likeAction: () => Promise<void> }) {
+  const [optimisticLiked, setOptimisticLiked] = useOptimistic(liked);
+  const [pending, startTransition] = useTransition();
+
+  return (
+    <button
+      disabled={pending}
+      onClick={() =>
+        startTransition(async () => {
+          setOptimisticLiked(!optimisticLiked);
+          await likeAction();
+        })
+      }
+    >
+      {optimisticLiked ? "Liked" : "Like"}
+    </button>
+  );
+}
+```
+
+**বিস্তারিত:**
+- Optimistic update দ্রুত, কম ঝুঁকির কাজে: like, toggle, cart quantity। Payment বা server ফল আগে দরকার এমন কাজে নয়।
+- Temp ID দিয়ে অস্থায়ী item দিন, response-এর পর আসলটি বসান।
+- ব্যর্থ হলে state ফিরিয়ে আনুন আর message দেখান। বদলানোর আগে আগের state-এর কপি রাখুন।
+- Pending অবস্থায় বোতাম disable করুন বা idempotency key দিয়ে double click সামলান।
+- Next.js-এ mutation-এর পর `revalidatePath` বা `revalidateTag` ডাকুন, যাতে server component নতুন ডাটা দেখায়।
+- Server-কেই সত্যের উৎস রাখুন; optimistic state শুধু অস্থায়ী দৃশ্য।
+
+**সিনিয়র উত্তর:** Rollback user-কে বিভ্রান্ত করতে পারে, তাই স্পষ্ট toast দিন আর error লুকাবেন না। নেটওয়ার্ক ব্যর্থ হলেও optimistic UI সঠিক থাকতে হবে।
+
+![অ্যানিমেশন: অতিরিক্ত প্রশ্ন ৮: React আর Next.js-এ optimistic update কীভাবে করবেন?](../images/anim-bn-sec-10-26.svg)
+
+---
+
+## অতিরিক্ত প্রশ্ন ৯: Next.js route handler আর Server Action কীভাবে সুরক্ষিত করবেন?
+
+**ছোট উত্তর:** এগুলোকে public API ভাবুন। প্রতি request-এ server-এ auth আর role দেখুন, Zod দিয়ে input যাচাই করুন, state বদলানো action-এ CSRF/origin দেখুন, rate limit দিন, আর secret বা বিস্তারিত error কখনো ফেরত দেবেন না। Middleware সাহায্য করে, কিন্তু auth চেক ডাটার কাছেই থাকতে হবে।
+
+**উদাহরণ:**
+```ts
+// app/api/orders/route.ts
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { getSession } from "@/lib/session";
+
+const Body = z.object({ item: z.string().min(1), qty: z.number().int().min(1).max(10) });
+
+export async function POST(req: Request) {
+  const session = await getSession();
+  if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
+  const parsed = Body.safeParse(await req.json());
+  if (!parsed.success) return NextResponse.json({ error: "Invalid input" }, { status: 400 });
+
+  const order = await db.orders.create({ userId: session.userId, ...parsed.data });
+  return NextResponse.json({ id: order.id }, { status: 201 });
+}
+```
+
+**বিস্তারিত:**
+- লুকানো বোতাম বা client-side চেক নিরাপত্তা নয়। যে কেউ সরাসরি endpoint ডাকতে পারে।
+- Server-এ session থেকে user নিন, request body-র `userId` থেকে নয়।
+- Server Action-এও auth চেক করতে হবে। CSRF সুরক্ষায় `Origin`/`Host` header যাচাই করুন।
+- `NEXT_PUBLIC_` শুধু ব্রাউজারে নিরাপদ মানের জন্য। Database URL আর API key server-only রাখুন।
+- Login, signup, আর ব্যয়বহুল endpoint প্রতি user আর প্রতি IP limit করুন।
+- Client-কে সাধারণ error message দিন; বিস্তারিত server-এ request ID-সহ log করুন।
+
+**সিনিয়র উত্তর:** শুধু user logged in কি না নয়, নির্দিষ্ট resource-এ অনুমতি আছে কি না দেখুন (যেমন এই user এই order দেখতে পারবে কি?)। এতে IDOR বাগ আটকায়।
+
+![অ্যানিমেশন: অতিরিক্ত প্রশ্ন ৯: Next.js route handler আর Server Action কীভাবে সুরক্ষিত করবেন?](../images/anim-bn-sec-10-27.svg)
+
+---
+
+## অতিরিক্ত প্রশ্ন ১০: React-এ infinite scroll বা pagination কীভাবে যোগ করবেন?
+
+**ছোট উত্তর:** সহজ page-এ URL query param আর page number। Infinite scroll-এ cursor-ভিত্তিক API আর TanStack Query-র `useInfiniteQuery`। Sentinel element-এ `IntersectionObserver` দিয়ে পরের page লোড করুন, আর API পরের cursor না দিলে থামুন।
+
+**উদাহরণ:**
+```tsx
+import { useInfiniteQuery } from "@tanstack/react-query";
+import { useEffect, useRef } from "react";
+
+function useFeed() {
+  return useInfiniteQuery({
+    queryKey: ["feed"],
+    queryFn: ({ pageParam }) =>
+      fetch(`/api/feed?cursor=${pageParam ?? ""}`).then((r) => r.json()),
+    initialPageParam: "",
+    getNextPageParam: (last) => last.nextCursor ?? undefined,
+  });
+}
+
+export default function Feed() {
+  const { data, fetchNextPage, hasNextPage, isFetchingNextPage } = useFeed();
+  const sentinel = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const el = sentinel.current;
+    if (!el || !hasNextPage) return;
+    const io = new IntersectionObserver(([e]) => e.isIntersecting && fetchNextPage());
+    io.observe(el);
+    return () => io.disconnect();
+  }, [hasNextPage, fetchNextPage]);
+
+  return (
+    <>
+      {data?.pages.flatMap((p) => p.items).map((it) => <Post key={it.id} {...it} />)}
+      <div ref={sentinel}>{isFetchingNextPage ? "Loading..." : null}</div>
+    </>
+  );
+}
+```
+
+**বিস্তারিত:**
+- Row যোগ বা মুছলে cursor pagination স্থির থাকে। Offset pagination লেখার সময় row বাদ দেয় বা বারবার দেখায়।
+- প্রতি render-এ observer effect আবার চালাবেন না; স্থির মানে dependency দিন আর cleanup করুন।
+- Loading row আর "end of list" message দিন। Error অবস্থায় retry বোতাম দিন।
+- Detail page থেকে ফিরে এলে scroll অবস্থান রাখুন, বা page cache করুন।
+- SEO গুরুত্বপূর্ণ হলে প্রথম page server-এ render করুন।
+- Page size-এ সীমা দিন, যাতে একটি request পুরো table না টানে।
+
+**সিনিয়র উত্তর:** Footer বা navigation হারিয়ে গেলে infinite scroll keyboard আর screen-reader user-এর ক্ষতি করে। Accessibility আর SEO গুরুত্বপূর্ণ হলে "Load more" বোতাম বা page link দিন।
+
+![অ্যানিমেশন: অতিরিক্ত প্রশ্ন ১০: React-এ infinite scroll বা pagination কীভাবে যোগ করবেন?](../images/anim-bn-sec-10-28.svg)
+
+---
+
+## অতিরিক্ত প্রশ্ন ১১: React অ্যাপ কীভাবে accessible করবেন?
+
+**ছোট উত্তর:** আগে semantic HTML (`button`, `a`, `label`, `nav`, heading), প্রতিটি কাজ keyboard দিয়ে করা যায় কি না দেখুন, focus style দৃশ্যমান রাখুন, ছবিতে আসল `alt` দিন, আর HTML-এ উপযুক্ত element না থাকলেই ARIA ব্যবহার করুন। Keyboard, zoom, আর screen reader দিয়ে টেস্ট করুন।
+
+**উদাহরণ:**
+```tsx
+export function SearchForm({ onSearch }: { onSearch: (q: string) => void }) {
+  const [q, setQ] = useState("");
+  return (
+    <form
+      role="search"
+      onSubmit={(e) => {
+        e.preventDefault();
+        onSearch(q);
+      }}
+    >
+      <label htmlFor="search-input">Search products</label>
+      <input
+        id="search-input"
+        type="search"
+        value={q}
+        onChange={(e) => setQ(e.target.value)}
+        aria-describedby="search-help"
+      />
+      <p id="search-help">Press Enter to search.</p>
+      <button type="submit">Search</button>
+    </form>
+  );
+}
+```
+
+**বিস্তারিত:**
+- কাজের জন্য `<button>`, navigation-এর জন্য `<a>`/`<Link>`। `onClick` দেওয়া `div` ডিফল্টে keyboard-accessible নয়।
+- প্রতিটি form input-এ label দরকার। `placeholder` label নয়।
+- Async ফল আসলে status message-এ `aria-live="polite"` দিন।
+- Route বদল আর modal খোলা/বন্ধে focus রাখুন। Dialog-এর ভেতরে focus আটকে রাখুন আর বন্ধ হলে trigger-এ ফেরত দিন।
+- Focus outline মুছবেন না। বরং উচ্চ contrast করুন।
+- সাধারণ সমস্যার জন্য `jest-axe` বা `@axe-core/react` দিয়ে টেস্ট করুন, আর আসল flow শুধু keyboard দিয়ে টেস্ট করুন।
+
+**সিনিয়র উত্তর:** Accessibility correctness-এর শর্ত, বাড়তি সুবিধা নয়। এটি SEO, mobile ব্যবহার, আর testability-ও বাড়ায়। Code review-তে অন্য যেকোনো বাগের মতোই এটি দেখুন।
+
+![অ্যানিমেশন: অতিরিক্ত প্রশ্ন ১১: React অ্যাপ কীভাবে accessible করবেন?](../images/anim-bn-sec-10-29.svg)
+
+---
+
+## অতিরিক্ত প্রশ্ন ১২: বড় Next.js অ্যাপ কীভাবে সাজাবেন?
+
+**ছোট উত্তর:** ফাইলের ধরন নয়, feature অনুযায়ী কোড ভাগ করুন। Route ফাইল পাতলা রাখুন আর UI, data access, টেস্ট feature ফোল্ডারে রাখুন। Server Component ডিফল্ট রাখুন আর `"use client"` ছোট leaf component-এ নামান। শেয়ার করা UI আর helper স্পষ্ট সীমানাসহ `components/` আর `lib/`-এ রাখুন।
+
+**উদাহরণ:**
+```text
+app/
+  (shop)/
+    products/page.tsx          # Server Component: fetch + layout
+    products/[id]/page.tsx
+  api/orders/route.ts
+features/
+  products/
+    components/ProductCard.tsx
+    components/AddToCart.tsx   # "use client"
+    queries.ts                 # server data access
+    schema.ts                  # Zod schemas
+lib/
+  db.ts
+  auth.ts
+```
+
+**বিস্তারিত:**
+- যে feature ব্যবহার করে তার সাথেই ফাইল রাখুন। Feature ফোল্ডার সরানো, টেস্ট করা, মুছা সহজ।
+- `page.tsx`-কে data loading আর composition-এ মনোযোগী রাখুন; markup component-এ সরান।
+- Server-only কোড (DB, secret) Client Component import করবে না। `server-only` package বা আলাদা ফোল্ডার ব্যবহার করুন।
+- URL segment না বাড়িয়ে layout শেয়ার করতে route group `(shop)` ব্যবহার করুন।
+- বিশাল `utils/` ফোল্ডার এড়ান। Helper-এর নাম কাজ অনুযায়ী দিন।
+- `tsconfig.json`-এ import alias (`@/features/...`) দিন, যাতে path ছোট আর স্থির থাকে।
+
+**সিনিয়র উত্তর:** সীমানাই architecture। Server কোড client-এ import করা কঠিন করুন, আর এক feature-এর কোড খুঁজে পাওয়া সহজ করুন।
+
+![অ্যানিমেশন: অতিরিক্ত প্রশ্ন ১২: বড় Next.js অ্যাপ কীভাবে সাজাবেন?](../images/anim-bn-sec-10-38.svg)
+
+---
+
+## অতিরিক্ত প্রশ্ন ১৩: Next.js-এ middleware কীভাবে কাজ করে, আর কখন ব্যবহার করবেন?
+
+**ছোট উত্তর:** `middleware.ts` request route-এ পৌঁছানোর আগে চলে। Redirect, locale শনাক্তকরণ, আর দ্রুত auth চেকের জন্য (যেমন session cookie না থাকলে login-এ পাঠানো) ব্যবহার করুন। পূর্ণ অনুমতির জন্য এর উপর ভরসা করবেন না; page, route handler, বা Server Action-এ আবার permission দেখুন।
+
+**উদাহরণ:**
+```ts
+// middleware.ts
+import { NextResponse, type NextRequest } from "next/server";
+
+export function middleware(req: NextRequest) {
+  const token = req.cookies.get("session")?.value;
+  const isProtected = req.nextUrl.pathname.startsWith("/dashboard");
+  if (isProtected && !token) {
+    const url = req.nextUrl.clone();
+    url.pathname = "/login";
+    url.searchParams.set("next", req.nextUrl.pathname);
+    return NextResponse.redirect(url);
+  }
+  return NextResponse.next();
+}
+
+export const config = {
+  matcher: ["/dashboard/:path*"],
+};
+```
+
+**বিস্তারিত:**
+- Middleware ডিফল্টে Edge runtime-এ চলে। Node API বা database access নেই। দ্রুত আর ছোট রাখুন।
+- Cookie নকল বা মেয়াদোত্তীর্ণ হতে পারে। Middleware শুধু উপস্থিতি দেখে; server-কেই session আর role যাচাই করতে হবে।
+- `matcher` দিন, যাতে static ফাইল, ছবি, বা সব API route-এ middleware না চলে।
+- Server component করতে পারলে middleware-এ ভারী redirect বা A/B logic করবেন না।
+- Session refresh দরকার হলে response-এ cookie বা header সেট করুন।
+- Redirect loop সাবধানে টেস্ট করুন: `/login` protected matcher-এ পড়া উচিত নয়।
+
+**সিনিয়র উত্তর:** Middleware হলো দরজার প্রহরী, তালা নয়। ডাটা পড়া বা লেখার জায়গাতেই অনুমতি নিশ্চিত করুন।
+
+![অ্যানিমেশন: অতিরিক্ত প্রশ্ন ১৩: Next.js-এ middleware কীভাবে কাজ করে, আর কখন ব্যবহার করবেন?](../images/anim-bn-sec-10-31.svg)
+
+---
+
+## অতিরিক্ত প্রশ্ন ১৪: Next.js-এ internationalization (i18n) কীভাবে যোগ করবেন?
+
+**ছোট উত্তর:** URL-এ locale রাখুন (`/en/...`, `/bn/...`), অনুবাদ JSON বা TypeScript dictionary-তে রাখুন, আর server-এ শুধু বর্তমান locale-এর dictionary লোড করুন। তারিখ, সংখ্যা, plural-এ `Intl` ব্যবহার করুন। `<html>`-এ `lang` attribute দিন আর SEO-র জন্য `hreflang` link দিন।
+
+**উদাহরণ:**
+```tsx
+// app/[locale]/layout.tsx
+export default async function Layout({ children, params }: { children: React.ReactNode; params: { locale: string } }) {
+  const dict = (await import(`@/messages/${params.locale}.json`)).default;
+  return (
+    <html lang={params.locale}>
+      <body>{children}</body>
+    </html>
+  );
+}
+
+// messages/bn.json
+// { "cart": { "title": "আপনার কার্ট", "items": "{count}টি পণ্য" } }
+```
+
+**বিস্তারিত:**
+- URL-এ locale cache আর শেয়ার করা যায়। শুধু cookie-তে locale CDN আর SEO-র জন্য কঠিন।
+- সব ভাষা client-এ পাঠাবেন না। Server-এ dictionary লোড করুন আর Client Component-এর দরকারি string দিন।
+- Plural, gender, interpolation-এ ICU message format বা `next-intl`-এর মতো library ব্যবহার করুন।
+- তারিখ আর সংখ্যা `Intl.DateTimeFormat` আর `Intl.NumberFormat` দিয়ে ফরম্যাট করুন, হাতে string জোড়া দিয়ে নয়।
+- `Accept-Language` বা সেভ করা পছন্দ দিয়ে `/`-কে user-এর locale-এ redirect করুন।
+- প্রতি locale-এ `hreflang` alternate আর অনূদিত metadata দিন।
+
+**সিনিয়র উত্তর:** অনুবাদ শুধু টেক্সট বদল নয়। Layout-কে লম্বা শব্দ, ডান-থেকে-বাম script, আর ভিন্ন তারিখ-সংখ্যার ফরম্যাট সামলাতে হবে।
+
+![অ্যানিমেশন: অতিরিক্ত প্রশ্ন ১৪: Next.js-এ internationalization (i18n) কীভাবে যোগ করবেন?](../images/anim-bn-sec-10-32.svg)
+
+---
+
+## অতিরিক্ত প্রশ্ন ১৫: Flash ছাড়া React বা Next.js-এ dark mode কীভাবে যোগ করবেন?
+
+**ছোট উত্তর:** পছন্দ `localStorage`-এ রাখুন আর page আঁকার আগেই `<html>`-এ `data-theme` attribute সেট করুন। রঙের জন্য CSS variable ব্যবহার করুন। Next.js-এ root layout-এ ছোট inline script দিন, বা `next-themes`-এর মতো library ব্যবহার করুন।
+
+**উদাহরণ:**
+```tsx
+// app/layout.tsx
+const themeScript = `
+(function(){try{
+  var t = localStorage.getItem('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+  document.documentElement.dataset.theme = t;
+}catch(e){}})();
+`;
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="en" suppressHydrationWarning>
+      <head><script dangerouslySetInnerHTML={{ __html: themeScript }} /></head>
+      <body>{children}</body>
+    </html>
+  );
+}
+```
+
+**বিস্তারিত:**
+- Server হালকা HTML render করে client hydration-এর পর বদলালে flash হয়। Inline script আঁকার আগে চলে, তাই flash হয় না।
+- Attribute আলাদা হলে `<html>`-এ `suppressHydrationWarning` hydration warning এড়ায়।
+- CSS variable (`--bg`, `--text`) আর `[data-theme="dark"]` override ব্যবহার করুন। Component-এ theme prop লাগবে না।
+- প্রথম ভিজিটে `prefers-color-scheme` মানুন, তারপর user-এর স্পষ্ট পছন্দ মনে রাখুন।
+- Script ছোট আর নিরাপদ রাখুন। তাতে user input পড়বেন না।
+- Contrast, ছবি, আর chart দুটি theme-এ টেস্ট করুন।
+
+**সিনিয়র উত্তর:** Theme উপস্থাপনার বিষয়। এটি CSS আর একটি ছোট script-এ রাখুন, পুরো অ্যাপ re-render করা global React state-এ নয়।
+
+![অ্যানিমেশন: অতিরিক্ত প্রশ্ন ১৫: Flash ছাড়া React বা Next.js-এ dark mode কীভাবে যোগ করবেন?](../images/anim-bn-sec-10-33.svg)
+
+---
+
+## অতিরিক্ত প্রশ্ন ১৬: React component ভালোভাবে কীভাবে টেস্ট করবেন?
+
+**ছোট উত্তর:** User যা দেখে সেই আচরণ টেস্ট করুন, internal state নয়। Testing Library-তে role আর label দিয়ে query করুন, click আর typing-এ `userEvent`, আর HTTP mock-এ MSW ব্যবহার করুন। কাজের পর screen-এ কী আসে তা assert করুন। গুরুত্বপূর্ণ flow-এ কয়েকটি Playwright টেস্ট যোগ করুন।
+
+**উদাহরণ:**
+```tsx
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { http, HttpResponse } from "msw";
+import { server } from "../test/server";
+
+it("shows an error when login fails", async () => {
+  server.use(
+    http.post("/api/login", () => HttpResponse.json({ error: "Invalid credentials" }, { status: 401 }))
+  );
+  render(<LoginForm />);
+  await userEvent.type(screen.getByLabelText(/email/i), "a@example.com");
+  await userEvent.type(screen.getByLabelText(/password/i), "wrong");
+  await userEvent.click(screen.getByRole("button", { name: /sign in/i }));
+  expect(await screen.findByRole("alert")).toHaveTextContent(/invalid credentials/i);
+});
+```
+
+**বিস্তারিত:**
+- Role, label, বা text দিয়ে query করুন। অন্য উপায় না থাকলে তবেই `data-testid`।
+- Async UI-তে `findBy*`, আর দরকার হলেই `waitFor`।
+- Network boundary-তে MSW দিয়ে mock করুন, যাতে component আসল fetch কোড ব্যবহার করে।
+- Hook call সংখ্যা বা internal state-এর মতো implementation detail টেস্ট করবেন না।
+- প্রতি data view-এ loading, empty, error, আর success অবস্থা টেস্ট করুন।
+- Unit টেস্ট দ্রুত রাখুন; login, checkout, আর গুরুত্বপূর্ণ end-to-end পথে Playwright।
+
+**সিনিয়র উত্তর:** CSS class rename বা hook refactor-এ যে টেস্ট ভাঙে, সেটা খারাপ টেস্ট। User কী করতে আর দেখতে পারে তা টেস্ট করুন।
+
+![অ্যানিমেশন: অতিরিক্ত প্রশ্ন ১৬: React component ভালোভাবে কীভাবে টেস্ট করবেন?](../images/anim-bn-sec-10-34.svg)
+
+---
+
+## অতিরিক্ত প্রশ্ন ১৭: Next.js-এ ছবি, font, আর media কীভাবে অপটিমাইজ করবেন?
+
+**ছোট উত্তর:** ছবিতে `next/image` ব্যবহার করুন, যাতে Next.js resize করে আধুনিক ফরম্যাটে দেয়। Responsive ছবিতে `sizes`, আর শুধু hero ছবিতে `priority`। Font নিজে host করতে `next/font`, যা layout shift কমায়। ভাঁজের নিচের media lazy-load করুন আর video compress করুন।
+
+**উদাহরণ:**
+```tsx
+import Image from "next/image";
+import { Inter } from "next/font/google";
+
+const inter = Inter({ subsets: ["latin"], display: "swap" });
+
+export default function Hero() {
+  return (
+    <main className={inter.className}>
+      <Image
+        src="/hero.webp"
+        alt="Team working on a dashboard"
+        width={1200}
+        height={630}
+        priority
+        sizes="(max-width: 768px) 100vw, 1200px"
+      />
+    </main>
+  );
+}
+```
+
+**বিস্তারিত:**
+- Layout shift আটকাতে সবসময় `width` আর `height` দিন (বা size দেওয়া parent-এ `fill`)।
+- `priority` ব্রাউজারকে ছবি আগে লোড করতে বলে। শুধু সবচেয়ে বড় above-the-fold ছবিতে ব্যবহার করুন।
+- Remote ছবির hostname `next.config.js`-এর `images.remotePatterns`-এ দিতে হবে।
+- `next/font` build সময়ে font নামায় আর নিজের domain থেকে দেয়, যা third-party request কমায় আর CLS কমায়।
+- WebP বা AVIF ব্যবহার করুন, ৪ MB hero ছবি পাঠাবেন না।
+- Video-তে poster ছবি, `preload="none"`, আর caption দিন।
+
+**সিনিয়র উত্তর:** ছবিই সাধারণত page weight-এর সবচেয়ে বড় অংশ। Performance budget দিন আর প্রতিটি পরিবর্তনের পর Lighthouse বা WebPageTest দেখুন।
+
+![অ্যানিমেশন: অতিরিক্ত প্রশ্ন ১৭: Next.js-এ ছবি, font, আর media কীভাবে অপটিমাইজ করবেন?](../images/anim-bn-sec-10-35.svg)
+
+---
+
+## অতিরিক্ত প্রশ্ন ১৮: React বা Next.js অ্যাপে Core Web Vitals কীভাবে ভালো করবেন?
+
+**ছোট উত্তর:** আগে আসল user-এর ডাটা Web Vitals report বা RUM দিয়ে মাপুন। তারপর সবচেয়ে বড় সমস্যা ঠিক করুন: LCP (দ্রুত hero ছবি, server rendering, caching), INP (কম client JavaScript, লম্বা task ভাঙা), আর CLS (ছবি, ad, font-এর জায়গা আগে রাখা)।
+
+**উদাহরণ:**
+```tsx
+// app/layout.tsx
+import { SpeedInsights } from "@vercel/speed-insights/next";
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="en">
+      <body>
+        {children}
+        <SpeedInsights />
+      </body>
+    </html>
+  );
+}
+```
+
+**বিস্তারিত:**
+- LCP: মূল content server-এ render করুন, hero ছবি preload করুন, above-the-fold content-এ শুধু client spinner এড়ান।
+- INP: কম JavaScript পাঠান, Server Component ব্যবহার করুন, ভারী widget `next/dynamic` দিয়ে ভাগ করুন, আর লম্বা task-এ yield করুন।
+- CLS: ছবির dimension দিন, banner-এর জায়গা রাখুন, মিলে যাওয়া fallback metric-সহ `font-display: swap`।
+- LCP ছবি lazy-load করবেন না। অনেক নিচের ছবি lazy-load করুন।
+- CDN ব্যবহার করুন আর static asset লম্বা `max-age` আর hashed নামে cache করুন।
+- শুধু দ্রুত ল্যাপটপে নয়, মাঝারি mobile আর ধীর নেটওয়ার্কে মাপুন।
+
+**সিনিয়র উত্তর:** Core Web Vitals একটি product metric, একবারের audit নয়। Production-এ p75 ট্র্যাক করুন আর release খারাপ করলে alert দিন।
+
+![অ্যানিমেশন: অতিরিক্ত প্রশ্ন ১৮: React বা Next.js অ্যাপে Core Web Vitals কীভাবে ভালো করবেন?](../images/anim-bn-sec-10-36.svg)
+
+---
+
+## অতিরিক্ত প্রশ্ন ১৯: React আর Next.js-এ file upload কীভাবে সামলাবেন?
+
+**ছোট উত্তর:** `FormData`-সহ form আর `<input type="file">` ব্যবহার করুন। Next.js-এ Route Handler বা Server Action-এ পাঠান, server-এ size আর type যাচাই করুন, আর object storage-এ রাখুন। বড় ফাইলে upload progress দেখান আর client-এর ফাইলের নাম বা MIME type কখনো বিশ্বাস করবেন না।
+
+**উদাহরণ:**
+```tsx
+"use client";
+import { useState } from "react";
+
+export function AvatarUpload() {
+  const [status, setStatus] = useState("");
+  async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const form = new FormData(e.currentTarget);
+    const file = form.get("avatar");
+    if (!(file instanceof File) || file.size > 2 * 1024 * 1024) {
+      setStatus("File must be 2 MB or smaller");
+      return;
+    }
+    setStatus("Uploading...");
+    const res = await fetch("/api/avatar", { method: "POST", body: form });
+    setStatus(res.ok ? "Uploaded" : "Upload failed");
+  }
+  return (
+    <form onSubmit={onSubmit}>
+      <input type="file" name="avatar" accept="image/png,image/jpeg" required />
+      <button type="submit">Upload</button>
+      <p role="status">{status}</p>
+    </form>
+  );
+}
+```
+
+**বিস্তারিত:**
+- Client-side চেক শুধু user experience-এর জন্য। Size, type, আর auth চেক server-এ আবার করুন।
+- বড় ফাইলে Route Handler বা সরাসরি S3 presigned upload ব্যবহার করুন; Server Action-এর body size limit আছে।
+- Random object key বানান আর আসল নাম metadata হিসেবে রাখুন।
+- শুধু extension বা MIME header নয়, magic bytes যাচাই করুন।
+- ফাইল বড় হলে `XMLHttpRequest` বা library দিয়ে progress দেখান; `fetch`-এ upload progress সীমিত।
+- ব্যর্থ upload পরিষ্কার করুন আর retention policy দিন।
+
+**সিনিয়র উত্তর:** Upload অবিশ্বস্ত input। Proxy আর server-এ size সীমিত করুন, ফাইল scan বা আলাদা করুন, আর সম্ভব হলে আলাদা domain বা signed URL থেকে পরিবেশন করুন।
+
+![অ্যানিমেশন: অতিরিক্ত প্রশ্ন ১৯: React আর Next.js-এ file upload কীভাবে সামলাবেন?](../images/anim-bn-sec-10-37.svg)
+
+---
+
 ## দ্রুত রিভিশন: React/Next.js-এর সেরা ১০ প্রশ্ন
 
 1. Reconciliation আর key

@@ -492,6 +492,613 @@ const id = res?.data?.[0]?.id;
 
 ---
 
+## Q18. When do you use Map, Set, WeakMap, and Symbol in JavaScript?
+
+**Short answer:** Use `Map` when keys are not strings or when you need insertion order and size. Use `Set` for unique values and fast membership checks. `WeakMap` and `WeakSet` hold objects weakly, so they do not stop garbage collection. `Symbol` makes a unique key that cannot clash with string keys.
+
+**Easy example:**
+```js
+const cache = new Map();
+cache.set(userId, { name: "Ada" });
+cache.has(userId);                 // true
+cache.delete(userId);
+
+const unique = [...new Set(["a", "b", "a"])];  // ["a", "b"]
+
+const meta = new WeakMap();
+function attach(el, data) { meta.set(el, data); }  // el can be garbage collected
+
+const ID = Symbol("id");
+const obj = { [ID]: 123 };
+obj[ID];                           // 123, hidden from normal string keys
+```
+
+**Deep dive:**
+- Object keys are strings or symbols. A `Map` keeps any value as a key, including objects, and does not convert keys to strings.
+- `Set` and `Map` keep insertion order. A frequent pattern is deduplication with `new Set(arr)` then spread back to an array.
+- `WeakMap` keys must be objects. Use it for private per-object data, such as DOM nodes or class instances, without a memory leak.
+- `WeakMap` is not iterable and has no `size`, because entries can disappear at any time.
+- `Symbol` keys are skipped by `JSON.stringify` and `Object.keys`, which is good for internal flags.
+- Use `Object.keys` / `Object.entries` on plain records; use `Map` when keys are dynamic or non-string.
+
+**Senior point:** For large hot paths, `Set.has` is much faster than `array.includes` (O(1) vs O(n)). Choose the structure for the operation, not for habit.
+
+![Animated: Q18. When do you use Map, Set, WeakMap, and Symbol in JavaScript?](images/anim-sec-13-28.svg)
+
+---
+
+## Q19. What is the difference between debounce and throttle?
+
+**Short answer:** Debounce waits until calls stop for N milliseconds, then runs once. Use it for search input and form validation. Throttle runs at most once every N milliseconds while calls continue. Use it for scroll, resize, and mouse move events.
+
+**Easy example:**
+```js
+function debounce(fn, ms) {
+  let timer;
+  return (...args) => {
+    clearTimeout(timer);
+    timer = setTimeout(() => fn(...args), ms);
+  };
+}
+
+function throttle(fn, ms) {
+  let last = 0;
+  return (...args) => {
+    const now = Date.now();
+    if (now - last >= ms) {
+      last = now;
+      fn(...args);
+    }
+  };
+}
+
+const search = debounce((q) => fetchResults(q), 300);
+const onScroll = throttle(() => updateHeader(), 100);
+```
+
+**Deep dive:**
+- Debounce is right for a burst of input where only the final value matters. Throttle is right for steady streams where you need regular updates.
+- Keep the timer handle and clear it on unmount. In React, return a cleanup from `useEffect`.
+- Cancel or ignore stale async results: keep a request sequence number and drop older responses.
+- Leading and trailing options change behavior. Decide whether the first call should run at once.
+- Do not reinvent it for complex cases; use a small tested utility or framework helper.
+- In server code, a rate limiter is not the same as debounce. Use the right tool.
+
+**Senior point:** Debounce reduces load, but it also delays feedback. For a search box, show a loading state and make sure the last keystroke's result wins.
+
+![Animated: Q19. What is the difference between debounce and throttle?](images/anim-sec-13-21.svg)
+
+---
+
+## Q20. What is currying, and when is it useful?
+
+**Short answer:** Currying turns a function that takes many arguments into a chain of functions that take one argument at a time. Partial application fixes some arguments now and returns a function for the rest. Both help reuse functions and build small, composable helpers.
+
+**Easy example:**
+```js
+// Curried add
+const add = (a) => (b) => a + b;
+add(2)(3);                      // 5
+
+// Partial application with bind
+function log(level, module, message) {
+  console.log(`[${level}] [${module}] ${message}`);
+}
+const infoAuth = log.bind(null, "INFO", "auth");
+infoAuth("login ok");
+
+// Reusable validator
+const hasMinLength = (min) => (value) => value.length >= min;
+const isValidName = hasMinLength(3);
+["Al", "Ada"].filter(isValidName);   // ["Ada"]
+```
+
+**Deep dive:**
+- Currying is about one-argument functions; partial application can fix several arguments at once. People often use the words for the same idea.
+- It is useful with `map`, `filter`, and callbacks where you need to pre-fill config.
+- Use explicit curried helpers instead of deeply point-free code. Readability beats cleverness.
+- TypeScript types look like `(a: number) => (b: number) => number`.
+- For logging or middleware, a factory function (`createLogger(module)`) is often clearer than currying.
+- Avoid currying when an options object is simpler, for example more than three arguments.
+
+**Senior point:** Small curried helpers are great at module boundaries. In a large codebase, too much point-free style makes stack traces and code search harder.
+
+![Animated: Q20. What is currying, and when is it useful?](images/anim-sec-13-22.svg)
+
+---
+
+## Q21. What are generators and iterators, and when do you use them?
+
+**Short answer:** An iterator produces values one at a time through `next()`. A generator (`function*`) writes an iterator with `yield`. Use generators to process large or lazy sequences, build custom iterables, and write async flows with `for await...of`.
+
+**Easy example:**
+```js
+function* range(start, end) {
+  for (let i = start; i < end; i++) yield i;
+}
+for (const n of range(1, 1000000)) {
+  if (n > 3) break;              // stops after 4 values, memory stays small
+}
+
+async function* paginate(url) {
+  let next = url;
+  while (next) {
+    const res = await fetch(next);
+    const page = await res.json();
+    yield page.items;
+    next = page.nextUrl;
+  }
+}
+
+for await (const items of paginate("/api/items")) {
+  console.log(items.length);
+}
+```
+
+**Deep dive:**
+- A generator pauses at `yield` and resumes on `next()`. It is useful for lazy pipelines that do not build a big array in memory.
+- `yield*` delegates to another generator.
+- Async generators are consumed with `for await...of` and are great for paginated APIs and streaming data.
+- `return()` on an iterator runs cleanup (for example `finally` in a generator) when the loop breaks.
+- Custom iterables implement `[Symbol.iterator]() { return { next() {...} }; }`.
+- Do not replace simple array loops with generators unless laziness or custom iteration helps.
+
+**Senior point:** Generators make data flow clear when you need one value at a time. For a large export job, an async generator is often cleaner than loading all rows into memory.
+
+![Animated: Q21. What are generators and iterators, and when do you use them?](images/anim-sec-13-23.svg)
+
+---
+
+## Q22. What is the difference between ESM and CommonJS modules?
+
+**Short answer:** ESM (`import`/`export`) is the official JavaScript module system: static imports, strict mode by default, top-level `await`, and live bindings. CommonJS (`require`/`module.exports`) is Node's older system: synchronous loading and dynamic requires. New code should use ESM, and packages should support both if they are libraries.
+
+**Easy example:**
+```js
+// ESM
+import fs from "node:fs/promises";
+import { fileURLToPath } from "node:url";
+export const name = "api";
+export default function handler() {}
+
+// Dynamic import (works in both)
+const mod = await import("./plugins/plugin.js");
+
+// CommonJS
+const path = require("node:path");
+module.exports = { handler };
+```
+
+**Deep dive:**
+- ESM imports are resolved before code runs, which enables tree shaking and static analysis. CommonJS can `require` inside a function or condition.
+- ESM runs in strict mode and does not provide `__dirname` or `__filename`. Use `import.meta.url` with `fileURLToPath`.
+- In ESM, `require` is not defined (unless `createRequire` is used). In CommonJS, `import` is not allowed.
+- Package `"type": "module"` makes `.js` files ESM. Use `.cjs` or `.mjs` for the other kind.
+- Named imports from CommonJS can need `default` interop. Check library docs and test on your Node version.
+- Do not mix module systems without a reason. It causes resolution bugs and confusing errors.
+
+**Senior point:** Pick ESM for new Node services and keep one style per package. Document the choice in the repo so tooling and tests match.
+
+![Animated: Q22. What is the difference between ESM and CommonJS modules?](images/anim-sec-13-24.svg)
+
+---
+
+## Q23. TypeScript: how do you validate API input with Zod and reuse the type?
+
+**Short answer:** Define a runtime schema with Zod, parse the input, and infer the TypeScript type from the schema with `z.infer`. The type alone does not validate data at runtime: a JSON request can break it. Validate at the boundary: HTTP input, env vars, queue messages, and third-party responses.
+
+**Easy example:**
+```ts
+import { z } from "zod";
+
+const CreateOrder = z.object({
+  item: z.string().min(1),
+  qty: z.number().int().positive().max(99),
+  note: z.string().max(200).optional(),
+});
+type CreateOrder = z.infer<typeof CreateOrder>;
+
+function parseOrder(raw: unknown): CreateOrder {
+  const result = CreateOrder.safeParse(raw);
+  if (!result.success) {
+    throw new Error(result.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; "));
+  }
+  return result.data;
+}
+```
+
+**Deep dive:**
+- `parse` throws on invalid data; `safeParse` returns `{ success, data, error }`. Use `safeParse` in request handlers so you can return 400 with details.
+- Validated data has the correct type after parsing. Before parsing, treat external input as `unknown`.
+- Use the same schema for types and validation: one source of truth, no drift.
+- Validate environment variables once at startup, for example `DATABASE_URL` and `PORT`, and fail fast if they are missing.
+- Strip or reject unknown fields (`z.object({...}).strict()`) when mass assignment is a risk.
+- Do not expose raw validation errors if they reveal internal schema names; map to a safe response.
+
+**Senior point:** TypeScript guarantees compile-time types, not runtime safety. Every API boundary needs a runtime check, and a shared schema is the cheapest way to keep types honest.
+
+![Animated: Q23. TypeScript: how do you validate API input with Zod and reuse the type?](images/anim-sec-13-25.svg)
+
+---
+
+## Q24. TypeScript: what are keyof, typeof, indexed access, mapped types, and conditional types?
+
+**Short answer:** `keyof T` gives a union of the keys of `T`. `typeof value` gives the type of a variable or object. `T["key"]` is an indexed access type. Mapped types build new object types from a union of keys. Conditional types choose a type with `extends ? :`. Together they power reusable utility types.
+
+**Easy example:**
+```ts
+type User = { id: string; name: string; role: "admin" | "member" };
+
+type UserKeys = keyof User;                 // "id" | "name" | "role"
+type UserName = User["name"];              // string
+
+const defaults = { page: 1, size: 20 };
+type Defaults = typeof defaults;            // { page: number; size: number }
+
+type Readonly<T> = { readonly [K in keyof T]: T[K] };
+type Nullable<T> = { [K in keyof T]: T[K] | null };
+
+type IsString<T> = T extends string ? "yes" : "no";
+type A = IsString<"hi">;                    // "yes"
+
+// Get a nested field type safely
+type UserId = User["id"];
+```
+
+**Deep dive:**
+- `keyof` plus indexed access lets you write `function get<T, K extends keyof T>(obj: T, key: K): T[K]`. This is type-safe property access.
+- Mapped types with `[K in keyof T]` can add `readonly`, `?`, or transform value types. `as` remapping can rename keys.
+- Conditional types distribute over unions. `Exclude`, `Extract`, `ReturnType`, and `Awaited` are built with them.
+- Avoid writing very complex type-level code in app services; it is hard to debug and slow to compile.
+- Test types with type-level tests or a small consumer file so refactors do not break inference.
+- Keep public types simple and legible. If a type needs a paragraph to explain, use a concrete interface instead.
+
+**Senior point:** Advanced types are tools for library authors and shared helpers. In app code, clear types and runtime validation prevent more bugs than clever conditional types.
+
+![Animated: Q24. TypeScript: what are keyof, typeof, indexed access, mapped types, and conditional typ](images/anim-sec-13-26.svg)
+
+---
+
+## Q25. How do you handle dates and time zones in JavaScript?
+
+**Short answer:** Store timestamps in UTC (or as ISO 8601 strings with `Z`), convert to the user's time zone only for display, and never rely on the server's local time zone. Use `Intl.DateTimeFormat` with an explicit `timeZone` for display, and a library such as date-fns-tz, Luxon, or Day.js if you do date math. Check the new `Temporal` API when your runtime supports it.
+
+**Easy example:**
+```js
+// Store UTC
+const now = new Date();
+const iso = now.toISOString();             // "2026-12-18T10:00:00.000Z"
+
+// Display in a specific zone
+const fmt = new Intl.DateTimeFormat("bn-BD", {
+  dateStyle: "medium",
+  timeStyle: "short",
+  timeZone: "Asia/Dhaka",
+});
+fmt.format(new Date(iso));
+
+// Avoid parsing non-standard strings
+new Date("2026-12-18");          // UTC midnight, not local midnight
+new Date(2026, 11, 18);           // local time; can shift in another zone
+```
+
+**Deep dive:**
+- A `Date` is an instant in time (milliseconds since epoch) plus local-time getters. The getters depend on the machine's time zone.
+- Store UTC in the database (`timestamptz` in PostgreSQL) and send ISO strings over APIs.
+- For birthdays or all-day events, store a plain date (`YYYY-MM-DD`), not a timestamp, to avoid day-shift bugs.
+- `new Date("YYYY-MM-DD")` is UTC midnight; `new Date(2026, 11, 18)` is local midnight. Mixing them causes off-by-one-day bugs.
+- DST (daylight saving time) changes day length and offsets. Add days with a time-zone-aware library, not `24 * 60 * 60 * 1000`.
+- Set `TZ=UTC` on servers and in tests, and test with users in two time zones.
+
+**Senior point:** Write down the rule in your project: store UTC, display in a named zone, and keep plain dates for calendar-only values. Most date bugs come from mixing these three.
+
+![Animated: Q25. How do you handle dates and time zones in JavaScript?](images/anim-sec-13-27.svg)
+
+---
+
+## Q26. What are ArrayBuffer and typed arrays, and when do you use them?
+
+**Short answer:** `ArrayBuffer` is a fixed block of raw bytes. Typed arrays (`Uint8Array`, `Int32Array`, `Float64Array`) and `DataView` read and write those bytes as numbers. Use them for binary data, image and audio processing, file formats, WebSockets, and performance-critical numeric work. In Node.js, `Buffer` is a `Uint8Array` subclass.
+
+**Easy example:**
+```js
+const buf = new ArrayBuffer(8);
+const view = new DataView(buf);
+view.setInt32(0, 1024);              // big-endian by default
+view.setInt32(4, 2048);
+console.log(view.getInt32(0));       // 1024
+
+const bytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47]); // PNG magic bytes
+const text = new TextEncoder().encode("hello");
+const back = new TextDecoder().decode(text);
+
+// Node Buffer is a Uint8Array
+const b = Buffer.from("hello", "utf8");
+console.log(b.length, b.toString("hex"));
+```
+
+**Deep dive:**
+- Typed arrays share the same buffer. `subarray()` creates a view without copying; `slice()` copies.
+- A typed array has a fixed element size and type. `DataView` lets you choose byte order (`littleEndian` flag) for network or file formats.
+- `ArrayBuffer` transferred to a Worker is detached from the sender. `SharedArrayBuffer` needs cross-origin isolation in browsers.
+- Endianness matters when you read binary protocols. `DataView` makes it explicit.
+- Use `TextEncoder` / `TextDecoder` for UTF-8 conversion; do not manually map code points.
+- For normal JSON and string data, typed arrays add complexity. Use them when bytes are the real payload.
+
+**Senior point:** Binary bugs are silent: one wrong offset shifts the whole file. Write a small test with known bytes for every parser you write.
+
+![Animated: Q26. What are ArrayBuffer and typed arrays, and when do you use them?](images/anim-sec-13-36.svg)
+
+---
+
+## Q27. How does garbage collection work in JavaScript, and what causes memory leaks?
+
+**Short answer:** JavaScript engines use mark-and-sweep garbage collection: an object is freed when no live reference can reach it. Leaks happen when something keeps a reference it should not: forgotten timers, global variables, event listeners, caches without limits, and detached DOM nodes.
+
+**Easy example:**
+```js
+// Leak: array grows forever in a module-level cache
+const cache = new Map();
+function save(key, value) { cache.set(key, value); }
+
+// Fix: cap the size with an LRU or delete old entries
+function saveBounded(key, value) {
+  cache.set(key, value);
+  if (cache.size > 1000) cache.delete(cache.keys().next().value);
+}
+
+// Leak: listener never removed
+window.addEventListener("resize", handler);
+// Fix: remove it when the component unmounts
+window.removeEventListener("resize", handler);
+```
+
+**Deep dive:**
+- In Node.js, use `--inspect` with Chrome DevTools, take heap snapshots, and compare retained objects after a repeated action.
+- A closure keeps variables alive as long as the function is reachable. A timer callback can keep a whole request object in memory.
+- `setInterval` without `clearInterval` is a common leak in both Node and browsers.
+- Caches need a size limit and TTL. Unbounded maps are a top cause of memory growth.
+- WeakMap and WeakSet let you attach data to objects without preventing collection.
+- In the browser, detached DOM nodes stay alive if a JS reference points to them; check the memory tab.
+
+**Senior point:** Memory leaks show up slowly: RSS grows over days and then OOM-kills the pod. Track memory over time and load-test the hot paths.
+
+![Animated: Q27. How does garbage collection work in JavaScript, and what causes memory leaks?](images/anim-sec-13-29.svg)
+
+---
+
+## Q28. How do equality checks work for Object.is, NaN, and Map keys?
+
+**Short answer:** `===` treats `NaN` as not equal to itself and `+0 === -0` as true. `Object.is` fixes both: `Object.is(NaN, NaN)` is true and `Object.is(+0, -0)` is false. `Map` and `Set` use the SameValueZero rule: `NaN` matches `NaN`, and `+0` and `-0` are the same key.
+
+**Easy example:**
+```js
+NaN === NaN;              // false
+Object.is(NaN, NaN);      // true
+Object.is(0, -0);         // false
+0 === -0;                 // true
+
+const set = new Set([NaN, NaN, +0, -0]);
+console.log(set.size);    // 2 (one NaN, one zero)
+
+const m = new Map();
+m.set(NaN, "unknown");
+console.log(m.get(NaN));  // "unknown"
+```
+
+**Deep dive:**
+- Use `===` for almost all equality checks. Avoid `==` except the explicit `x == null` check for both `null` and `undefined`.
+- Objects and arrays compare by reference with `===`, not by content: `{} === {}` is false.
+- `Object.is` is useful in React and state libraries to detect changes, because it handles `NaN` and signed zero correctly.
+- Deep equality needs a recursive or library check (`deepEqual`), and it must handle cycles.
+- `Map` keys are compared by SameValueZero, so two different objects with the same fields are different keys.
+- `Object.is` is not a replacement for deep comparison of objects.
+
+**Senior point:** If two objects must be equal by value, define a key (for example an ID) and use that key in the Map or Set.
+
+![Animated: Q28. How do equality checks work for Object.is, NaN, and Map keys?](images/anim-sec-13-30.svg)
+
+---
+
+## Q29. What modern array and object helpers should you know?
+
+**Short answer:** `flat` and `flatMap` flatten nested arrays, `at` reads from the end with a negative index, `findLast` / `findLastIndex` search from the end, `Object.groupBy` groups items by a callback, and `structuredClone` deep-copies data with cycles. These cover many old utility functions.
+
+**Easy example:**
+```js
+const arr = [[1, 2], [3, [4]]];
+arr.flat();                 // [1, 2, 3, [4]]
+arr.flat(Infinity);         // [1, 2, 3, 4]
+
+const users = [{ name: "Ada" }, { name: "Linus" }];
+users.flatMap((u) => u.name.split(""));  // ["A","d","a","L","i","n","u","s"]
+
+const last = [10, 20, 30].at(-1);        // 30
+const odd = [1, 2, 3, 4].findLast((n) => n % 2 === 1); // 3
+
+const byRole = Object.groupBy(users, (u) => (u.name === "Ada" ? "admin" : "member"));
+
+const copy = structuredClone({ a: 1, b: { c: 2 } });
+```
+
+**Deep dive:**
+- `Object.groupBy` returns an object with null prototype; use `Map.groupBy` when keys are not strings.
+- `structuredClone` throws on functions and DOM nodes, and it handles cycles and Map/Set. JSON clone loses those.
+- `findLast` is cleaner than `[...arr].reverse().find(...)`, which copies the array.
+- `flatMap` is a map followed by `flat(1)`. Use a plain `map` when you do not want flattening.
+- Check your runtime and TypeScript lib target for support; polyfill or use a utility if you need older browsers.
+- These helpers do not replace clear loops when a loop is easier to read.
+
+**Senior point:** Modern built-ins remove dependencies. Before adding a library for a one-line job, check whether the language or your runtime already has it.
+
+![Animated: Q29. What modern array and object helpers should you know?](images/anim-sec-13-31.svg)
+
+---
+
+## Q30. How do you format text, numbers, dates, and lists with Intl?
+
+**Short answer:** The `Intl` API formats numbers with locale rules via `Intl.NumberFormat`, dates with `Intl.DateTimeFormat`, relative time with `Intl.RelativeTimeFormat`, language-aware comparisons with `Intl.Collator`, and plurals with `Intl.PluralRules`. It is built into browsers and Node, so no library is needed for display.
+
+**Easy example:**
+```js
+const nf = new Intl.NumberFormat("bn-BD", { style: "currency", currency: "BDT" });
+nf.format(1234.5);                       // "৳১,২৩৪.৫০"
+
+const df = new Intl.DateTimeFormat("bn-BD", { dateStyle: "medium", timeZone: "Asia/Dhaka" });
+df.format(new Date("2026-12-18T10:00:00Z"));
+
+const rtf = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
+rtf.format(-2, "day");                   // "2 days ago"
+
+const lf = new Intl.ListFormat("en", { type: "conjunction" });
+lf.format(["A", "B", "C"]);            // "A, B, and C"
+
+const pr = new Intl.PluralRules("en");
+pr.select(1);                            // "one"
+```
+
+**Deep dive:**
+- Cache formatter objects. Creating a new `Intl.NumberFormat` in a loop is slow.
+- Always pass an explicit `timeZone` for dates. Without it, the server's zone leaks into the output.
+- Use `numberingSystem` or locale tags if you want Bengali digits (`bn-BD`) versus English digits in Bangla text.
+- `Intl.Collator` gives correct sort order for accents and non-Latin scripts: `arr.sort(new Intl.Collator("bn").compare)`.
+- `Intl` formatting depends on ICU data in the runtime. Check the output on the server and client, because versions can differ.
+- `Intl.Segmenter` splits text into graphemes, words, or sentences, which helps with search and character counts.
+
+**Senior point:** Display formatting belongs to the presentation layer, not the database. Store UTC and numbers as data; format once near the user.
+
+![Animated: Q30. How do you format text, numbers, dates, and lists with Intl?](images/anim-sec-13-32.svg)
+
+---
+
+## Q31. TypeScript: how do you type React props, state, and events?
+
+**Short answer:** Type props with an interface or type, including `children: React.ReactNode` when needed. Let `useState` infer simple values, and use a union or object type for complex state. Type event handlers with the right React event type: `React.ChangeEvent<HTMLInputElement>`, `React.FormEvent<HTMLFormElement>`, `React.MouseEvent<HTMLButtonElement>`.
+
+**Easy example:**
+```tsx
+type Status = "idle" | "loading" | "error";
+
+type ButtonProps = {
+  label: string;
+  onClick: () => void;
+  disabled?: boolean;
+  children?: React.ReactNode;
+};
+
+export function Button({ label, onClick, disabled = false }: ButtonProps) {
+  return <button onClick={onClick} disabled={disabled}>{label}</button>;
+}
+
+export function NameForm({ onSave }: { onSave: (name: string) => void }) {
+  const [name, setName] = useState("");
+  function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    onSave(name);
+  }
+  return (
+    <form onSubmit={handleSubmit}>
+      <input value={name} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setName(e.target.value)} />
+      <Button label="Save" onClick={() => onSave(name)} disabled={!name} />
+    </form>
+  );
+}
+```
+
+**Deep dive:**
+- Do not use `React.FC` by default; a plain function with typed props is simpler and composes better.
+- `useState<Status>("idle")` narrows the state to the union. Use a discriminated union for state with data: `{ status: "error"; message: string }`.
+- Generic components: `function List<T>({ items, render }: { items: T[]; render: (item: T) => React.ReactNode })`.
+- Prefer `unknown` for data from outside, then validate and narrow the type.
+- Do not type handlers as `any`. The event type gives `e.target` and `e.currentTarget` correctly.
+- `ComponentProps<"button">` lets you extend native props: `type Props = React.ComponentProps<"button"> & { variant: "primary" | "ghost" }`.
+
+**Senior point:** Good prop types are the component API. Do not over-use `any` to silence errors; if a type is hard, fix the component boundary or model the state as a union.
+
+![Animated: Q31. TypeScript: how do you type React props, state, and events?](images/anim-sec-13-33.svg)
+
+---
+
+## Q32. TypeScript: when do you use satisfies, as const, and discriminated unions?
+
+**Short answer:** `as const` freezes literals into their exact value types. `satisfies Type` checks that a value matches a type while keeping the narrower inferred type. A discriminated union is a set of object types with a shared literal field (for example `type` or `status`) that lets TypeScript narrow the whole object in a `switch`.
+
+**Easy example:**
+```ts
+type Route = { path: string; auth: boolean };
+const routes = {
+  home: { path: "/", auth: false },
+  admin: { path: "/admin", auth: true },
+} satisfies Record<string, Route>;
+// routes.admin.path stays "/admin" (narrow), but typos are checked
+
+const COLORS = ["red", "green", "blue"] as const;
+type Color = (typeof COLORS)[number];    // "red" | "green" | "blue"
+
+type Result =
+  | { status: "ok"; data: string }
+  | { status: "error"; message: string };
+
+function handle(r: Result) {
+  if (r.status === "ok") return r.data.toUpperCase();
+  return r.message;                       // narrowed to error variant
+}
+```
+
+**Deep dive:**
+- `satisfies` validates the shape without widening the value to the annotated type. Great for config maps and constants.
+- `as const` makes arrays readonly tuples and object properties readonly literal types. Do not cast to `as` for a type that may not be true.
+- Discriminated unions often replace booleans like `loading`, `error`, `data` that allow impossible states.
+- Add a `never` check in the default branch to catch a missing case at compile time.
+- Type guards (`x is Foo`) and `in` checks narrow unions in runtime code.
+- Keep unions small and flat. If a branch has many fields, split the type.
+
+**Senior point:** Model impossible states out of existence with discriminated unions. Then a whole class of runtime bugs becomes a compile error.
+
+![Animated: Q32. TypeScript: when do you use satisfies, as const, and discriminated unions?](images/anim-sec-13-34.svg)
+
+---
+
+## Q33. How should you configure TypeScript strictness and module resolution for an app?
+
+**Short answer:** Turn on `strict: true` and keep it on. Add `noUncheckedIndexedAccess`, `noImplicitOverride`, and `forceConsistentCasingInFileNames` where practical. Use `module: "NodeNext"` (or `"Node16"`) for Node apps, and `moduleResolution: "Bundler"` for apps built by Vite, Next.js, or a bundler. Include only source files and keep `skipLibCheck: true` to avoid third-party type noise.
+
+**Easy example:**
+```json
+// tsconfig.json (Node.js API)
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noImplicitOverride": true,
+    "outDir": "dist",
+    "rootDir": "src",
+    "skipLibCheck": true,
+    "esModuleInterop": true,
+    "sourceMap": true
+  },
+  "include": ["src/**/*.ts"],
+  "exclude": ["node_modules", "dist"]
+}
+```
+
+**Deep dive:**
+- `strict` enables `noImplicitAny`, `strictNullChecks`, `strictFunctionTypes`, and more. Do not turn it off for a deadline; fix types instead.
+- `noUncheckedIndexedAccess` makes `arr[i]` return `T | undefined`, which catches real bugs but may need small checks.
+- For Next.js, use the generated config and add `paths` such as `"@/*": ["./*"]`.
+- For a mixed repo, use project references or separate `tsconfig` files for app, tests, and tools.
+- `moduleResolution: "Bundler"` allows extensionless imports that bundlers support; `NodeNext` requires `.js` extensions in ESM imports.
+- Run `tsc --noEmit` in CI and do not let editors show errors that CI never checks.
+
+**Senior point:** Strict TypeScript is a team agreement. Start strict on new projects, and migrate old code file by file instead of disabling checks globally.
+
+![Animated: Q33. How should you configure TypeScript strictness and module resolution for an app?](images/anim-sec-13-35.svg)
+
+---
+
 ## Quick revision: top 10 JavaScript/TypeScript questions
 
 1. `var` / `let` / `const`, hoisting, TDZ

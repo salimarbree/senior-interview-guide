@@ -470,6 +470,856 @@ curl --unix-socket /var/run/docker.sock http://localhost/version
 
 ---
 
+## অতিরিক্ত প্রশ্ন ৪: grep, awk আর sed-এর মানে কী, আর কখন ব্যবহার করবেন?
+
+**ছোট উত্তর:** `grep` মানে "global regular expression print": প্যাটার্নের সাথে মিল থাকা লাইন খুঁজে বের করে। `awk`-এর নাম লেখকদের নাম থেকে (Aho, Weinberger, Kernighan): এটি কলাম বেছে নেয় আর ছোট হিসাব করে। `sed` মানে "stream editor": stream বা ফাইলের টেক্সট বদলায়। খোঁজার জন্য grep, কলাম পড়া আর যোগের জন্য awk, আর replace করার জন্য sed ব্যবহার করুন।
+
+**উদাহরণ:**
+```bash
+grep -c ' 500 ' /var/log/nginx/access.log     # 500 রেসপন্স গণনা
+awk '{print $1}' /var/log/nginx/access.log | sort | uniq -c | sort -rn | head   # টপ IP
+sed -i.bak 's/old.example.com/new.example.com/g' /etc/nginx/nginx.conf   # replace করে ব্যাকআপ রাখুন
+```
+
+**কেন আর কখন:**
+- দ্রুত খোঁজার জন্য `grep`: error code, user ID, বা অনেক ফাইলে একটা শব্দ (`-r`), লাইন নম্বরসহ (`-n`), না মেলা লাইন (`-v`), extended regex (`-E`), বা আশপাশের লাইন (`-C 2`)।
+- উত্তর যখন কোনো কলামে, তখন `awk`: response time, size, গণনা, যোগফল। CSV-র জন্য `-F,`, প্রথম ঘরের জন্য `$1`, শেষ ঘরের জন্য `$NF`, সারি নম্বরের জন্য `NR`, আর যোগফলের জন্য `END { print sum }`।
+- ফাইল বা pipeline-এ লাইন বদলাতে বা মুছতে `sed`। `s/old/new/g` একটি লাইনের সব মিল বদলায়। `-i.bak` ফাইল বদলে আগের ভার্সনের ব্যাকআপ রাখে। config এডিটের আগে `-i` ছাড়া টেস্ট করুন।
+
+**সিনিয়র উত্তর:** `grep` টেক্সট খোঁজে, `awk` ঘর পড়ে, `sed` টেক্সট বদলায়। ব্যাকআপ আর `nginx -t`-এর মতো config টেস্ট ছাড়া live config-এ `sed` চালাবেন না। ছোট কমান্ডের pipeline দীর্ঘ shell script-এর চেয়ে সহজে debug হয়।
+
+![অ্যানিমেশন: অতিরিক্ত প্রশ্ন ৪: grep, awk আর sed-এর মানে কী, আর কখন ব্যবহার করবেন?](../images/anim-bn-sec-12-30.svg)
+
+---
+
+## অতিরিক্ত প্রশ্ন ৫: টিউটোরিয়াল: grep আর awk দিয়ে Nginx access log কীভাবে পড়ব?
+
+**ছোট উত্তর:** একটি log লাইন দেখতে এমন: `203.0.113.5 - - [18/Dec/2026:10:00:01 +0600] "GET /api/orders HTTP/1.1" 500 512`। প্রথম ঘর IP, request কোটেশনের ভেতরে, আর তার ঠিক পরেই status code। গণনার আগে ফরম্যাট যাচাই করুন।
+
+**টিউটোরিয়াল:**
+```bash
+# ১. log ফরম্যাট দেখুন: ঘরগুলো কি space দিয়ে আলাদা? সময় কি [ ]-এর ভেতরে?
+head -n 3 /var/log/nginx/access.log
+
+# ২. grep দিয়ে 500 রেসপন্স গণনা
+#    combined ফরম্যাটে status হলো $9, URL হলো $7, আর bytes হলো $10।
+grep -c ' 500 ' /var/log/nginx/access.log
+
+# ৩. টপ ১০টি IP
+awk '{print $1}' /var/log/nginx/access.log | sort | uniq -c | sort -rn | head -10
+
+# ৪. টপ ১০টি ব্যর্থ URL (status 500)
+awk '$9 == 500 {print $7}' /var/log/nginx/access.log | sort | uniq -c | sort -rn | head -10
+
+# ৫. status 200-এর মোট response bytes
+awk '$9 == 200 {sum += $10} END {printf "%.1f MB\n", sum/1024/1024}' /var/log/nginx/access.log
+
+# ৬. প্রতি মিনিটে request (সময়ের ঘর ব্যবহার করে)
+awk '{print substr($4, 2, 17)}' /var/log/nginx/access.log | sort | uniq -c | tail -20
+```
+
+**কেন আর কখন:**
+- একটা শর্তের জন্য grep দ্রুত ("সব 500 লাইন দেখাও")। কিন্তু IP-ভিত্তিক গণনা, টপ URL বা যোগফল দরকার হলে এটি ধীর। awk ঘরগুলো পড়ে একবারেই হিসাব করে।
+- `sort | uniq -c | sort -rn` একই মান বারবার এলে সেগুলোকে ক্রমে সাজায়। log দেখা কমান্ডের সাধারণ গড়ন এটাই।
+- গণনায় ভরসা করার আগে সবসময় `head -n 3` চালান আর প্যাটার্ন `grep` দিয়ে যাচাই করুন। একটা বাড়তি কোট বা ভিন্ন log ফরম্যাট ভুল উত্তর দেয়।
+- log যদি compressed হয়, `cat` আর `grep`-এর বদলে `zcat` বা `zgrep` ব্যবহার করুন: `zgrep -c ' 500 ' /var/log/nginx/access.log.1.gz`।
+
+**সিনিয়র উত্তর:** ব্যস্ত production disk-এ peak time-এ ভারী scan চালাবেন না। আগে log কপি বা rotate করুন। দীর্ঘমেয়াদি প্রশ্নের জন্য Loki, Elasticsearch, বা OpenTelemetry-র মতো index tool ব্যবহার করুন।
+
+![অ্যানিমেশন: অতিরিক্ত প্রশ্ন ৫: টিউটোরিয়াল: grep আর awk দিয়ে Nginx access log কীভাবে পড়ব?](../images/anim-bn-sec-12-24.svg)
+
+---
+
+## অতিরিক্ত প্রশ্ন ৬: Ubuntu-তে /etc মানে কী, আর "etc." মানে কী?
+
+**ছোট উত্তর:** `/etc` হলো সিস্টেম config ফাইলের ডিরেক্টরি। এর পূর্ণরূপ "editable text configuration" (আধুনিক নাম; আগে ছিল "etcetera")। সাধারণ ইংরেজিতে "etc." মানে "ইত্যাদি" (et cetera)। `ls /etc`-এ path মানে config ফোল্ডার। `grep, awk, etc.`-এ "etc." মানে "এবং এ জাতীয় আরও tool"।
+
+**উদাহরণ:**
+```bash
+ls /etc/nginx/            # Nginx config ফাইল
+cat /etc/os-release       # Ubuntu ভার্সন
+cat /etc/hosts            # লোকাল name -> IP ম্যাপ
+sudo nano /etc/nginx/sites-available/default   # root অনুমতি নিয়ে এডিট
+```
+
+**কেন আর কখন:**
+- `/etc`-এ থাকে এমন সেটিংস যা restart-এর পরও থাকে। `/var/log`-এ log, `/var/lib`-এ service data, `/run`-এ runtime ফাইল, `/home`-এ user ফাইল। অ্যাপের config সঠিক জায়গায় রাখুন, যাতে ব্যাকআপ আর permission পরিষ্কার থাকে।
+- Config ফাইল editable text হওয়া ইচ্ছাকৃত: Git-এ দেখা যায়, diff করা যায়, Ansible বা ছোট script দিয়ে বদলানো যায়।
+- এডিটের পর reload-এর আগে service টেস্ট করুন: `sudo nginx -t && sudo systemctl reload nginx`।
+
+**সিনিয়র উত্তর:** secret manager বা সীমিত permission-এর environment ফাইল থাকলে `/etc`-এ সাদা টেক্সটে secret রাখবেন না। ফাইল ওখানে রাখতেই হলে mode `600` আর owner `root` দিন।
+
+![অ্যানিমেশন: অতিরিক্ত প্রশ্ন ৬: Ubuntu-তে /etc মানে কী, আর "etc." মানে কী?](../images/anim-bn-sec-12-25.svg)
+
+---
+
+## অতিরিক্ত প্রশ্ন ৭: Ubuntu সার্ভারের সাধারণ কমান্ডের নামের মানে কী, আর কখন ব্যবহার করবেন?
+
+**ছোট উত্তর:** অনেক নাম কয়েকটি ইংরেজি শব্দের সংক্ষিপ্ত রূপ: `sudo` = substitute user do (root হিসেবে চালানো), `apt` = advanced package tool, `systemctl` = system control, `journalctl` = journal control, `chmod` = change mode, `chown` = change owner, `tail` = ফাইলের শেষ অংশ, `less` = টেক্সট পাতা ধরে পড়া, `ss` = socket statistics, `ps` = process status, `df` = disk free, `du` = disk usage, `curl` = client URL, `find` = ফাইল খোঁজা, আর `xargs` = execute arguments।
+
+**উদাহরণ:**
+```bash
+sudo apt update && sudo apt install nginx     # প্যাকেজ ইনস্টল
+systemctl status nginx                        # service চলছে কি?
+journalctl -u nginx -n 50 --no-pager          # শেষ ৫০টি service log লাইন
+chmod 640 /etc/nginx/nginx.conf               # owner rw, group r, অন্যরা কিছুই না
+chown www-data:www-data /var/www/app          # ফাইল web user-কে দিন
+ss -tulpn | grep :443                         # 443 পোর্টে কে শুনছে?
+ps aux --sort=-%mem | head                    # বেশি memory ব্যবহারকারী process
+df -h && du -sh /var/log/*                    # disk খালি জায়গা আর ফোল্ডারের আকার
+curl -I http://localhost/health               # HTTP রেসপন্স দেখুন
+```
+
+**কেন আর কখন:**
+- প্যাকেজ আর service: `apt` সফটওয়্যার ইনস্টল করে। `systemctl` service চালু, বন্ধ, enable আর চেক করে।
+- Log আর process: `journalctl` systemd log পড়ে। `tail -f` live log দেখায়। `ps` আর `top` process দেখায়।
+- ফাইল আর permission: `chmod` অনুমতি বদলায়। `chown` মালিক বদলায়। `find` নাম, আকার বা সময় দিয়ে ফাইল খোঁজে।
+- নেটওয়ার্ক আর HTTP: `ss` খোলা পোর্ট আর socket দেখায়। `curl` ব্রাউজার ছাড়াই endpoint টেস্ট করে।
+- সাহায্য: `man grep` বা `কমান্ড --help` প্রতিটি flag ব্যাখ্যা করে। ইন্টারনেট থেকে কমান্ড কপি করার আগে manual দেখুন।
+
+**সিনিয়র উত্তর:** config বদলালে `systemctl reload` ব্যবহার করুন, আর দরকার হলেই কেবল `systemctl restart`। Restart খোলা connection কেটে দেয়; reload দেয় না। service কোনটি সমর্থন করে তা জেনে রাখুন।
+
+![অ্যানিমেশন: অতিরিক্ত প্রশ্ন ৭: Ubuntu সার্ভারের সাধারণ কমান্ডের নামের মানে কী, আর কখন ব্যবহা](../images/anim-bn-sec-12-26.svg)
+
+---
+
+## অতিরিক্ত প্রশ্ন ৮: find আর xargs একসাথে কীভাবে কাজ করে, আর কখন ব্যবহার করবেন?
+
+**ছোট উত্তর:** `find` নাম, ধরন, আকার, সময় বা permission দিয়ে ফাইল খোঁজে। `xargs` standard input থেকে নামের তালিকা নিয়ে আরেকটি কমান্ডে argument হিসেবে পাঠায়। কমান্ডে ফাইলের নাম argument হিসেবে দরকার হলে, সাধারণ টেক্সট হিসেবে নয়, তখন দুটো একসাথে ব্যবহার করুন।
+
+**উদাহরণ:**
+```bash
+# পুরোনো .log ফাইল খুঁজে gzip করুন
+find /var/log/app -name '*.log' -mtime +7 -print0 | xargs -0 gzip
+
+# যেসব ফাইলে একটি string আছে, শুধু নাম দেখান
+find /srv/app -type f -name '*.js' -print0 | xargs -0 grep -l 'deprecated'
+
+# ৩০ দিনের পুরোনো ফাইল মুছুন (আগে তালিকা দেখুন!)
+find /tmp/uploads -type f -mtime +30
+find /tmp/uploads -type f -mtime +30 -delete
+```
+
+**কেন আর কখন:**
+- `find ... -print0 | xargs -0 ...` ফাইলের নামে space বা newline থাকলেও নিরাপদে কাজ করে। `-0` ছাড়া space থাকা নামে কমান্ড ভেঙে যায়।
+- xargs দরকার না হলে `-exec ... {} +` ব্যবহার করুন: `find /srv/app -name '*.bak' -exec rm {} +`।
+- কিছু মুছার বা বদলানোর আগে তালিকা print করুন। ছোট ফোল্ডারে আগে টেস্ট করুন।
+
+**সিনিয়র উত্তর:** `xargs` আর ধ্বংসাত্মক কমান্ডে সাবধান থাকুন। একটা ভুল path ভুল ফাইল মুছে ফেলতে পারে। কড়া filter দিয়ে `-delete` বা `+` সহ `-exec` ব্যবহার করুন, আর কী বদলাল তার log রাখুন।
+
+![অ্যানিমেশন: অতিরিক্ত প্রশ্ন ৮: find আর xargs একসাথে কীভাবে কাজ করে, আর কখন ব্যবহার করবেন?](../images/anim-bn-sec-12-27.svg)
+
+---
+
+## অতিরিক্ত প্রশ্ন ৯: sed দিয়ে config ফাইলের টেক্সট কীভাবে নিরাপদে বদলাব?
+
+**ছোট উত্তর:** আগে standard output-এ `sed` চালিয়ে টেস্ট করুন। তারপর `-i.bak` দিয়ে ফাইল এডিট করে ব্যাকআপ রাখুন। বিশেষ অক্ষর escape করুন, আর এমন প্যাটার্ন নিন যা খুব বেশি মিল ফেলবে না।
+
+**উদাহরণ:**
+```bash
+# ১. পরিবর্তন দেখুন (কিছুই লেখা হয় না)
+sed 's/worker_processes 1;/worker_processes auto;/' /etc/nginx/nginx.conf
+
+# ২. জায়গাতেই এডিট করুন আর ব্যাকআপ ফাইল রাখুন
+sudo sed -i.bak 's/worker_processes 1;/worker_processes auto;/' /etc/nginx/nginx.conf
+
+# ৩. ফল দেখুন আর service টেস্ট করুন
+grep worker_processes /etc/nginx/nginx.conf
+sudo nginx -t && sudo systemctl reload nginx
+```
+
+**কেন আর কখন:**
+- `s/old/new/g` প্রতি লাইনে সব মিল বদলায়; `s/old/new/` শুধু প্রথমটি। মিল সীমিত করতে লাইন নম্বর বা `^worker_processes`-এর মতো প্যাটার্ন দিন।
+- `-i` ফাইলে লেখে। `-i.bak` ফাইলে লিখে আগের ভার্সনের `file.bak` সেভ করে।
+- বড় বা গঠনগত এডিটে (JSON, YAML) আসল parser বা ফরম্যাট মানে এমন tool ব্যবহার করুন। `sed` কোট বা indentation ভেঙে দিতে পারে।
+
+**সিনিয়র উত্তর:** production-এ config management tool বা রিভিউ করা commit দিয়ে বদলান, আর rollback সহজ রাখুন। `sed -i` এক সার্ভারে দ্রুত ঠিক করে, কিন্তু কোনো ইতিহাস রাখে না।
+
+![অ্যানিমেশন: অতিরিক্ত প্রশ্ন ৯: sed দিয়ে config ফাইলের টেক্সট কীভাবে নিরাপদে বদলাব?](../images/anim-bn-sec-12-28.svg)
+
+---
+
+## অতিরিক্ত প্রশ্ন ১০: pipe কেন ব্যবহার করি, আর `command1 | command2` কীভাবে পড়ব?
+
+**ছোট উত্তর:** pipe `|` বাঁ দিকের কমান্ডের standard output ডান দিকের কমান্ডের standard input-এ পাঠায়। এতে ছোট একটা প্রশ্ন ধাপে ধাপে সাজানো যায়: লাইন দেখাও, কলাম নাও, সাজাও, গণনা করো, টপ ১০ দেখাও। প্রতিটি কমান্ড একটা কাজ করে।
+
+**উদাহরণ:**
+```bash
+# কোন URL-এ সবচেয়ে বেশি 404 রেসপন্স?
+awk '$9 == 404 {print $7}' /var/log/nginx/access.log \
+  | sort | uniq -c | sort -rn | head -10
+
+# status সহজে মেলানো গেলে আগে grep দিয়ে একই কাজ:
+grep ' 404 ' /var/log/nginx/access.log | awk '{print $7}' | sort | uniq -c | sort -rn | head
+```
+
+**কেন আর কখন:**
+- pipe temporary ফাইল এড়ায় আর কমান্ড live রাখে: একটা ধাপ যোগ বা বাদ দিয়ে টেস্ট করা যায়।
+- ডেটা বাঁ থেকে ডানে যায়। উত্তর ভুল হলে যেকোনো ধাপের পরে `head -n 20` দিয়ে দেখুন সেটা কী print করছে।
+- মাঝখানে কপি রাখতে চাইলে `tee file`, আর শেষ ফল সেভ করতে চাইলে `> file` ব্যবহার করুন।
+
+**সিনিয়র উত্তর:** pipeline ততটাই নির্ভরযোগ্য যতটা তার input। log ফরম্যাট আর exit status (`echo $?`) দেখুন। ভুল প্যাটার্ন খালি ফল দিতে পারে, যা দেখে মনে হয় "কোনো error নেই"।
+
+![অ্যানিমেশন: অতিরিক্ত প্রশ্ন ১০: pipe কেন ব্যবহার করি, আর command1 | command2 কীভাবে পড়ব?](../images/anim-bn-sec-12-29.svg)
+
+---
+
+## অতিরিক্ত প্রশ্ন ১১: Linux ফাইল permission, chmod, chown আর umask কীভাবে কাজ করে?
+
+**ছোট উত্তর:** প্রতি ফাইলের একজন owner, একটি group, আর তিন সেট permission থাকে: user, group, others। প্রতি সেটে আছে read (`r` = 4), write (`w` = 2), execute (`x` = 1)। `chmod` permission বদলায়, `chown` owner আর group বদলায়, আর `umask` ঠিক করে নতুন ফাইল কোন permission পাবে না।
+
+**উদাহরণ:**
+```bash
+ls -l /var/www/app            # -rw-r--r-- 1 root root ...
+chmod 644 app.js              # owner rw, group r, others r
+chmod 755 deploy.sh           # script: owner rwx, others rx
+chmod 600 .env                # secret: শুধু owner rw
+chown -R www-data:www-data /var/www/app
+umask                         # সাধারণত 0022: নতুন ফাইল 644, ফোল্ডার 755
+```
+
+**কেন আর কখন:**
+- যতটা কম permission-এ কাজ চলে ততটাই দিন। Config আর app ফাইল সাধারণত `644`, script আর ফোল্ডার `755`, secret `600`।
+- `chmod +x` সবাইকে execute দেয়। কে চালাতে পারবে নিয়ন্ত্রণ করতে `chmod 755` বা `chmod u+x` ব্যবহার করুন।
+- `chown` root হিসেবে চালাতে হয়। Deploy-এর পর ভুল owner হলে 403 বা "permission denied" আসে।
+- `ls -ld /var/www/app` ফোল্ডার দেখায়, ভেতরের ফাইল নয়। `namei -l /var/www/app/app.js` পুরো path-এর প্রতি permission দেখায়।
+
+**সিনিয়র উত্তর:** দ্রুত ঠিক করতে কখনো পুরো system ফোল্ডারে `chmod 777` বা `chown -R` ব্যবহার করবেন না। কোন একটি ফাইল বা group ভুল, তা খুঁজে সেইটাই ঠিক করুন। Owner বদলানোর পর অ্যাপ টেস্ট করুন।
+
+![অ্যানিমেশন: অতিরিক্ত প্রশ্ন ১১: Linux ফাইল permission, chmod, chown আর umask কীভাবে কাজ করে?](../images/anim-bn-sec-12-40.svg)
+
+---
+
+## অতিরিক্ত প্রশ্ন ১২: systemd দিয়ে service কীভাবে সামলাবেন?
+
+**ছোট উত্তর:** systemd unit ফাইল থেকে service চালায়, বেশিরভাগ থাকে `/etc/systemd/system/`-এ। `systemctl start`, `stop`, `restart`, `reload`, `enable`, `status` ব্যবহার করুন। Log পড়তে `journalctl -u <service>`। Unit ফাইল বদলালে `systemctl daemon-reload` চালান।
+
+**উদাহরণ:**
+```ini
+# /etc/systemd/system/myapp.service
+[Unit]
+Description=My API
+After=network.target
+
+[Service]
+User=www-data
+WorkingDirectory=/srv/myapp
+ExecStart=/srv/myapp/.venv/bin/gunicorn app:app -b 127.0.0.1:8000
+Restart=on-failure
+RestartSec=3
+EnvironmentFile=/etc/myapp.env
+
+[Install]
+WantedBy=multi-user.target
+```
+```bash
+sudo systemctl daemon-reload
+sudo systemctl enable --now myapp
+systemctl status myapp
+journalctl -u myapp -n 50 --no-pager
+sudo systemctl reload-or-restart myapp
+```
+
+**কেন আর কখন:**
+- সাধারণ background process reboot-এ মরে যায়। systemd service boot-এ চালু হয়, crash-এর পর আবার ওঠে, আর log journal-এ লেখে।
+- অ্যাপ connection না কেটে config আবার পড়লে `reload`; binary বা unit বদলালে `restart`।
+- `RestartSec`-সহ `Restart=on-failure` দ্রুত crash loop আটকায়।
+- Reboot-এর পর কী ভাঙল তা `systemctl list-units --failed` দেখায়।
+
+**সিনিয়র উত্তর:** `User=`-এ non-root user দিন আর লেখার path সীমিত রাখুন। Shutdown-এ connection শেষ করতে সময় লাগলে `TimeoutStopSec` সেট করুন।
+
+![অ্যানিমেশন: অতিরিক্ত প্রশ্ন ১২: systemd দিয়ে service কীভাবে সামলাবেন?](../images/anim-bn-sec-12-31.svg)
+
+---
+
+## অতিরিক্ত প্রশ্ন ১৩: cron আর systemd timer দিয়ে কাজ কীভাবে schedule করবেন?
+
+**ছোট উত্তর:** cron সময়ের প্যাটার্ন অনুযায়ী crontab থেকে কমান্ড চালায়। একটি crontab লাইনে পাঁচটি সময়ের ঘর (`minute hour day month weekday`) আর তারপর কমান্ড থাকে। systemd timer একই কাজ করে, log journal-এ যায় আর নির্ভরতা নিয়ন্ত্রণ ভালো। নতুন কাজে আধুনিক Ubuntu-তে timer, আর সহজ এক-লাইন কাজে cron ব্যবহার করুন।
+
+**উদাহরণ:**
+```bash
+crontab -e
+# প্রতিদিন ০২:৩০-এ backup, output log-এ যোগ হবে
+30 2 * * * /usr/local/bin/backup.sh >> /var/log/backup.log 2>&1
+
+# নিজের job দেখুন
+crontab -l
+
+# আগে একই user আর environment দিয়ে কমান্ড টেস্ট করুন
+sudo -u backup /usr/local/bin/backup.sh
+```
+```ini
+# /etc/systemd/system/backup.timer
+[Unit]
+Description=Daily backup
+
+[Timer]
+OnCalendar=*-*-* 02:30:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+```
+
+**কেন আর কখন:**
+- cron সহজ আর আগে থেকেই আছে। নির্দিষ্ট সময়ে একটি কমান্ড দরকার হলে ব্যবহার করুন।
+- Timer দেখতে সহজ (`journalctl -u backup`), মিস হওয়া job চালাতে পারে (`Persistent=true`), আর অন্য unit-এর উপর নির্ভর করতে পারে।
+- cron-এর `PATH` ছোট। `/usr/bin/node`-এর মতো পূর্ণ path দিন আর crontab-এর উপরে variable সেট করুন।
+- একই সময়ে দুবার চলা আটকাতে `flock`: `30 2 * * * flock -n /tmp/backup.lock /usr/local/bin/backup.sh`।
+- `timedatectl` দিয়ে timezone দেখুন, আর job না চললে `grep CRON /var/log/syslog` বা `journalctl -u cron` দেখুন।
+
+**সিনিয়র উত্তর:** Restore টেস্ট না করা পর্যন্ত backup আসল নয়। প্রতি রানের শুরু, শেষ আর আকার log করুন, আর fail বা বেশি দেরি হলে alert দিন।
+
+![অ্যানিমেশন: অতিরিক্ত প্রশ্ন ১৩: cron আর systemd timer দিয়ে কাজ কীভাবে schedule করবেন?](../images/anim-bn-sec-12-32.svg)
+
+---
+
+## অতিরিক্ত প্রশ্ন ১৪: সার্ভারে SSH নিরাপদে কীভাবে ব্যবহার করব?
+
+**ছোট উত্তর:** Password নয়, key pair ব্যবহার করুন। Public key সার্ভারের `~/.ssh/authorized_keys`-এ রাখুন, private key শুধু নিজের মেশিনে রাখুন, আর `ssh user@host` দিয়ে ঢুকুন। Connection ব্যর্থ হলে `ssh -v` দেখুন, ফাইল কপি করতে `scp` বা `rsync` ব্যবহার করুন।
+
+**উদাহরণ:**
+```bash
+# নিজের মেশিনে: key বানান (না থাকলে)
+ssh-keygen -t ed25519 -C "you@example.com"
+
+# Public key সার্ভারে কপি করুন
+ssh-copy-id user@server.example.com
+
+# ঢুকুন আর ফাইল কপি করুন
+ssh user@server.example.com
+scp ./build.tar.gz user@server.example.com:/tmp/
+rsync -avz --dry-run ./dist/ user@server.example.com:/var/www/app/
+
+# দূরের database port নিজের মেশিনে tunnel করুন
+ssh -L 5433:127.0.0.1:5432 user@server.example.com
+```
+
+**কেন আর কখন:**
+- Key password-এর চেয়ে অনেক কঠিন ভাঙা। ল্যাপটপ সুরক্ষিত রাখতে private key-তে passphrase দিন।
+- `/etc/ssh/sshd_config`-এ `PasswordAuthentication no`, `PermitRootLogin no`, আর `AllowUsers deploy` দিন। বর্তমান session না বন্ধ করে নতুন টার্মিনালে টেস্ট করুন।
+- `~/.ssh/config` দিয়ে সার্ভারকে ছোট নাম, user আর key দিন।
+- `~/.ssh` (`700`) আর `authorized_keys` (`600`) permission দেখুন। খুব খোলা থাকলে sshd সেগুলো উপেক্ষা করে।
+- Local port forward (`-L`) firewall port না খুলেই private service-এ পৌঁছানোর নিরাপদ উপায়।
+
+**সিনিয়র উত্তর:** sshd config বদলালে `sudo sshd -t` চালিয়ে SSH reload করুন। একটা session খোলা রাখুন, যাতে ভুল config আপনাকে বাইরে আটকে না দেয়।
+
+![অ্যানিমেশন: অতিরিক্ত প্রশ্ন ১৪: সার্ভারে SSH নিরাপদে কীভাবে ব্যবহার করব?](../images/anim-bn-sec-12-33.svg)
+
+---
+
+## অতিরিক্ত প্রশ্ন ১৫: rsync আর tar দিয়ে ফাইল কীভাবে কপি আর backup করব?
+
+**ছোট উত্তর:** `rsync` ফাইল কপি করে আর শুধু পার্থক্যটুকু পাঠায়। আগে `--dry-run`, তারপর সাধারণ sync-এ `-avz` ব্যবহার করুন। অনেক ফাইল এক archive-এ নিতে `tar` ব্যবহার করুন, যেমন `tar -czf backup.tar.gz /path/dir`।
+
+**উদাহরণ:**
+```bash
+# Sync আগে দেখুন, তারপর চালান
+rsync -av --dry-run /srv/app/ backup@backup.example.com:/backups/app/
+rsync -avz --delete /srv/app/ backup@backup.example.com:/backups/app/
+
+# ফোল্ডার archive করুন, log আর temp বাদ দিয়ে
+tar -czf app-backup.tar.gz --exclude='*.log' --exclude='tmp/' -C /srv app
+
+# খোলার আগে archive-এ কী আছে দেখুন
+tar -tzf app-backup.tar.gz | head
+```
+
+**কেন আর কখন:**
+- বারবার sync আর দূরের কপিতে rsync ভালো, কারণ অপরিবর্তিত ফাইল বাদ দেয়। `--delete` target-এ এমন ফাইল মুছেও দেয় যা source-এ নেই; সাবধানে ব্যবহার করুন।
+- শেষের slash গুরুত্বপূর্ণ: `/srv/app/` ভেতরের অংশ কপি করে; `/srv/app` ফোল্ডারটাকেই কপি করে।
+- এক ফাইলে archive করে রাখা বা সরাতে tar ভালো। `-czf` gzip ব্যবহার করে, `-xzf` খোলে, `-tzf` তালিকা দেখায়।
+- Backup ছোট রাখতে secret, `node_modules`, log আর temp ফাইল বাদ দিন।
+
+**সিনিয়র উত্তর:** অন্য disk বা সার্ভারে backup রাখুন, sensitive ডেটা থাকলে archive encrypt করুন, লেখার পর যাচাই করুন, আর মাঝে মাঝে restore টেস্ট করুন।
+
+![অ্যানিমেশন: অতিরিক্ত প্রশ্ন ১৫: rsync আর tar দিয়ে ফাইল কীভাবে কপি আর backup করব?](../images/anim-bn-sec-12-34.svg)
+
+---
+
+## অতিরিক্ত প্রশ্ন ১৬: Ubuntu-তে network সমস্যা কীভাবে debug করব?
+
+**ছোট উত্তর:** নিচ থেকে উপরে যান: interface ওঠা আছে কি, DNS ঠিক আছে কি, port খোলা কি, অ্যাপ উত্তর দেয় কি, আর firewall অনুমতি দেয় কি? একে একে `ip a`, `ping`, `dig`, `ss`, `curl -v`, আর `ufw status` ব্যবহার করুন।
+
+**উদাহরণ:**
+```bash
+ip a                              # interface আর IP ঠিকানা
+ip route                          # default gateway
+ping -c 3 1.1.1.1                 # সাধারণ IP reachability
+dig api.example.com +short        # DNS উত্তর
+ss -tulpn | grep :443             # 443-এ কেউ শুনছে কি?
+curl -v --max-time 5 http://127.0.0.1:8000/health   # অ্যাপের উত্তর
+nc -zv api.example.com 443        # দূরের 443 port খোলা কি?
+sudo ufw status verbose           # firewall নিয়ম
+```
+
+**কেন আর কখন:**
+- `ping 1.1.1.1` ব্যর্থ হলে নেটওয়ার্ক বা gateway সমস্যা। নাম কাজ না করলে DNS সমস্যা।
+- `127.0.0.1`-এ `curl` কাজ করলে কিন্তু public URL না করলে proxy, load balancer, বা firewall দেখুন।
+- `ss -tulpn` লোকাল listening port দেখায়। `nc -zv host port` দূরের TCP port টেস্ট করে।
+- `curl -v` DNS, connect, TLS, HTTP ধাপ দেখায়। শুধু header দরকার হলে `curl -I`।
+- `traceroute` বা `mtr` দেখায় পথের কোথায় packet আটকায়।
+
+**সিনিয়র উত্তর:** একবারে একটাই জিনিস বদলান আর নোট রাখুন। Firewall বা security group বদল আপনাকে আটকে দিতে পারে; reload-এর আগে নিয়ম দেখুন আর দ্বিতীয় access path রাখুন।
+
+![অ্যানিমেশন: অতিরিক্ত প্রশ্ন ১৬: Ubuntu-তে network সমস্যা কীভাবে debug করব?](../images/anim-bn-sec-12-35.svg)
+
+---
+
+## অতিরিক্ত প্রশ্ন ১৭: Ubuntu-তে user, group আর sudo কীভাবে কাজ করে?
+
+**ছোট উত্তর:** প্রত্যেক user-এর একটি UID, home ফোল্ডার, আর এক বা একাধিক group থাকে। Group মিলিত permission দেয়। `sudo` `/etc/sudoers` বা `/etc/sudoers.d/`-এর নিয়ম অনুযায়ী root হিসেবে কমান্ড চালাতে দেয়। root হয়ে ঢোকার বদলে sudo-সহ একটি নামকরা user ব্যবহার করুন।
+
+**উদাহরণ:**
+```bash
+sudo adduser deploy                 # home ফোল্ডারসহ user বানান
+sudo usermod -aG www-data deploy    # group-এ যোগ করুন (-a রাখুন!)
+sudo usermod -aG sudo deploy        # sudo অনুমতি দিন
+id deploy                           # uid, gid, group দেখুন
+su - deploy                         # user বদলে তার environment নিন
+sudo visudo -f /etc/sudoers.d/deploy
+# deploy ALL=(ALL) NOPASSWD: /usr/bin/systemctl reload myapp
+sudo -l -U deploy                   # deploy কী চালাতে পারবে দেখুন
+```
+
+**কেন আর কখন:**
+- প্রতি service আর প্রতি মানুষের আলাদা user থাকলে log আর permission পরিষ্কার হয়।
+- `usermod -G`-তে `-a` না দিলে বাকি সব group মুছে যায়। সবসময় `-aG` ব্যবহার করুন।
+- sudo নিয়ম এডিট করতে `sudo visudo` ব্যবহার করুন: এটি syntax চেক করে আর ভাঙা sudo ফাইল আটকায়।
+- Service user-কে যতটুকু দরকার ততটুকুই দিন। Web app root হিসেবে চালাবেন না।
+
+**সিনিয়র উত্তর:** Group পরিবর্তন user-এর পরের login-এ কার্যকর হয়। নতুন ফোল্ডারে permission না মিললে `newgrp` ব্যবহার করুন বা logout করে আবার ঢুকুন।
+
+![অ্যানিমেশন: অতিরিক্ত প্রশ্ন ১৭: Ubuntu-তে user, group আর sudo কীভাবে কাজ করে?](../images/anim-bn-sec-12-36.svg)
+
+---
+
+## অতিরিক্ত প্রশ্ন ১৮: সার্ভারে disk, memory, CPU আর log কীভাবে monitor করব?
+
+**ছোট উত্তর:** খালি disk-এর জন্য `df -h`, inode-এর জন্য `df -i`। বড় ফোল্ডার খুঁজতে `du -sh`। Memory-র জন্য `free -h`, CPU-র জন্য `top` বা `ps`, আর কারণে জন্য `journalctl` বা অ্যাপের log। ১০০%-এ পৌঁছানোর আগেই trend দেখুন।
+
+**উদাহরণ:**
+```bash
+df -h && df -i                    # disk space আর inode ব্যবহার
+du -xh /var 2>/dev/null | sort -rh | head -15   # /var-এর বড় ফোল্ডার
+free -h                           # memory আর swap
+top -b -n 1 | head -20            # বেশি CPU নেওয়া process একবার
+ps aux --sort=-%cpu | head        # বেশি CPU নেওয়া process
+iostat -xz 1 3                     # disk load (sysstat ইনস্টল করুন)
+dmesg -T | tail -30               # kernel message, OOM kill
+journalctl -p err -n 50 --no-pager
+```
+
+**কেন আর কখন:**
+- Disk ভরা (`df -h` 100%) আর inode ভরা (`df -i` 100%) আলাদা দুটি সমস্যা। অনেক ছোট ফাইল bytes ভরার আগেই inode ভরিয়ে দিতে পারে।
+- CPU কম কিন্তু `load average` বেশি মানে প্রায়ই disk wait বা আটকে থাকা I/O। `iostat` সেটা দেখায়।
+- OOM kill `dmesg`-এ "Out of memory: Killed process" হিসেবে আসে। Exit code প্রায়ই 137।
+- টেস্টের সময় live error দেখতে `tail -f /var/log/nginx/error.log`।
+
+**সিনিয়র উত্তর:** Disk ৭০% আর memory ৮০%-এ alert দিন, আর log rotate করুন। Disk ভরে গেলে log আর database-ও থামে, ফলে আসল ভুলটি লুকিয়ে যায়।
+
+![অ্যানিমেশন: অতিরিক্ত প্রশ্ন ১৮: সার্ভারে disk, memory, CPU আর log কীভাবে monitor করব?](../images/anim-bn-sec-12-37.svg)
+
+---
+
+## অতিরিক্ত প্রশ্ন ১৯: Process, signal আর kill কীভাবে কাজ করে?
+
+**ছোট উত্তর:** Process হলো চলা একটি program, যার একটি PID থাকে। Signal তাকে থামতে, reload হতে, বা অবস্থা জানাতে বলে। `kill -TERM <pid>` পরিষ্কারভাবে বন্ধ হতে বলে; `kill -KILL <pid>` সাথে সাথে থামায় আর অ্যাপ কিছু পরিষ্কার করতে পারে না। আগে TERM চেষ্টা করুন, আটকে গেলেই কেবল KILL।
+
+**উদাহরণ:**
+```bash
+ps aux | grep gunicorn             # process খুঁজুন
+pgrep -af gunicorn                 # PID আর পূর্ণ command line
+kill -TERM 12345                   # পরিষ্কারভাবে থামান
+kill -HUP 12345                    # অনেক daemon HUP-এ config reload করে
+kill -KILL 12345                   # শেষ উপায়
+sudo systemctl stop myapp          # systemd service-এ এটিই ভালো
+```
+
+**কেন আর কখন:**
+- `TERM` অ্যাপকে request শেষ করতে, DB connection বন্ধ করতে, buffer লিখতে দেয়। `KILL` ডেটা হারাতে পারে।
+- কিছু server log আবার খুলতে বা config reload করতে `HUP` ব্যবহার করে; অ্যাপের manual দেখুন।
+- `SIGSTOP` আর `SIGCONT` debug-এর জন্য process থামায় আর আবার চালায়।
+- Kill-এর পর `systemctl status` আর log দেখুন। `Restart=on-failure` থাকলে service আবার শুরু হতে পারে।
+
+**সিনিয়র উত্তর:** শেয়ার করা সার্ভারে সাধারণ নাম নিয়ে `killall` বা `pkill` চালাবেন না। ঠিক PID লক্ষ্য করুন, আর কী থামাচ্ছেন তা `pgrep -af` দিয়ে দেখুন।
+
+![অ্যানিমেশন: অতিরিক্ত প্রশ্ন ১৯: Process, signal আর kill কীভাবে কাজ করে?](../images/anim-bn-sec-12-38.svg)
+
+---
+
+## অতিরিক্ত প্রশ্ন ২০: Command line-এ JSON আর text data কীভাবে সামলাব?
+
+**ছোট উত্তর:** JSON পড়তে আর ছাঁটতে `jq`, `jq` না থাকলে সুন্দর করে দেখাতে `python3 -m json.tool`, নির্দিষ্ট কলামে `cut`, গণনায় `sort` আর `uniq`, বাকিতে `awk` বা `sed` ব্যবহার করুন। প্রতিটি ধাপ `head` দিয়ে দেখুন।
+
+**উদাহরণ:**
+```bash
+# API রেসপন্স সুন্দর করে দেখুন আর একটি ঘর পড়ুন
+curl -s http://localhost:8000/api/health | jq .
+curl -s http://localhost:8000/api/users | jq -r '.[] | select(.active == true) | .email'
+
+# Array ছাঁটুন, সাজান, গণনা করুন
+jq -r '.items[] | .status' data.json | sort | uniq -c | sort -rn
+
+# jq ছাড়া সুন্দর করে দেখুন, বা python দিয়ে ঘর নিন
+python3 -m json.tool data.json > /dev/null
+python3 -c "import json; print(json.load(open('data.json'))['version'])"
+
+# CSV-র প্রথম কলাম নিন (কোট থাকলে awk)
+cut -d, -f1,3 users.csv | head
+```
+
+**কেন আর কখন:**
+- `jq` JSON-কে টেক্সট নয়, ডেটা হিসেবে পড়ে। Raw string-এ `-r`, সুন্দর করতে `.`, array ঘুরতে `.[]`।
+- `python3 -m json.tool` আগে থেকেই আছে আর service পড়ার আগে JSON syntax যাচাইয়ের সহজ উপায়।
+- কোটের ভেতর comma থাকা CSV-তে `cut` নয়, আসল parser বা Python-এর `csv` module দরকার।
+- Pipeline এক ধাপ করে বানান, প্রতি ধাপের পর `head` দিয়ে output দেখুন।
+
+**সিনিয়র উত্তর:** `grep` দিয়ে JSON-এর গঠন অনুমান করবেন না; key-এর ক্রম বা escaping বদলালেই মিল ভেঙে যায়। `jq` বা নিজের ভাষার JSON parser ব্যবহার করুন, আর exit status দেখুন।
+
+![অ্যানিমেশন: অতিরিক্ত প্রশ্ন ২০: Command line-এ JSON আর text data কীভাবে সামলাব?](../images/anim-bn-sec-12-39.svg)
+
+---
+
+## অতিরিক্ত প্রশ্ন ২১: Environment variable আর PATH কী, আর কেন কমান্ড বলে "command not found"?
+
+**ছোট উত্তর:** Environment variable হলো নাম আর মান, যেটা প্রতিটি child process পড়তে পারে, যেমন `PATH`, `HOME`, বা `DATABASE_URL`। `PATH` হলো ফোল্ডারের তালিকা, যেখানে shell কমান্ড খোঁজে। কমান্ড এমন ফোল্ডারে থাকলে যা `PATH`-এ নেই, shell বলে "command not found"।
+
+**উদাহরণ:**
+```bash
+echo $PATH                       # shell যে ফোল্ডার খোঁজে
+which node                       # কমান্ডের পূর্ণ path
+export APP_ENV=production       # এই shell আর তার child-এর জন্য সেট করুন
+env | sort | grep -E 'APP|PORT'  # variable দেখুন
+
+# Service-এর জন্য variable এমন ফাইলে রাখুন যা শুধু root পড়তে পারে
+sudo install -m 600 /dev/null /etc/myapp.env
+# DATABASE_URL=postgres://app:pass@127.0.0.1:5432/app
+sudo systemctl reload myapp
+```
+
+**কেন আর কখন:**
+- প্রতি সার্ভারে বদলায় এমন config (DB URL, port, log level) environment ফাইলে রাখুন। Secret Git-এ রাখবেন না।
+- cron বা systemd থেকে চালানো script তোমার `~/.bashrc` পড়ে না। Script বা unit ফাইলের ভেতরে path সেট করুন।
+- "command not found" ঠিক করতে পূর্ণ path (`/usr/local/bin/node`) দিন, ফোল্ডার `PATH`-এ যোগ করুন, বা প্যাকেজ ইনস্টল করুন।
+- ফাইলের permission `600` `.env` শুধু owner-এর পড়ার মতো রাখে।
+
+**সিনিয়র উত্তর:** শেয়ার করা হোস্টে production secret কমান্ড লাইনে (`curl -H "Authorization: ..."` বা `export SECRET=...`) রাখবেন না: process list আর shell history তা দেখাতে পারে। সম্ভব হলে secret manager ব্যবহার করুন।
+
+![অ্যানিমেশন: অতিরিক্ত প্রশ্ন ২১: Environment variable আর PATH কী, আর কেন কমান্ড বলে "command ](../images/anim-bn-sec-12-50.svg)
+
+---
+
+## অতিরিক্ত প্রশ্ন ২২: টিউটোরিয়াল: সার্ভারের কাজে নিরাপদ Bash script কীভাবে লিখব?
+
+**ছোট উত্তর:** শুরুতে shebang আর কড়া option (`set -euo pipefail`) দিন। Variable কোট করুন (`"$VAR"`)। Argument আর দরকারি কমান্ড যাচাই করুন। পূর্ণ path ব্যবহার করুন। কী করছেন তার log রাখুন আর স্পষ্ট exit code দিন।
+
+**উদাহরণ:**
+```bash
+#!/usr/bin/env bash
+set -euo pipefail
+
+LOG=/var/log/deploy.log
+APP_DIR=/srv/app
+
+exec >> "$LOG" 2>&1
+log() { printf '%s %s\n' "$(date -Is)" "$*"; }
+
+if [ "$#" -ne 1 ]; then
+  echo "usage: $0 <artifact-tar>" >&2
+  exit 2
+fi
+
+archive=$1
+[ -f "$archive" ] || { log "missing archive: $archive"; exit 1; }
+command -v tar >/dev/null || { log "tar is not installed"; exit 1; }
+
+log "start deploy from $archive"
+tar -xzf "$archive" -C "$APP_DIR.new"
+rsync -a --delete "$APP_DIR.new/" "$APP_DIR/"
+sudo systemctl reload-or-restart myapp
+log "deploy done"
+```
+
+**কেন আর কখন:**
+- `set -e` প্রথম ব্যর্থ কমান্ডেই থামায়। `-u` সেট না করা variable-এ থামায়। `-o pipefail` যেকোনো ধাপ ব্যর্থ হলে পুরো pipeline ব্যর্থ করে।
+- `"$var"` space আর খালি মান নিরাপদ রাখে। কোট ছাড়া `$var` space থাকা ফাইলের নাম ভাঙে।
+- Timestamp-সহ log লিখুন, যাতে `journalctl`, Nginx, বা অ্যাপের log-এর সাথে ব্যর্থতা মেলাতে পারেন।
+- Production-এর আগে `bash -n script.sh` (শুধু syntax) আর ছোট টেস্ট ফোল্ডারে টেস্ট করুন। ShellCheck-এর মতো tool সাধারণ ভুল ধরে।
+
+**সিনিয়র উত্তর:** Script দুবার চালালেও নিরাপদ (idempotent) করুন। `[ -n "$DIR" ]`-এর মতো guard ছাড়া `rm -rf "$DIR"/*` ব্যবহার করবেন না। নতুন ভার্সন আলাদা ফোল্ডারে লিখে টেস্ট পাসের পরেই বদলান।
+
+![অ্যানিমেশন: অতিরিক্ত প্রশ্ন ২২: টিউটোরিয়াল: সার্ভারের কাজে নিরাপদ Bash script কীভাবে লিখব?](../images/anim-bn-sec-12-41.svg)
+
+---
+
+## অতিরিক্ত প্রশ্ন ২৩: টিউটোরিয়াল: সার্ভারে curl দিয়ে HTTP API কীভাবে টেস্ট করব?
+
+**ছোট উত্তর:** `curl` HTTP request পাঠায় আর response print করে। Header-এর জন্য `-i` বা `-I`, method-এর জন্য `-X`, header-এর জন্য `-H`, body-র জন্য `-d`, আর error status-এ ব্যর্থ হতে `--fail-with-body`। আগে localhost, তারপর public URL টেস্ট করুন।
+
+**উদাহরণ:**
+```bash
+# Health endpoint দেখুন, local আর public
+curl -fsS --max-time 5 http://127.0.0.1:8000/health
+curl -fsS --max-time 5 https://api.example.com/health
+
+# JSON POST করুন আর status code আর সময় দেখুন
+curl -sS -o /tmp/out.json -w 'status=%{http_code} time=%{time_total}s\n' \
+  -X POST https://api.example.com/orders \
+  -H 'Content-Type: application/json' \
+  -H "Authorization: Bearer $TOKEN" \
+  -d '{"item":"book","qty":1}'
+cat /tmp/out.json
+
+# Redirect অনুসরণ, শুধু header, বা ছোট error-এ আবার চেষ্টা
+curl -sSIL https://example.com
+curl -sS --retry 3 --retry-delay 2 https://api.example.com/health
+```
+
+**কেন আর কখন:**
+- `-v` DNS, TCP, TLS, আর HTTP বিস্তারিত দেখায়; ব্রাউজার বা proxy সাধারণ error দেখালে এটি কাজে লাগে।
+- HTTP 4xx/5xx-এ `-f` ব্যর্থ হয়, যাতে shell script খারাপ status-এ থামে। Progress meter লুকিয়ে error দেখাতে `-sS`।
+- `--max-time` দিন, যাতে আটকে থাকা request script বা health check আটকে না দেয়।
+- Local (`127.0.0.1`) আর public ফল তুলনা করুন: local কাজ করলে কিন্তু public না করলে Nginx, load balancer, আর firewall দেখুন।
+- `echo $?` দিয়ে exit code দেখুন: 6 হলো DNS, 7 connection refused, 28 timeout, 22 হলো `-f`-সহ HTTP error।
+
+**সিনিয়র উত্তর:** URL-এ বা shell history-তে secret দেবেন না। সীমিত permission-এর ফাইল বা environment variable থেকে token পড়ুন, আর নিয়ন্ত্রিত টেস্টের বাইরে `-k` (TLS চেক বাদ) এড়ান।
+
+![অ্যানিমেশন: অতিরিক্ত প্রশ্ন ২৩: টিউটোরিয়াল: সার্ভারে curl দিয়ে HTTP API কীভাবে টেস্ট করব?](../images/anim-bn-sec-12-42.svg)
+
+---
+
+## অতিরিক্ত প্রশ্ন ২৪: Ubuntu-তে Nginx config আর log কীভাবে সামলাব?
+
+**ছোট উত্তর:** Site সাধারণত `/etc/nginx/sites-available/`-এ থাকে আর `/etc/nginx/sites-enabled/`-এ link করা হয়। Config এডিট করে `sudo nginx -t` চালান, তারপর `sudo systemctl reload nginx`। Log থাকে `/var/log/nginx/access.log` আর `error.log`-এ।
+
+**উদাহরণ:**
+```bash
+# Site চালু করুন আর default সরান
+sudo ln -s /etc/nginx/sites-available/api /etc/nginx/sites-enabled/api
+sudo rm /etc/nginx/sites-enabled/default
+
+# Reload-এর আগে config টেস্ট করুন
+sudo nginx -t
+sudo systemctl reload nginx
+
+# টেস্টের সময় error log দেখুন
+sudo tail -f /var/log/nginx/error.log
+# কোন config ফাইল load হচ্ছে দেখুন
+sudo nginx -T | grep -n 'server_name'
+```
+
+**কেন আর কখন:**
+- `nginx -t` traffic-এ যাওয়ার আগেই syntax error, নেই এমন ফাইল, আর ভুল upstream ধরে।
+- `reload` চলমান connection না কেটে নতুন config লাগায়। Reload ব্যর্থ হলে বা binary বদলালে কেবল `restart`।
+- প্রতিটি site-এর আলাদা ফাইল থাকলে Git diff আর review সহজ হয়। প্রতি অ্যাপের জন্য মূল `nginx.conf` এডিট করবেন না।
+- Log-এ query string আর client IP থাকে। Abuse debug করার সময় user-agent আর request rate দেখুন।
+- 502 মানে সাধারণত Nginx অ্যাপে পৌঁছাতে পারছে না (ভুল port, অ্যাপ বন্ধ, বা socket permission)। `error.log`-এ আসল লাইন দেখুন।
+
+**সিনিয়র উত্তর:** Config পরিবর্তন version control-এ রাখুন আর টেস্টের পরেই reload করুন। Reload-এ ভাঙা config পুরোনো worker বাঁচিয়ে রাখে, কিন্তু ভাঙা restart পুরো site নামিয়ে দিতে পারে।
+
+![অ্যানিমেশন: অতিরিক্ত প্রশ্ন ২৪: Ubuntu-তে Nginx config আর log কীভাবে সামলাব?](../images/anim-bn-sec-12-43.svg)
+
+---
+
+## অতিরিক্ত প্রশ্ন ২৫: Ubuntu-তে TLS certificate কীভাবে চেক আর renew করব?
+
+**ছোট উত্তর:** বাইরে থেকে certificate chain আর expiry দেখতে `openssl s_client` বা `curl -vI` ব্যবহার করুন। Let's Encrypt-এর জন্য `sudo certbot certificates` আর `sudo certbot renew --dry-run`। Certbot cron/systemd timer-এ renew করে; expiry-র আগেই সেটা কাজ করে কিনা টেস্ট করুন।
+
+**উদাহরণ:**
+```bash
+# সার্ভার যে certificate পাঠায় আর তার expiry দেখুন
+echo | openssl s_client -servername api.example.com -connect api.example.com:443 2>/dev/null \
+  | openssl x509 -noout -subject -issuer -dates
+
+# পুরো chain আর hostname দেখুন
+openssl s_client -connect api.example.com:443 -servername api.example.com -verify_return_error </dev/null
+
+# Let's Encrypt অবস্থা আর dry-run renew
+sudo certbot certificates
+sudo certbot renew --dry-run
+```
+
+**কেন আর কখন:**
+- সার্ভারে certificate ঠিক থাকলেও URL-এ ভুল হতে পারে, যদি DNS অন্য host-এ যায় বা load balancer TLS শেষ করে।
+- Chain অসম্পূর্ণ হলে `-verify_return_error` ব্যর্থ হয়। Intermediate না থাকা ব্রাউজার warning-এর সাধারণ কারণ।
+- `--dry-run` live cert না বদলে renewal টেস্ট করে। Schedule দেখতে `systemctl list-timers | grep certbot`।
+- Renew-এর পর Nginx বা proxy reload করুন, যদি সেটি শুধু startup-এ cert পড়ে।
+
+**সিনিয়র উত্তর:** Expiry-র ১৪–৩০ দিন আগে alert দিন আর সার্ভার rebuild-এর পর renewal timer চেক করুন। Config কপি করে timer না কপি করা নতুন সার্ভার পরের renewal তারিখে HTTPS হারাবে।
+
+![অ্যানিমেশন: অতিরিক্ত প্রশ্ন ২৫: Ubuntu-তে TLS certificate কীভাবে চেক আর renew করব?](../images/anim-bn-sec-12-44.svg)
+
+---
+
+## অতিরিক্ত প্রশ্ন ২৬: Disk ভরে যাওয়া থেকে log কীভাবে আটকাব?
+
+**ছোট উত্তর:** logrotate দিয়ে log rotate করুন আর systemd journal সীমিত রাখুন। অ্যাপের নিয়ম `/etc/logrotate.d/`-এ দেখুন, `logrotate -d` দিয়ে টেস্ট করুন, আর `sudo journalctl --vacuum-size=200M` চালান। `df` ভরা কিন্তু `du` কম দেখালে কোনো process মুছে ফেলা ফাইল খোলা রেখেছে: `sudo lsof +L1` দিয়ে খুঁজুন।
+
+**উদাহরণ:**
+```bash
+# বড় log আর journal-এর আকার দেখুন
+sudo du -xh /var/log | sort -rh | head
+journalctl --disk-usage
+
+# Journal ছোট করুন আর logrotate টেস্ট করুন
+sudo journalctl --vacuum-size=200M
+sudo logrotate -d /etc/logrotate.d/nginx      # dry run
+sudo logrotate -f /etc/logrotate.d/nginx      # একবার জোর করে চালান
+sudo rm -f /var/log/app.log.1                 # আগে ফাইলটি দেখুন!
+
+# Disk ভরা কিন্তু du কম: মুছে ফেলা খোলা ফাইল খুঁজুন
+sudo lsof +L1
+```
+
+**কেন আর কখন:**
+- Rotation না থাকলে `access.log` আর অ্যাপের log বড় হয়ে disk ভরায়। `/etc/logrotate.d/myapp`-এ নিয়ম দিয়ে প্রতিদিন rotate, পুরোনো ফাইল gzip, ১৪ দিন রাখা, আর service reload করা যায়।
+- Journal `/etc/systemd/journald.conf`-এ `SystemMaxUse=` দিয়ে সীমিত থাকে। `--vacuum-size` এখনই জায়গা খালি করে।
+- Process মুছে ফেলা ফাইল খোলা রাখলে `sudo truncate -s 0 /proc/<pid>/fd/<fd>` দিয়ে খালি করুন বা service restart করুন।
+- পরিষ্কারের পর `df -h` আর `df -i` দেখুন: সাময়িক সমাধান বেশিদিন disk ভরা সমস্যা ঠিক করে না।
+
+**সিনিয়র উত্তর:** নতুন log রাখুন আর গুরুত্বপূর্ণ log rotation-এর আগে কেন্দ্রীয় store-এ পাঠান। Incident debug করার সময় log মুছবেন না; আগে কপি করুন।
+
+![অ্যানিমেশন: অতিরিক্ত প্রশ্ন ২৬: Disk ভরে যাওয়া থেকে log কীভাবে আটকাব?](../images/anim-bn-sec-12-45.svg)
+
+---
+
+## অতিরিক্ত প্রশ্ন ২৭: tmux, nohup, বা systemd দিয়ে দীর্ঘ কাজ নিরাপদে কীভাবে চালাব?
+
+**ছোট উত্তর:** Logout-এর পরও কাজ চলতে হলে tmux বা screen থেকে চালান, দ্রুত এক-বারের কাজে `nohup ... &`, আর আসল সার্ভার কাজে systemd service-এ রাখুন। আটকে যেতে পারে এমন কমান্ডে `timeout` দিন।
+
+**উদাহরণ:**
+```bash
+# নামকরা tmux session শুরু করুন, Ctrl-b তারপর d দিয়ে detach
+tmux new -s deploy
+# ... কাজ চালান ... তারপর session-এর ভেতরে:
+# Ctrl-b d
+
+# আবার যুক্ত হোন বা session দেখুন
+tmux ls
+tmux attach -t deploy
+
+# Logout-এর পর দ্রুত এক-বারের কাজ
+nohup /usr/local/bin/import.sh > /var/log/import.log 2>&1 &
+
+# আটকে থাকা কমান্ড ৩০ সেকেন্ড পরে থামান
+timeout 30 curl -fsS https://api.example.com/report
+```
+
+**কেন আর কখন:**
+- Disconnect-এ টার্মিনাল session শেষ হয়; সেই shell থেকে চালানো process SIGHUP পেয়ে মরতে পারে। tmux সেটাকে বাঁচিয়ে রাখে।
+- tmux যৌথ debug-এও ভালো: দুজন একই session দেখতে পারে।
+- Restart বা schedule দরকার হলে nohup-এর চেয়ে systemd service বা timer ভালো: log, restart, আর boot start দেয়।
+- `timeout` script-কে নেটওয়ার্ক কলে চিরকাল আটকে থাকা থেকে বাঁচায়।
+
+**সিনিয়র উত্তর:** tmux ছাড়া সাধারণ SSH session-এ কয়েক ঘণ্টার কাজ চালাবেন না। শুরুর আর শেষের সময়ও log করুন, যাতে বোঝা যায় কাজ চলছে নাকি কেটে গেছে।
+
+![অ্যানিমেশন: অতিরিক্ত প্রশ্ন ২৭: tmux, nohup, বা systemd দিয়ে দীর্ঘ কাজ নিরাপদে কীভাবে চালাব](../images/anim-bn-sec-12-46.svg)
+
+---
+
+## অতিরিক্ত প্রশ্ন ২৮: ufw দিয়ে port নিরাপদে কীভাবে খুলব বা বন্ধ করব?
+
+**ছোট উত্তর:** ufw হলো firewall নিয়মের সামনের অংশ। চালু করার আগে SSH allow করুন। তারপর দরকারি port কেবল allow করুন, যেমন `sudo ufw allow 80,443/tcp`, আর `sudo ufw status verbose` দিয়ে দেখুন। সম্ভব হলে নির্দিষ্ট IP থেকে allow করুন।
+
+**উদাহরণ:**
+```bash
+sudo ufw status verbose
+sudo ufw default deny incoming
+sudo ufw default allow outgoing
+sudo ufw allow OpenSSH                 # এটা আগে করুন, নাহলে নিজে আটকে যেতে পারেন!
+sudo ufw allow 80,443/tcp
+sudo ufw allow from 203.0.113.10 to any port 5432 proto tcp
+sudo ufw enable
+sudo ufw status numbered
+sudo ufw delete 3                      # দেখে নিয়ে ৩ নম্বর নিয়ম মুছুন
+```
+
+**কেন আর কখন:**
+- কেবল সেই port খুলুন যেখানে কোনো service শুনছে। `ss -tulpn` দিয়ে দেখুন। Database port পুরো ইন্টারনেটের জন্য খুব কমই খোলা থাকা উচিত।
+- `ufw enable`-এর আগে SSH allow করুন। নতুন নিয়ম দ্বিতীয় টার্মিনাল থেকে টেস্ট করার সময় বর্তমান session খোলা রাখুন।
+- `delete`-এর আগে `ufw status numbered` দেখুন, আর প্রতিটি পরিবর্তনের পর নিয়ম পর্যালোচনা করুন।
+- ক্লাউড সার্ভারে OS-এর বাইরেও security group বা firewall থাকে। Port ufw-তে allowed হয়ে সেখানে blocked থাকতে পারে, বা উল্টোটা।
+
+**সিনিয়র উত্তর:** প্রতিটি খোলা port আর কেন খোলা তা নথিভুক্ত করুন। প্রতি কয়েক মাসে নিয়ম দেখুন; পুরোনো debug port নিরাপত্তার সাধারণ ফাঁক।
+
+![অ্যানিমেশন: অতিরিক্ত প্রশ্ন ২৮: ufw দিয়ে port নিরাপদে কীভাবে খুলব বা বন্ধ করব?](../images/anim-bn-sec-12-47.svg)
+
+---
+
+## অতিরিক্ত প্রশ্ন ২৯: Ubuntu-তে apt দিয়ে প্যাকেজ কীভাবে ইনস্টল, আপডেট আর যাচাই করব?
+
+**ছোট উত্তর:** `apt update` প্যাকেজ index নতুন করে। `apt upgrade` নতুন ভার্সন ইনস্টল করে। `apt install` প্যাকেজ যোগ করে, `apt remove` বা `apt autoremove` সরায়। কী ইনস্টল আছে দেখতে `apt list --installed` বা `dpkg -l`, আর apt ইতিহাস `/var/log/apt/history.log`-এ।
+
+**উদাহরণ:**
+```bash
+sudo apt update
+apt list --upgradable
+sudo apt upgrade -y
+sudo apt install -y nginx ufw
+sudo apt remove nginx
+sudo apt autoremove --purge
+
+# প্যাকেজ, তার ভার্সন, আর config ফাইল দেখুন
+dpkg -l | grep nginx
+dpkg -L nginx | head
+dpkg -s nginx | grep -E 'Status|Version'
+sudo tail -n 30 /var/log/apt/history.log
+```
+
+**কেন আর কখন:**
+- Install-এর আগে `apt update` চালান; পুরোনো index পুরোনো ভার্সন দিতে পারে বা প্যাকেজ খুঁজে না পেতে পারে।
+- `apt upgrade` সম্ভব হলে নিজের config ফাইল বদলায় না। নিজে এডিট করা ফাইলে পরিবর্তনের নোটিশ এলে পড়ে নিন।
+- ঝুঁকিপূর্ণ upgrade-এর সময় প্যাকেজ আটকাতে `apt-mark hold <pkg>`, আর ছাড়তে `apt-mark unhold`।
+- সার্ভারে নিরাপত্তা প্যাচের জন্য `unattended-upgrades` চালু করুন আর তার log পড়ুন। বড় upgrade আগে staging-এ টেস্ট করুন।
+
+**সিনিয়র উত্তর:** কোন প্যাকেজ PPA বা নিজে বানানো `.deb` থেকে এসেছে জানুন। সেগুলো আপডেট নাও পেতে পারে বা distribution upgrade-এ ভেঙে যেতে পারে। Install তালিকা রাখুন, যাতে নতুন সার্ভার একইভাবে বানানো যায়।
+
+![অ্যানিমেশন: অতিরিক্ত প্রশ্ন ২৯: Ubuntu-তে apt দিয়ে প্যাকেজ কীভাবে ইনস্টল, আপডেট আর যাচাই কর](../images/anim-bn-sec-12-48.svg)
+
+---
+
+## অতিরিক্ত প্রশ্ন ৩০: নতুন Ubuntu সার্ভারের checklist কী?
+
+**ছোট উত্তর:** deploy user বানান, SSH key যোগ করুন, password আর root SSH login বন্ধ করুন, ufw সেট করুন, আপডেট ইনস্টল করুন, সময় sync আর স্বয়ংক্রিয় নিরাপত্তা আপডেট চালু করুন, log rotation সেট করুন, আর disk, memory আর অ্যাপের health check monitor করুন।
+
+**উদাহরণ:**
+```bash
+# ১. পরিচয় আর আপডেট
+sudo adduser deploy
+sudo usermod -aG sudo deploy
+sudo apt update && sudo apt upgrade -y
+sudo timedatectl set-timezone Asia/Dhaka
+
+# ২. SSH কঠিন করা (এই session বন্ধ করার আগে দ্বিতীয় টার্মিনালে টেস্ট করুন!)
+# /etc/ssh/sshd_config:
+#   PasswordAuthentication no
+#   PermitRootLogin no
+#   AllowUsers deploy
+sudo sshd -t && sudo systemctl reload ssh
+
+# ৩. Firewall আর নিরাপত্তা প্যাচ
+sudo ufw allow OpenSSH && sudo ufw allow 80,443/tcp && sudo ufw enable
+sudo apt install -y unattended-upgrades
+
+# ৪. কী শুনছে আর কী চলছে দেখুন
+sudo ss -tulpn
+systemctl list-units --failed
+```
+
+**কেন আর কখন:**
+- নামকরা user আর শুধু key দিয়ে SSH সবচেয়ে সহজ দুটি আক্রমণ পথ বন্ধ করে: password অনুমান আর root login।
+- TLS, log, আর token-এর জন্য সময় sync দরকার। `timedatectl status`-এ synchronized দেখানো উচিত।
+- Unattended upgrade ম্যানুয়াল সময়ের অপেক্ষা না করে পরিচিত নিরাপত্তা ফাঁক বন্ধ করে।
+- Health check আর disk, memory-র alert ব্যবহারকারীর অভিযোগের আগেই সমস্যা ধরে।
+- ধাপগুলো script বা runbook-এ লিখুন, যাতে পরের সার্ভারও একই হয়।
+
+**সিনিয়র উত্তর:** SSH কঠিন করা আর নিজের একমাত্র session বন্ধ করা একই মিনিটে করবেন না। দ্বিতীয় টার্মিনাল থেকে টেস্ট করুন, console বা recovery পথ রাখুন, আর খোলা প্রতিটি port আর কারণ লিখে রাখুন।
+
+![অ্যানিমেশন: অতিরিক্ত প্রশ্ন ৩০: নতুন Ubuntu সার্ভারের checklist কী?](../images/anim-bn-sec-12-49.svg)
+
+---
+
 ## দ্রুত রিভিশন: সার্ভারের সেরা ১০ প্রশ্ন
 
 1. পূর্ণ request path আর timeout কোথায় বসবে

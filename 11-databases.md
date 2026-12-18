@@ -369,6 +369,269 @@ BEGIN; INSERT INTO orders VALUES (2); COMMIT; -- TCL
 
 ---
 
+## Q17. PostgreSQL vs MySQL: how do you choose?
+
+**Short answer:** Both are mature relational databases. Choose PostgreSQL when you need rich SQL, JSONB, extensions, advanced indexing, strict standards, or complex queries. Choose MySQL (or MariaDB) when your team, hosting, or existing tooling is MySQL-based and the workload fits its simpler model. For a new general-purpose app, PostgreSQL is the usual default.
+
+**Easy example:**
+```sql
+-- PostgreSQL: JSONB with a GIN index, plus generated columns
+ALTER TABLE orders ADD COLUMN meta JSONB;
+CREATE INDEX idx_orders_meta ON orders USING gin (meta jsonb_path_ops);
+SELECT id FROM orders WHERE meta @> '{"coupon":"EID25"}';
+
+-- MySQL: similar query with JSON functions
+SELECT id FROM orders WHERE JSON_EXTRACT(meta, '$.coupon') = 'EID25';
+```
+
+**Deep dive:**
+- PostgreSQL has stronger support for CTEs, window functions, partial and expression indexes, `RETURNING`, range types, arrays, full-text search, and extensions such as PostGIS and pg_trgm.
+- MySQL is simple to run and widely supported by shared hosting and cloud providers. InnoDB supports transactions and foreign keys.
+- Replication differs: PostgreSQL uses streaming replication and logical replication; MySQL commonly uses binlog replicas. Test failover and read replica lag on both.
+- Connection handling matters: both need a pooler at high connection counts (PgBouncer for PostgreSQL, ProxySQL for MySQL).
+- Check cloud managed options, backup tools, and team experience. Migration later is expensive.
+- Do not choose by benchmark alone. Your schema, query patterns, and operations decide the winner.
+
+**Senior point:** Pick the database your team can operate well at 3 a.m. For most new products, PostgreSQL gives more headroom without much extra cost.
+
+![Animated: Q17. PostgreSQL vs MySQL: how do you choose?](images/anim-sec-11-27.svg)
+
+---
+
+## Q18. When do you choose MongoDB, and when is it a bad fit?
+
+**Short answer:** Choose MongoDB when the data is naturally a document tree, the access pattern reads whole documents, and the schema changes often. It is a bad fit when you need many joins, strict multi-row constraints, complex transactions, or reporting across normalized tables. Do not use it just to avoid learning SQL.
+
+**Easy example:**
+```js
+// Good fit: one order document read and written as a unit
+db.orders.insertOne({
+  _id: "ord_123",
+  userId: "u_1",
+  items: [{ sku: "A1", qty: 2, price: 500 }],
+  status: "paid",
+  createdAt: new Date(),
+});
+
+db.orders.find({ userId: "u_1", status: "paid" }).sort({ createdAt: -1 });
+```
+
+**Deep dive:**
+- Embed data that is read together and bounded in size. Reference data that grows without limit or is shared by many parents.
+- MongoDB supports multi-document transactions, but they cost more than simple single-document writes. Design so most writes touch one document.
+- Index the fields you query and sort, and use `explain()` to check collection scans.
+- Schema validation (`$jsonSchema`) prevents a free-for-all. "Schemaless" means the database does not force a shape, not that you should skip validation.
+- Unbounded arrays inside a document hurt performance (16 MB document limit). Use a separate collection or bucket pattern.
+- Aggregation pipelines are powerful, but complex multi-collection reporting is usually easier in SQL.
+
+**Senior point:** Choose the document model when the document is the natural unit of consistency and access. If your queries are mostly joins across entities, a relational database will be simpler and faster to change.
+
+![Animated: Q18. When do you choose MongoDB, and when is it a bad fit?](images/anim-sec-11-20.svg)
+
+---
+
+## Q19. When do you use Redis, and when should you not?
+
+**Short answer:** Use Redis for fast temporary data: cache, sessions, rate limits, counters, locks, queues, and leaderboards. Do not use it as the only store for important data you cannot rebuild, and do not treat it as a general relational database. Set a max memory policy and TTLs for every key.
+
+**Easy example:**
+```bash
+# Cache with TTL
+SET product:42 '{"name":"Phone","price":500}' EX 300
+GET product:42
+
+# Atomic counter for rate limiting
+INCR rl:user:7
+EXPIRE rl:user:7 60
+
+# Simple distributed lock
+SET lock:order:42 1 NX EX 10
+```
+
+**Deep dive:**
+- Redis is in-memory, so memory is the limit. Monitor used memory and evictions. Use `allkeys-lru` for cache workloads, and `noeviction` when Redis holds sessions or locks.
+- Persistence (RDB snapshots and AOF) helps recovery but is not a backup of truth. Keep durable data in PostgreSQL or another primary store.
+- Every key needs a TTL, and cache keys need a version or prefix so deployments do not collide.
+- A single Redis node is a single point of failure. Use Sentinel or Redis Cluster (or a managed service) for high availability.
+- Avoid `KEYS *` in production; it blocks the server. Use `SCAN` instead.
+- For job queues, BullMQ on Redis works well, but a job that must never be lost needs durable storage in the database too.
+
+**Senior point:** If you lost all Redis data right now, what would break? If the answer is "nothing important", Redis is being used correctly.
+
+![Animated: Q19. When do you use Redis, and when should you not?](images/anim-sec-11-21.svg)
+
+---
+
+## Q20. When do you use SQLite, and when not?
+
+**Short answer:** Use SQLite for embedded, single-machine, or local data: mobile apps, desktop apps, edge devices, tests, local tools, and small read-heavy sites. Do not use it when many app servers need to write at the same time, when you need network access from many clients, or when you need high write concurrency. PostgreSQL is usually the better server database.
+
+**Easy example:**
+```sql
+-- SQLite settings for a local app with one writer
+PRAGMA journal_mode = WAL;
+PRAGMA busy_timeout = 5000;
+PRAGMA foreign_keys = ON;
+
+CREATE TABLE notes (id INTEGER PRIMARY KEY, body TEXT NOT NULL, created_at TEXT DEFAULT CURRENT_TIMESTAMP);
+INSERT INTO notes (body) VALUES ('Buy milk');
+SELECT * FROM notes ORDER BY id DESC LIMIT 10;
+```
+
+**Deep dive:**
+- SQLite is one file, zero admin, and very fast for reads. Great for mobile apps, CLI tools, tests, and edge functions.
+- Write concurrency is limited: one writer at a time. WAL mode lets readers continue while a writer works, but many concurrent writes still wait.
+- The database is local to the machine. Sharing the file over NFS or a network drive is unsafe. Multiple containers need a shared database server or replication tool (such as LiteFS or Turso).
+- Back up with `.backup` or the online backup API, not by copying a live file during writes.
+- Use `PRAGMA foreign_keys = ON`; it is off by default in SQLite.
+- For a small site on one server, SQLite can be enough and removes a whole service. For horizontal scaling, choose a client-server database.
+
+**Senior point:** SQLite is not a toy, and PostgreSQL is not always required. Match the database to the deployment shape: one machine and low writes favor SQLite; many servers and concurrent writes favor PostgreSQL.
+
+![Animated: Q20. When do you use SQLite, and when not?](images/anim-sec-11-22.svg)
+
+---
+
+## Q21. When do you choose Cassandra or DynamoDB?
+
+**Short answer:** Choose a wide-column store such as Cassandra or DynamoDB when you need very high write volume, huge data, predictable low latency at scale, and multi-region availability, and when you can design around known query patterns and a partition key. They are a poor fit for ad hoc joins, flexible queries, and relational integrity.
+
+**Easy example:**
+```sql
+-- Cassandra: query-first table (message feed by conversation)
+CREATE TABLE messages_by_conversation (
+  conversation_id uuid,
+  created_at timestamp,
+  message_id uuid,
+  sender_id uuid,
+  body text,
+  PRIMARY KEY ((conversation_id), created_at, message_id)
+) WITH CLUSTERING ORDER BY (created_at DESC, message_id DESC);
+
+SELECT * FROM messages_by_conversation
+WHERE conversation_id = 1f6c... LIMIT 50;
+```
+
+**Deep dive:**
+- The partition key decides which node stores a row. A bad key creates hot partitions. A good key spreads data evenly and keeps queries to one partition.
+- Query-first design: design the table for each query, denormalize freely, and accept duplicate writes (or materialized views) to keep reads fast.
+- DynamoDB uses partition key plus sort key, and items have a 400 KB limit. Use single-table design only when the access patterns are well known.
+- Your app must handle eventual consistency, retries, and idempotent writes. Do not expect multi-row transactions everywhere.
+- Cost is often per request and per GB stored/read. A wrong access pattern can cost more than a relational database.
+- Backups, repair, and schema changes need a plan. Adding a query after launch may require a new table and backfill.
+
+**Senior point:** Wide-column stores trade query flexibility for scale. Choose them only when the scale is real, and model the queries before the tables.
+
+![Animated: Q21. When do you choose Cassandra or DynamoDB?](images/anim-sec-11-23.svg)
+
+---
+
+## Q22. When do you need a search engine like Elasticsearch or OpenSearch?
+
+**Short answer:** Add a search engine when users need relevance ranking, typo tolerance, facets, highlighting, multi-language analyzers, or search across very large text volume. For simple exact or prefix lookups on a moderate table, PostgreSQL full-text or trigram search is enough. A search engine is a secondary index, not the source of truth.
+
+**Easy example:**
+```json
+POST /products/_search
+{
+  "query": {
+    "multi_match": {
+      "query": "wireless headphone",
+      "fields": ["name^3", "description"],
+      "fuzziness": "AUTO"
+    }
+  },
+  "aggs": { "brands": { "terms": { "field": "brand.keyword" } } }
+}
+```
+
+**Deep dive:**
+- Search engines have analyzers, tokenizers, stemming, synonyms, and scoring. That gives relevant results SQL `LIKE` cannot match.
+- Keep the database as the source of truth and sync changes to the search index with a queue or CDC. There is always some lag; show a "new results may appear soon" state if needed.
+- Backfill and reindex are real jobs. Version your mappings and avoid breaking mapping changes without a reindex plan.
+- Use faceting and autocomplete from the search engine, but fetch full rows and apply permissions from the database.
+- Never trust a search result for authorization: filter by tenant/user at query time or fetch and check in the app.
+- For a small dataset, avoid the extra cluster. PostgreSQL `tsvector`, trigram indexes, or a hosted search API may be enough.
+
+**Senior point:** Two systems mean two consistency problems. Justify the search engine with clear user features (relevance, typo tolerance, facets) and budget for sync, monitoring, and reindexing.
+
+![Animated: Q22. When do you need a search engine like Elasticsearch or OpenSearch?](images/anim-sec-11-24.svg)
+
+---
+
+## Q23. When do you use a columnar warehouse like ClickHouse, BigQuery, or Redshift?
+
+**Short answer:** Use a columnar warehouse for analytics over large volumes: aggregations over billions of rows, event logs, dashboards, and batch or streaming ingestion. Do not use it as the main transactional database for a web app: point updates, single-row reads, and strict transactions are weak or expensive there.
+
+**Easy example:**
+```sql
+-- ClickHouse: wide event table, aggregate over billions of rows fast
+CREATE TABLE events (
+  event_date Date,
+  user_id UInt64,
+  event_type LowCardinality(String),
+  amount Decimal(12, 2)
+) ENGINE = MergeTree
+ORDER BY (event_date, user_id);
+
+SELECT event_type, count() AS n, sum(amount) AS total
+FROM events
+WHERE event_date >= today() - 7
+GROUP BY event_type
+ORDER BY total DESC
+LIMIT 10;
+```
+
+**Deep dive:**
+- Columnar storage reads only the columns a query needs and compresses well. That makes `SELECT event_type, sum(amount)` very fast over huge data.
+- Data is usually append-only. Updates and deletes are heavy or asynchronous; design events as immutable facts.
+- Use a batch or streaming pipeline to load data, with duplicate handling and late-arriving event rules.
+- Warehouses are often separated from the app database to protect production OLTP from heavy reports. Copy or stream data with CDC (for example Debezium or a managed connector).
+- Cloud warehouses separate storage and compute. Control query cost with partitions, clustering keys, and limits.
+- Do not run user-facing transactional features on the warehouse; join it back to the app only via summarized data.
+
+**Senior point:** Separate the analytical workload from the operational workload. The same database can do both for small apps, but at scale they need different storage engines.
+
+![Animated: Q23. When do you use a columnar warehouse like ClickHouse, BigQuery, or Redshift?](images/anim-sec-11-25.svg)
+
+---
+
+## Q24. How do you choose a database for a new project?
+
+**Short answer:** Start from access patterns and consistency needs, not from a trending product. List the main queries, write volume, data size, latency target, consistency rules, team skills, and budget. Default to PostgreSQL for general relational needs, add Redis for cache, and add a search engine or warehouse only when a specific requirement demands it.
+
+**Easy example:**
+```text
+Decision checklist:
+1. What are the top 5 queries? (filters, joins, sort, ranges)
+2. How many writes per second now and in 12 months?
+3. Does the data fit on one server? How big in 1 year?
+4. Need strong transactions and foreign keys? -> PostgreSQL / MySQL
+5. Flexible documents read/written whole? -> document store (MongoDB)
+6. Very high write scale, known queries, multi-region? -> wide-column (Cassandra/DynamoDB)
+7. Cache, sessions, locks, counters? -> Redis
+8. Local single-machine app or tests? -> SQLite
+9. Deep relationships (friends of friends, fraud rings)? -> graph DB (Neo4j) for that query pattern
+10. Metrics over time? -> time-series DB (TimescaleDB/InfluxDB)
+11. Relevance search with facets? -> search engine (Elasticsearch/OpenSearch)
+12. Analytics over billions of events? -> columnar warehouse (ClickHouse/BigQuery)
+```
+
+**Deep dive:**
+- Write down the queries and the consistency rule for each. "Must be exact" (ledger, stock) versus "slightly stale is fine" (feed counter, analytics) changes the choice.
+- One primary relational database plus Redis solves most designs. Stable architecture beats exotic choices.
+- If you need graph queries inside relational data, PostgreSQL recursive CTEs or extensions cover many cases before a second database.
+- Time-series data can live in PostgreSQL with partitioning until the volume justifies a dedicated store.
+- Prototype with real data size and load, not with 100 test rows. Measure p95 latency and failure behavior.
+- Count the operations cost: backups, monitoring, upgrades, on-call, licenses, managed service limits, and team training.
+- Avoid "resume-driven development": do not pick a system only because it is new or fun.
+
+**Senior point:** You are allowed to start simple and move later if you keep clean boundaries and a migration path. The worst choice is a complex system your team cannot operate.
+
+![Animated: Q24. How do you choose a database for a new project?](images/anim-sec-11-26.svg)
+
+---
+
 ## Quick revision: top 10 database questions
 
 1. ACID and how each property is implemented

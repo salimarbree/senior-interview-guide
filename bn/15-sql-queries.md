@@ -522,6 +522,313 @@ GROUP BY customer_id;
 
 ---
 
+## প্রশ্ন ১৭. INNER, LEFT, RIGHT, FULL আর CROSS JOIN কী ফেরত দেয়?
+
+**ছোট উত্তর:** `INNER JOIN` শুধু মেলা row-এর জোড়া দেয়। `LEFT JOIN` বাঁ টেবিলের সব row রাখে আর মিল না থাকলে ডান দিকের কলামে `NULL` ভরে। `RIGHT JOIN` LEFT-এর উল্টো। `FULL OUTER JOIN` দুই দিকেরই অমিল row রাখে। `CROSS JOIN` প্রতিটি জোড়া দেয় (Cartesian product)।
+
+**উদাহরণ:**
+```sql
+-- সব user, order থাকলে সেটিসহ (order না থাকা user NULL পায়)
+SELECT u.id, u.email, o.id AS order_id, o.total
+FROM users u
+LEFT JOIN orders o ON o.user_id = u.id
+ORDER BY u.id;
+
+-- order না থাকা user খুঁজুন (LEFT JOIN দিয়ে anti-join)
+SELECT u.id, u.email
+FROM users u
+LEFT JOIN orders o ON o.user_id = u.id
+WHERE o.id IS NULL;
+
+-- ক্যালেন্ডার বা ম্যাট্রিক্সের জন্য ছোট টেবিলের cross join
+SELECT d.day, s.store_id
+FROM days d CROSS JOIN stores s;
+```
+
+**বিস্তারিত:**
+- যে টেবিল রাখতে চান তার filter `WHERE`-এ, আর ঐচ্ছিক টেবিলের filter `ON`-এ দিন। LEFT JOIN-এর পর `WHERE o.status = 'paid'` দিলে সেটি INNER JOIN হয়ে যায় আর order না থাকা user বাদ পড়ে।
+- ডান টেবিলের শর্ত `ON`-এ থাকলে অমিল বাঁ row বেঁচে থাকে: `LEFT JOIN orders o ON o.user_id = u.id AND o.status = 'paid'`।
+- `RIGHT JOIN` কম ব্যবহৃত; পড়ার সুবিধার্থে বেশিরভাগ team টেবিল বদলে LEFT JOIN লেখে।
+- দুটি বড় টেবিলে CROSS JOIN বিপজ্জনক। সবসময় filter দিন বা শুধু ছোট সেটে ব্যবহার করুন।
+- Indexed key-তে join করুন। Computed কলাম বা type mismatch (text বনাম int)-এ join index ব্যবহার আটকাতে পারে।
+- Many-to-many টেবিল join করলে row বাড়ে। দুবার গণনা এড়াতে `COUNT(DISTINCT ...)` বা আগে subquery-তে aggregate করুন।
+
+**সিনিয়র উত্তর:** যে টেবিলের row রাখতেই হবে সেখান থেকে শুরু করুন, তারপর join-এর দিক বাছুন। বেশিরভাগ join বাগ ভুল দিক বা ভুল clause-এ filter থেকে আসে।
+
+![অ্যানিমেশন: প্রশ্ন ১৭. INNER, LEFT, RIGHT, FULL আর CROSS JOIN কী ফেরত দেয়?](../images/anim-bn-sec-15-31.svg)
+
+---
+
+## প্রশ্ন ১৮. অন্য টেবিলে নেই এমন row কীভাবে খুঁজবেন?
+
+**ছোট উত্তর:** Anti-join ব্যবহার করুন: correlated subquery-সহ `NOT EXISTS`, বা `LEFT JOIN ... WHERE right.id IS NULL`। Subquery কলামে `NULL` থাকতে পারলে `NOT IN` এড়ান, কারণ `NULL` পুরো শর্তকে unknown করে দেয় আর কোনো row ফেরত আসে না।
+
+**উদাহরণ:**
+```sql
+-- paid order না থাকা user - NOT EXISTS সবচেয়ে নিরাপদ
+SELECT u.id, u.email
+FROM users u
+WHERE NOT EXISTS (
+  SELECT 1 FROM orders o
+  WHERE o.user_id = u.id AND o.status = 'paid'
+);
+
+-- LEFT JOIN দিয়ে একই যুক্তি
+SELECT u.id, u.email
+FROM users u
+LEFT JOIN orders o ON o.user_id = u.id AND o.status = 'paid'
+WHERE o.id IS NULL;
+
+-- অনাথ row: যে order এমন user-কে দেখায় যা নেই
+SELECT o.id
+FROM orders o
+WHERE NOT EXISTS (SELECT 1 FROM users u WHERE u.id = o.user_id);
+```
+
+**বিস্তারিত:**
+- `NOT IN (SELECT user_id FROM orders)`-এ কোনো `user_id` `NULL` হলে শূন্য row আসে। `NOT EXISTS` ব্যবহার করুন বা `WHERE user_id IS NOT NULL` দিন।
+- `NOT EXISTS` `NULL` ঠিক সামলায় আর সাধারণত প্রথম মিলেই থামে, তাই join কলামে index থাকলে দ্রুত হতে পারে।
+- অনাথ চেকে foreign key constraint নতুন অনাথ আটকায়, কিন্তু পুরোনো ডাটায় থাকতে পারে। Constraint যোগ করার আগে চেক চালান।
+- অনেক কলামের set difference দরকার হলে `EXCEPT` দিয়ে দুই দিক তুলনা করুন: `SELECT id FROM a EXCEPT SELECT id FROM b`।
+- Production-এ আগে row সংখ্যা দেখুন আর `LIMIT 10` নমুনা দেখুন।
+- ডান টেবিলে একাধিক মিল থাকলে `LEFT JOIN` বাঁ row ডুপ্লিকেট করতে পারে। `NOT EXISTS` এই সমস্যা এড়ায়।
+
+**সিনিয়র উত্তর:** Anti-join-এ ডিফল্টভাবে `NOT EXISTS` নিন। এটি পরিষ্কার, `NULL` সামলায়, আর row বাড়ায় না।
+
+![অ্যানিমেশন: প্রশ্ন ১৮. অন্য টেবিলে নেই এমন row কীভাবে খুঁজবেন?](../images/anim-bn-sec-15-30.svg)
+
+---
+
+## প্রশ্ন ১৯. রিপোর্টে window frame আর LAG/LEAD কীভাবে ব্যবহার করবেন?
+
+**ছোট উত্তর:** `LAG` আগের row আর `LEAD` পরের row পড়ে একই result window-এ। `OVER`-এর ভেতরে `ORDER BY` দিন। `ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW`-এর মতো frame clause running total হিসাব করে। ফল স্থির রাখতে `ORDER BY`-তে tie-breaker দিন।
+
+**উদাহরণ:**
+```sql
+-- দৈনিক আয়, running total, আর আগের দিন থেকে পরিবর্তন
+SELECT day,
+       revenue,
+       SUM(revenue) OVER (ORDER BY day) AS running_total,
+       revenue - LAG(revenue) OVER (ORDER BY day) AS change_from_prev_day
+FROM daily_sales
+ORDER BY day;
+
+-- ৭ দিনের moving average (আজ আর আগের ৬ দিন)
+SELECT day,
+       AVG(revenue) OVER (
+         ORDER BY day
+         ROWS BETWEEN 6 PRECEDING AND CURRENT ROW
+       ) AS avg_7d
+FROM daily_sales;
+
+-- tie-breaker-সহ প্রতি user-এর সর্বশেষ order
+SELECT *
+FROM (
+  SELECT o.*,
+         ROW_NUMBER() OVER (PARTITION BY user_id ORDER BY created_at DESC, id DESC) AS rn
+  FROM orders o
+) t
+WHERE rn = 1;
+```
+
+**বিস্তারিত:**
+- `PARTITION BY` প্রতি group-এ window আবার শুরু করে। `ORDER BY` window-এর ভেতরে row-এর ক্রম ঠিক করে।
+- `ORDER BY`-সহ aggregate window-এর ডিফল্ট frame `RANGE BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW`। Tie একসাথে ধরা হতে পারে; `ROWS` ভৌত row গণনা করে।
+- `LAG(col, 1, 0)` আগের row না থাকলে `0` দেয়। ডিফল্ট `NULL`।
+- `ROW_NUMBER` সবসময় unique নম্বর দেয়। `RANK` tie-র পরে ফাঁক রাখে, `DENSE_RANK` রাখে না।
+- Window function `WHERE` আর `GROUP BY`-এর পরে চলে। `WHERE`-এ window ফল filter করা যায় না; CTE বা subquery দিয়ে বাইরে filter করুন।
+- বড় টেবিলে সম্ভব হলে window-এর আগে date range দিয়ে filter করুন।
+
+**সিনিয়র উত্তর:** রিপোর্ট পুনরুৎপাদনযোগ্য হতে হবে। Query-তে date grain, time zone, আর tie-breaker ঠিক করুন, আর মাসের সীমা ও বিক্রি না থাকা দিন টেস্ট করুন।
+
+![অ্যানিমেশন: প্রশ্ন ১৯. রিপোর্টে window frame আর LAG/LEAD কীভাবে ব্যবহার করবেন?](../images/anim-bn-sec-15-24.svg)
+
+---
+
+## প্রশ্ন ২০. Transaction আর isolation level কী, আর কোন anomaly আটকায়?
+
+**ছোট উত্তর:** Transaction `BEGIN`, `COMMIT`, `ROLLBACK` দিয়ে statement-গুলোকে এক all-or-nothing এককে বাঁধে। Isolation level ঠিক করে commit-এর আগে অন্য transaction কী দেখতে পারে। `READ COMMITTED` সাধারণ ডিফল্ট আর dirty read আটকায়। `REPEATABLE READ` non-repeatable read আটকায়। `SERIALIZABLE` phantom আটকায় আর transaction-গুলোকে একের পর এক চলার মতো আচরণ করায়।
+
+**উদাহরণ:**
+```sql
+BEGIN;
+
+UPDATE accounts
+SET balance = balance - 100
+WHERE id = 1 AND balance >= 100;
+-- এগোনোর আগে ঠিক ১টি row updated হয়েছে দেখুন
+
+UPDATE accounts
+SET balance = balance + 100
+WHERE id = 2;
+
+INSERT INTO transfers (from_id, to_id, amount)
+VALUES (1, 2, 100);
+
+COMMIT;
+-- যেকোনো error-এ: ROLLBACK;
+```
+
+**বিস্তারিত:**
+- Dirty read: অন্য transaction-এর uncommitted ডাটা দেখা। `READ COMMITTED` আটকায়।
+- Non-repeatable read: একই row দুবার পড়লে আলাদা মান পাওয়া। `REPEATABLE READ` (PostgreSQL-এ snapshot isolation) আটকায়।
+- Phantom read: অন্য transaction insert করার পর একই range query নতুন row পাওয়া। `SERIALIZABLE` বা range locking আটকায়।
+- Lost update: দুটি transaction একই মান পড়ে overwrite করা। `SELECT ... FOR UPDATE`, atomic update (`balance = balance - 100`), বা version কলাম দিয়ে ঠিক করুন।
+- `SERIALIZABLE`-এ serialization failure হলে transaction retry করতে প্রস্তুত থাকুন। Transaction ছোট রাখুন আর ভেতরে external service ডাকবেন না।
+- Lock timeout আর statement timeout দিন, যাতে আটকে থাকা transaction অন্যদের চিরকাল ব্লক না করে।
+
+**সিনিয়র উত্তর:** কাজের জন্য যতটা কম isolation সঠিক ততটাই নিন। তারপর গুরুত্বপূর্ণ নিয়ম constraint আর atomic update দিয়ে রক্ষা করুন, শুধু application চেকে নয়।
+
+![অ্যানিমেশন: প্রশ্ন ২০. Transaction আর isolation level কী, আর কোন anomaly আটকায়?](../images/anim-bn-sec-15-25.svg)
+
+---
+
+## প্রশ্ন ২১. ধীর SQL query ধাপে ধাপে কীভাবে অপটিমাইজ করবেন?
+
+**ছোট উত্তর:** `EXPLAIN ANALYZE` দিয়ে ধীর query পুনরুৎপাদন করুন, বড় টেবিলে sequential scan, ভুল row estimate, অনেক row-এ nested loop, আর disk-এ spill হওয়া sort খুঁজুন। কারণ ঠিক করুন: index যোগ বা ঠিক করা, predicate sargable করা, `SELECT *` বাদ দেওয়া, query আবার লেখা, বা statistics আপডেট করা।
+
+**উদাহরণ:**
+```sql
+-- ১. আসল plan আর সময় মাপুন (PostgreSQL)
+EXPLAIN (ANALYZE, BUFFERS)
+SELECT o.id, o.total
+FROM orders o
+WHERE o.user_id = 42
+  AND o.created_at >= '2026-12-01'
+ORDER BY o.created_at DESC
+LIMIT 20;
+
+-- ২. Filter আর order-এর সাথে মেলে এমন index দিন
+CREATE INDEX CONCURRENTLY idx_orders_user_created
+  ON orders (user_id, created_at DESC);
+
+-- ৩. পুরোনো plan-এর সাথে তুলনা করুন আর buffers / filter-এ বাদ পড়া row দেখুন
+```
+
+**বিস্তারিত:**
+- Sargable মানে index কলাম function-এ মুড়ানো নেই: `WHERE created_at >= '2026-12-01'` index ব্যবহার করতে পারে; `WHERE DATE(created_at) = '2026-12-01'` সাধারণত পারে না।
+- শুরুতে wildcard `LIKE '%foo'` সাধারণ B-tree index ব্যবহার করতে পারে না। এর জন্য full-text বা trigram index।
+- `EXPLAIN ANALYZE`-এ estimated row বনাম actual row দেখুন। বড় পার্থক্য মানে পুরোনো statistics বা খারাপ correlation; `ANALYZE` চালান।
+- `SELECT *` বাড়তি কলাম পড়ে ও পাঠায়, যা index-only scan আটকাতে পারে আর নেটওয়ার্ক নষ্ট করে।
+- গভীর page-এ `OFFSET` ধীর। Keyset pagination ব্যবহার করুন (`WHERE id < :last_id ORDER BY id DESC LIMIT 20`)।
+- আলাদা কলামে `OR` প্রায়ই index ব্যবহার আটকায়; দরকারে `UNION ALL` বা composite index।
+- Join-এ join key-এর type মেলে আর index আছে দেখুন।
+- সবচেয়ে বেশি মোট সময় নেওয়া query খুঁজতে `pg_stat_statements` বা `pg_stat_activity`।
+
+**সিনিয়র উত্তর:** অনুমান করবেন না। প্রতিটি পরিবর্তনের আগে-পরে plan মাপুন, production-আকারের ডাটায় টেস্ট করুন, আর নতুন index পড়ার সুবিধার চেয়ে লেখা বেশি ধীর করছে কি না দেখুন।
+
+![অ্যানিমেশন: প্রশ্ন ২১. ধীর SQL query ধাপে ধাপে কীভাবে অপটিমাইজ করবেন?](../images/anim-bn-sec-15-26.svg)
+
+---
+
+## প্রশ্ন ২২. লেখা ধীর না করে ভালো index কীভাবে ডিজাইন করবেন?
+
+**ছোট উত্তর:** `WHERE`, `JOIN`, `ORDER BY`, আর `GROUP BY`-তে ব্যবহৃত কলামে index দিন। Composite index-এ equality কলাম আগে আর range/sort কলাম শেষে রাখুন। Unique index ব্যবসায়িক নিয়ম মানায়। Partial index সাধারণ subset ঢাকে। প্রতিটি index লেখার খরচ বাড়ায়, তাই অব্যবহৃত index সরান।
+
+**উদাহরণ:**
+```sql
+-- Query: WHERE tenant_id = ? AND status = ? ORDER BY created_at DESC
+CREATE INDEX idx_orders_tenant_status_created
+  ON orders (tenant_id, status, created_at DESC);
+
+-- Unique constraint: user টেবিলে প্রতি ইমেইলে একটি active সারি
+CREATE UNIQUE INDEX idx_users_email_lower
+  ON users (lower(email));
+
+-- শুধু hot subset-এর partial index
+CREATE INDEX idx_orders_pending
+  ON orders (created_at)
+  WHERE status = 'pending';
+
+-- অব্যবহৃত index খুঁজুন (PostgreSQL)
+SELECT relname, indexrelname, idx_scan
+FROM pg_stat_user_indexes
+ORDER BY idx_scan ASC;
+```
+
+**বিস্তারিত:**
+- Composite কলামের ক্রম গুরুত্বপূর্ণ: `(tenant_id, status, created_at)` `tenant_id = ?`, `tenant_id = ? AND status = ?`, আর পূর্ণ filter-এ কাজ করে। শুধু `(created_at)` index tenant query-তে কাজ করে না।
+- Covering index-এ বাড়তি কলাম থাকে (PostgreSQL `INCLUDE`), যাতে শুধু index থেকেই query-র উত্তর মেলে।
+- B-tree equality, range, আর sorting-এ ভালো। JSONB-তে GIN, text search-এ GIN/GiST, geo-তে GiST।
+- Index `INSERT`, `UPDATE`, `DELETE` ধীর করে। লেখা-বহুল টেবিলে শুধু দরকারি index রাখুন।
+- B-tree-তে `NULL` indexed হয়। `IS NULL` index ব্যবহার করতে পারে।
+- বড় production টেবিলে `CREATE INDEX CONCURRENTLY` দিয়ে index বানান, যাতে দীর্ঘ write lock না হয়।
+
+**সিনিয়র উত্তর:** প্রতিটি index হলো এমন এক query যা দ্রুত রাখার প্রতিশ্রুতি। Release-এর পর index ব্যবহার দেখুন, আর কখনো scan না হওয়া index সরান।
+
+![অ্যানিমেশন: প্রশ্ন ২২. লেখা ধীর না করে ভালো index কীভাবে ডিজাইন করবেন?](../images/anim-bn-sec-15-27.svg)
+
+---
+
+## প্রশ্ন ২৩. LIKE, trigram, বা full-text search দিয়ে text কীভাবে খুঁজব?
+
+**ছোট উত্তর:** `LIKE 'abc%'` prefix match-এ B-tree index ব্যবহার করতে পারে। শুরুতে wildcard `LIKE '%abc%'` পুরো টেবিল scan করে; এর বদলে trigram (`pg_trgm`) GIN index বা full-text search (`tsvector`) ব্যবহার করুন। Full-text search শব্দ, stemming, ranking, আর ভাষা সামলায়; `ILIKE` সাধারণ case-insensitive মিল সামলায়।
+
+**উদাহরণ:**
+```sql
+-- Prefix search (index-friendly)
+SELECT id, name FROM products WHERE name LIKE 'phone%';
+
+-- Case-insensitive contains (ছোট টেবিল, বা বড় টেবিলে trigram index)
+SELECT id, name FROM products WHERE name ILIKE '%wireless%';
+CREATE EXTENSION IF NOT EXISTS pg_trgm;
+CREATE INDEX idx_products_name_trgm ON products USING gin (name gin_trgm_ops);
+
+-- Ranking-সহ full-text search
+SELECT id, title,
+       ts_rank(to_tsvector('english', title || ' ' || body), plainto_tsquery('english', 'postgres index')) AS rank
+FROM articles
+WHERE to_tsvector('english', title || ' ' || body) @@ plainto_tsquery('english', 'postgres index')
+ORDER BY rank DESC
+LIMIT 20;
+```
+
+**বিস্তারিত:**
+- User input-এর `%`, `_`, আর `\` LIKE pattern বানানোর আগে escape করুন, বা `ESCAPE` ব্যবহার করুন। User input কখনো SQL string concatenation-এ বসাবেন না।
+- PostgreSQL-এ `LIKE` case-sensitive; `ILIKE` বা মিলে যাওয়া expression index-সহ `lower(col) LIKE lower(?)`।
+- Trigram index `ILIKE '%text%'` আর fuzzy similarity (`%` operator, `similarity()`) সাহায্য করে, শুধু prefix নয়।
+- Full-text search প্রতি ভাষার dictionary ব্যবহার করে। সঠিক language config নিন (stemmer না দরকার হলে `simple`)।
+- Generated `tsvector` কলাম আর GIN index দিন, যাতে প্রতি query-তে `to_tsvector` হিসাব না হয়।
+- বড় স্কেলে typo tolerance আর relevance দরকার হলে আলাদা search engine ভাবুন, কিন্তু database-ই সত্যের উৎস রাখুন।
+
+**সিনিয়র উত্তর:** Text-এর ভেতর খোঁজা একটি product feature, দ্রুত `LIKE` নয়। ডাটার আকার আর user-এর আসল query দেখে prefix, trigram, বা full-text বাছুন।
+
+![অ্যানিমেশন: প্রশ্ন ২৩. LIKE, trigram, বা full-text search দিয়ে text কীভাবে খুঁজব?](../images/anim-bn-sec-15-28.svg)
+
+---
+
+## প্রশ্ন ২৪. SQL-এ টাকা, তারিখ, আর enum নিরাপদে কীভাবে রাখবেন?
+
+**ছোট উত্তর:** টাকা fixed-point `NUMERIC(12,2)` (বা integer cent)-এ রাখুন, কখনো binary floating point-এ নয়। Timestamp `TIMESTAMPTZ`-এ UTC-তে আর তারিখ `DATE`-এ রাখুন। Enum-এর জন্য মুক্ত টেক্সট নয়, `CHECK` constraint বা lookup টেবিল দিন। ব্যবসায়িক নিয়মে দরকার হলে `NOT NULL` আর foreign key দিন।
+
+**উদাহরণ:**
+```sql
+CREATE TABLE orders (
+  id BIGSERIAL PRIMARY KEY,
+  user_id BIGINT NOT NULL REFERENCES users(id),
+  status TEXT NOT NULL CHECK (status IN ('pending', 'paid', 'shipped', 'cancelled')),
+  total NUMERIC(12, 2) NOT NULL CHECK (total >= 0),
+  currency CHAR(3) NOT NULL DEFAULT 'BDT',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  shipped_on DATE
+);
+```
+
+**বিস্তারিত:**
+- `REAL` / `DOUBLE PRECISION` `0.10` সঠিকভাবে রাখতে পারে না। `0.1 + 0.2 = 0.30000000000000004` মোট ভাঙে। Database-এ `NUMERIC`, কোডে decimal library।
+- টাকার পাশে currency code রাখুন। রূপান্তর ছাড়া BDT আর USD যোগ করা বাগ।
+- `TIMESTAMPTZ` UTC-তে instant রাখে আর দেখানোর সময় বদলায়। `TIMESTAMP WITHOUT TIME ZONE` চুপচাপ offset মুছে দেয়; event-এ এড়ান।
+- জন্মদিন আর all-day event-এ `DATE`। মাঝরাতের timestamp অন্য zone-এ আগের বা পরের দিনে সরে যায়।
+- `CHECK` constraint দ্রুত আর সহজ। মানে label, ক্রম, বা admin এডিট দরকার হলে lookup টেবিল ভালো।
+- `(tenant_id, email)`-এর মতো natural key-তে `UNIQUE` দিন আর ডিফল্টে foreign key `ON DELETE RESTRICT`; `CASCADE` শুধু তখনই যখন parent ছাড়া child row-এর মানে নেই।
+- Soft delete-এ `deleted_at TIMESTAMPTZ` দিন; partial unique index `WHERE deleted_at IS NULL` active row unique রাখে। প্রতিটি query-তে `deleted_at IS NULL` filter করুন।
+
+**সিনিয়র উত্তর:** Data type API contract-এর অংশ। এমন type নিন যা ভুল অবস্থা জমা করা কঠিন করে, শুধু কোডে লেখা সহজ নয়।
+
+![অ্যানিমেশন: প্রশ্ন ২৪. SQL-এ টাকা, তারিখ, আর enum নিরাপদে কীভাবে রাখবেন?](../images/anim-bn-sec-15-29.svg)
+
+---
+
 ## Scenario প্রশ্ন
 
 **"LEFT JOIN করেও user কমে গেল।"**

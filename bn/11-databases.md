@@ -411,6 +411,269 @@ BEGIN; INSERT INTO orders VALUES (2); COMMIT; -- TCL
 
 ---
 
+## প্রশ্ন ১৭. PostgreSQL বনাম MySQL: কীভাবে বাছবেন?
+
+**ছোট উত্তর:** দুটোই পরিপক্ব relational database। ধনী SQL, JSONB, extension, advanced indexing, কড়া standard, বা জটিল query দরকার হলে PostgreSQL। আর team, hosting, বা পুরোনো tool MySQL-ভিত্তিক হলে আর workload সহজ মডেলে চললে MySQL (বা MariaDB)। নতুন সাধারণ অ্যাপে PostgreSQL সাধারণ ডিফল্ট।
+
+**উদাহরণ:**
+```sql
+-- PostgreSQL: GIN index-সহ JSONB, আর generated column
+ALTER TABLE orders ADD COLUMN meta JSONB;
+CREATE INDEX idx_orders_meta ON orders USING gin (meta jsonb_path_ops);
+SELECT id FROM orders WHERE meta @> '{"coupon":"EID25"}';
+
+-- MySQL: JSON function দিয়ে একই ধরনের query
+SELECT id FROM orders WHERE JSON_EXTRACT(meta, '$.coupon') = 'EID25';
+```
+
+**বিস্তারিত:**
+- PostgreSQL-এ CTE, window function, partial ও expression index, `RETURNING`, range type, array, full-text search, আর PostGIS ও pg_trgm-এর মতো extension-এ সমর্থন শক্ত।
+- MySQL চালানো সহজ আর shared hosting ও cloud provider-এ বহুল সমর্থিত। InnoDB transaction আর foreign key সমর্থন করে।
+- Replication আলাদা: PostgreSQL streaming আর logical replication ব্যবহার করে; MySQL সাধারণত binlog replica। দুটোতেই failover আর read replica lag টেস্ট করুন।
+- Connection handling গুরুত্বপূর্ণ: বেশি connection-এ দুটোতেই pooler দরকার (PostgreSQL-এ PgBouncer, MySQL-এ ProxySQL)।
+- Managed cloud option, backup tool, আর team-এর অভিজ্ঞতা দেখুন। পরে migrate করা ব্যয়বহুল।
+- শুধু benchmark দেখে বাছবেন না। আপনার schema, query pattern, আর operation বিজয়ী ঠিক করে।
+
+**সিনিয়র উত্তর:** যে database team রাত ৩টায় ভালো চালাতে পারে সেটিই নিন। নতুন বেশিরভাগ product-এ PostgreSQL বেশি জায়গা দেয়, বাড়তি খরচ কম।
+
+![অ্যানিমেশন: প্রশ্ন ১৭. PostgreSQL বনাম MySQL: কীভাবে বাছবেন?](../images/anim-bn-sec-11-31.svg)
+
+---
+
+## প্রশ্ন ১৮. MongoDB কখন বাছবেন, আর কখন খারাপ?
+
+**ছোট উত্তর:** ডাটা স্বভাবত document tree হলে, access pattern পুরো document পড়লে, আর schema ঘন ঘন বদলালে MongoDB। অনেক join, কড়া multi-row constraint, জটিল transaction, বা normalized টেবিল জুড়ে রিপোর্টিং দরকার হলে এটি খারাপ। শুধু SQL শিখতে না চাওয়ার কারণে এটি নেবেন না।
+
+**উদাহরণ:**
+```js
+// ভালো মিল: একটি order document একক হিসেবে পড়া-লেখা
+db.orders.insertOne({
+  _id: "ord_123",
+  userId: "u_1",
+  items: [{ sku: "A1", qty: 2, price: 500 }],
+  status: "paid",
+  createdAt: new Date(),
+});
+
+db.orders.find({ userId: "u_1", status: "paid" }).sort({ createdAt: -1 });
+```
+
+**বিস্তারিত:**
+- একসাথে পড়া আর আকার সীমিত ডাটা embed করুন। অসীম বাড়ে বা অনেক parent শেয়ার করে এমন ডাটা reference করুন।
+- MongoDB multi-document transaction সমর্থন করে, কিন্তু সেগুলো simple single-document write-এর চেয়ে ব্যয়বহুল। বেশিরভাগ write এক document ছুঁয়ে যায় এভাবে ডিজাইন করুন।
+- যে field query আর sort করেন তাতে index দিন, আর collection scan দেখতে `explain()` ব্যবহার করুন।
+- Schema validation (`$jsonSchema`)wild wild আটকায়। "Schemaless" মানে database আকার চাপায় না, validation ছাড়া চলবেন নয়।
+- Document-এর ভেতর অসীম array performance ক্ষতি করে (১৬ MB সীমা)। আলাদা collection বা bucket প্যাটার্ন।
+- Aggregation pipeline শক্তিশালী, কিন্তু জটিল multi-collection রিপোর্টিং SQL-এ সহজ।
+
+**সিনিয়র উত্তর:** Document-ই consistency আর access-এর স্বাভাবিক একক হলে document মডেল নিন। Query বেশিরভাগ jot entity জুড়ে join হলে relational database সহজ আর বদলানো দ্রুত হবে।
+
+![অ্যানিমেশন: প্রশ্ন ১৮. MongoDB কখন বাছবেন, আর কখন খারাপ?](../images/anim-bn-sec-11-30.svg)
+
+---
+
+## প্রশ্ন ১৯. Redis কখন ব্যবহার করবেন, আর কখন নয়?
+
+**ছোট উত্তর:** দ্রুত সাময়িক ডাটায় Redis: cache, session, rate limit, counter, lock, queue, leaderboard। পুনর্গঠন করা যায় না এমন গুরুত্বপূর্ণ ডাটার একমাত্র store হিসেবে নয়, আর সাধারণ relational database ভাববেন না। Max memory policy আর প্রতিটি key-তে TTL দিন।
+
+**উদাহরণ:**
+```bash
+# TTL-সহ cache
+SET product:42 '{"name":"Phone","price":500}' EX 300
+GET product:42
+
+# Rate limiting-এর atomic counter
+INCR rl:user:7
+EXPIRE rl:user:7 60
+
+# সাধারণ distributed lock
+SET lock:order:42 1 NX EX 10
+```
+
+**বিস্তারিত:**
+- Redis memory-তে, তাই সীমা memory। Used memory আর eviction দেখুন। Cache workload-এ `allkeys-lru`, আর session বা lock থাকলে `noeviction`।
+- Persistence (RDB snapshot আর AOF) পুনরুদ্ধারে সাহায্য করে, কিন্তু সত্যের backup নয়। স্থায়ী ডাটা PostgreSQL বা অন্য primary store-এ রাখুন।
+- প্রতিটি key-তে TTL দরকার, আর cache key-তে version বা prefix, যাতে deploy-এ সংঘর্ষ না হয়।
+- একক Redis node failure-এর একক বিন্দু। উচ্চ উপলব্ধিতে Sentinel বা Redis Cluster (বা managed service)।
+- Production-এ `KEYS *` এড়ান; তা server ব্লক করে। `SCAN` ব্যবহার করুন।
+- Job queue-তে Redis-এর BullMQ ভালো কাজ করে, কিন্তু কখনো হারানো চলবে না এমন job-এর database-এ স্থায়ী রাখাও দরকার।
+
+**সিনিয়র উত্তর:** এখনই সব Redis ডাটা হারালে কী ভাঙবে? উত্তর "গুরুত্বপূর্ণ কিছু না" হলে Redis ঠিকভাবেই ব্যবহৃত হচ্ছে।
+
+![অ্যানিমেশন: প্রশ্ন ১৯. Redis কখন ব্যবহার করবেন, আর কখন নয়?](../images/anim-bn-sec-11-24.svg)
+
+---
+
+## প্রশ্ন ২০. SQLite কখন ব্যবহার করবেন, আর কখন নয়?
+
+**ছোট উত্তর:** Embedded, একক মেশিন, বা লোকাল ডাটায় SQLite: mobile app, desktop app, edge device, টেস্ট, লোকাল tool, আর ছোট read-বহুল site। অনেক app server একসাথে লিখলে, অনেক client থেকে network access দরকার হলে, বা বেশি write concurrency দরকার হলে নয়। Server database-এ সাধারণত PostgreSQL ভালো।
+
+**উদাহরণ:**
+```sql
+-- এক লেখকসহ লোকাল অ্যাপের SQLite সেটিংস
+PRAGMA journal_mode = WAL;
+PRAGMA busy_timeout = 5000;
+PRAGMA foreign_keys = ON;
+
+CREATE TABLE notes (id INTEGER PRIMARY KEY, body TEXT NOT NULL, created_at TEXT DEFAULT CURRENT_TIMESTAMP);
+INSERT INTO notes (body) VALUES ('Buy milk');
+SELECT * FROM notes ORDER BY id DESC LIMIT 10;
+```
+
+**বিস্তারিত:**
+- SQLite একটি ফাইল, শূন্য admin, আর পড়ায় খুব দ্রুত। Mobile app, CLI tool, টেস্ট, edge function-এ দারুণ।
+- Write concurrency সীমিত: একবারে এক লেখক। WAL mode-এ লেখক চলাকালে reader চলতে পারে, কিন্তু অনেক concurrent write অপেক্ষা করে।
+- Database মেশিনের লোকাল। NFS বা network drive-এ ফাইল শেয়ার করা অনিরাপদ। অনেক container-এ shared database server বা replication tool (LiteFS বা Turso) দরকার।
+- `.backup` বা online backup API দিয়ে backup করুন, লেখার সময় live ফাইল কপি করে নয়।
+- `PRAGMA foreign_keys = ON` দিন; SQLite-তে এটি ডিফল্টে বন্ধ।
+- এক সার্ভারে ছোট site-এ SQLite যথেষ্ট হতে পারে আর একটি পুরো service বাদ দেয়। Horizontal scaling-এ client-server database নিন।
+
+**সিনিয়র উত্তর:** SQLite খেলনা নয়, PostgreSQL সবসময় লাগে না। Deployment-এর আকারের সাথে database মেলান: এক মেশিন আর কম write-এ SQLite, অনেক server আর concurrent write-এ PostgreSQL।
+
+![অ্যানিমেশন: প্রশ্ন ২০. SQLite কখন ব্যবহার করবেন, আর কখন নয়?](../images/anim-bn-sec-11-25.svg)
+
+---
+
+## প্রশ্ন ২১. Cassandra বা DynamoDB কখন বাছবেন?
+
+**ছোট উত্তর:** Cassandra বা DynamoDB-র মতো wide-column store নিন যখন খুব বেশি write volume, বিশাল ডাটা, scale-এ পূর্বানুমেয় কম latency, আর multi-region উপলব্ধি দরকার, আর আপনি জানা query pattern আর partition key ধরে ডিজাইন করতে পারেন। Ad hoc join, নমনীয় query, আর relational integrity-তে এগুলো খারাপ।
+
+**উদাহরণ:**
+```sql
+-- Cassandra: query-first টেবিল (conversation অনুযায়ী message feed)
+CREATE TABLE messages_by_conversation (
+  conversation_id uuid,
+  created_at timestamp,
+  message_id uuid,
+  sender_id uuid,
+  body text,
+  PRIMARY KEY ((conversation_id), created_at, message_id)
+) WITH CLUSTERING ORDER BY (created_at DESC, message_id DESC);
+
+SELECT * FROM messages_by_conversation
+WHERE conversation_id = 1f6c... LIMIT 50;
+```
+
+**বিস্তারিত:**
+- Partition key ঠিক করে কোন node row রাখবে। খারাপ key hot partition বানায়। ভালো key ডাটা সমান ভাগ করে আর query এক partition-এ রাখে।
+- Query-first design: প্রতিটি query-র জন্য টেবিল বানান, নির্দ্বিধায় denormalize করুন, আর দ্রুত পড়ার জন্য duplicate write (বা materialized view) মানুন।
+- DynamoDB partition key আর sort key ব্যবহার করে, item-এর সীমা ৪০০ KB। Access pattern ভালো জানা থাকলেই single-table design।
+- অ্যাপকে eventual consistency, retry, আর idempotent write সামলাতে হবে। সব জায়গায় multi-row transaction আশা করবেন না।
+- খরচ প্রায়ই প্রতি request আর প্রতি GB stored/read অনুযায়ী। ভুল access pattern relational database-এর চেয়ে বেশি খরচ করতে পারে।
+- Backup, repair, আর schema পরিবর্তনের পরিকল্পনা দরকার। Launch-এর পর নতুন query যোগাতে নতুন টেবিল আর backfill লাগতে পারে।
+
+**সিনিয়র উত্তর:** Wide-column store scale-এর বদলে query নমনীয়তা দেয়। Scale সত্যিই থাকলে তবেই নিন, আর টেবিলের আগে query মডেল করুন।
+
+![অ্যানিমেশন: প্রশ্ন ২১. Cassandra বা DynamoDB কখন বাছবেন?](../images/anim-bn-sec-11-26.svg)
+
+---
+
+## প্রশ্ন ২২. Elasticsearch বা OpenSearch-এর মতো search engine কখন দরকার?
+
+**ছোট উত্তর:** User-এর relevance ranking, typo tolerance, facet, highlighting, বহু ভাষার analyzer, বা বিশাল টেক্সট জুড়ে খোঁজা দরকার হলে search engine যোগ করুন। মাঝারি টেবিলে সহজ exact বা prefix lookup-এ PostgreSQL full-text বা trigram যথেষ্ট। Search engine একটি secondary index, সত্যের উৎস নয়।
+
+**উদাহরণ:**
+```json
+POST /products/_search
+{
+  "query": {
+    "multi_match": {
+      "query": "wireless headphone",
+      "fields": ["name^3", "description"],
+      "fuzziness": "AUTO"
+    }
+  },
+  "aggs": { "brands": { "terms": { "field": "brand.keyword" } } }
+}
+```
+
+**বিস্তারিত:**
+- Search engine-এ analyzer, tokenizer, stemming, synonym, scoring থাকে। এগুলো SQL `LIKE`-র চেয়ে প্রাসঙ্গিক ফল দেয়।
+- Database-ই সত্যের উৎস রাখুন আর queue বা CDC দিয়ে পরিবর্তন search index-এ sync করুন। সবসময় কিছু lag থাকে; দরকারে "নতুন ফল শিগগিরই আসবে" অবস্থা দেখান।
+- Backfill আর reindex আসল কাজ। Mapping-এ version দিন, আর reindex পরিকল্পনা ছাড়া ভাঙা mapping পরিবর্তন এড়ান।
+- Facet আর autocomplete search engine থেকে নিন, কিন্তু পূর্ণ row আর অনুমতি database থেকে নিন।
+- অনুমতিতে search ফলের উপর ভরসা করবেন না: query সময়ে tenant/user দিয়ে filter করুন বা অ্যাপে গিয়ে যাচাই করুন।
+- ছোট ডাটাসেটে বাড়তি cluster এড়ান। PostgreSQL `tsvector`, trigram index, বা hosted search API যথেষ্ট হতে পারে।
+
+**সিনিয়র উত্তর:** দুটি সিস্টেম মানে দুটি consistency সমস্যা। স্পষ্ট user feature (relevance, typo tolerance, facet) দিয়ে search engine-কে সমর্থন করুন আর sync, monitoring, reindex-এর বাজেট রাখুন।
+
+![অ্যানিমেশন: প্রশ্ন ২২. Elasticsearch বা OpenSearch-এর মতো search engine কখন দরকার?](../images/anim-bn-sec-11-27.svg)
+
+---
+
+## প্রশ্ন ২৩. ClickHouse, BigQuery, বা Redshift-এর মতো columnar warehouse কখন ব্যবহার করবেন?
+
+**ছোট উত্তর:** বড় আকারের analytics-এ columnar warehouse: বিলিয়ন row জুড়ে aggregation, event log, dashboard, আর batch বা streaming ingestion। Web app-এর মূল transactional database হিসেবে নয়: point update, এক-row read, আর কড়া transaction-এ দুর্বল বা ব্যয়বহুল।
+
+**উদাহরণ:**
+```sql
+-- ClickHouse: চওড়া event টেবিল, বিলিয়ন row জুড়ে দ্রুত aggregate
+CREATE TABLE events (
+  event_date Date,
+  user_id UInt64,
+  event_type LowCardinality(String),
+  amount Decimal(12, 2)
+) ENGINE = MergeTree
+ORDER BY (event_date, user_id);
+
+SELECT event_type, count() AS n, sum(amount) AS total
+FROM events
+WHERE event_date >= today() - 7
+GROUP BY event_type
+ORDER BY total DESC
+LIMIT 10;
+```
+
+**বিস্তারিত:**
+- Columnar storage শুধু query-র দরকারি কলাম পড়ে আর ভালো compress হয়। ফলে বিশাল ডাটায় `SELECT event_type, sum(amount)` খুব দ্রুত।
+- ডাটা সাধারণত append-only। Update আর delete ভারী বা asynchronous; event-কে immutable সত্য হিসেবে ডিজাইন করুন।
+- ডাটা লোড করতে batch বা streaming pipeline, duplicate handling, আর দেরিতে আসা event-এর নিয়ম দিন।
+- ভারী রিপোর্ট থেকে production OLTP বাঁচাতে warehouse প্রায়ই অ্যাপ database থেকে আলাদা রাখা হয়। CDC (যেমন Debezium বা managed connector) দিয়ে কপি বা stream করুন।
+- Cloud warehouse storage আর compute আলাদা করে। Partition, clustering key, আর limit দিয়ে query খরচ নিয়ন্ত্রণ করুন।
+- Warehouse-এ user-facing transactional feature চালাবেন না; সংক্ষিপ্ত ডাটা দিয়ে অ্যাপে যুক্ত করুন।
+
+**সিনিয়র উত্তর:** Analytical workload আর operational workload আলাদা করুন। ছোট অ্যাপে একই database দুটোই পারে, কিন্তু scale-এ আলাদা storage engine দরকার।
+
+![অ্যানিমেশন: প্রশ্ন ২৩. ClickHouse, BigQuery, বা Redshift-এর মতো columnar warehouse কখন ব্যবহ](../images/anim-bn-sec-11-28.svg)
+
+---
+
+## প্রশ্ন ২৪. নতুন project-এর জন্য database কীভাবে বাছবেন?
+
+**ছোট উত্তর:** Trending product নয়, access pattern আর consistency চাহিদা থেকে শুরু করুন। মূল query, write volume, ডাটার আকার, latency লক্ষ্য, consistency নিয়ম, team-এর দক্ষতা, আর বাজেট লিখুন। সাধারণ relational চাহিদায় ডিফল্ট PostgreSQL, cache-এ Redis, আর নির্দিষ্ট চাহিদা ছাড়া search engine বা warehouse যোগ করবেন না।
+
+**উদাহরণ:**
+```text
+Decision checklist:
+1. Top 5 query কী? (filter, join, sort, range)
+2. এখন আর ১২ মাসে কত write per second?
+3. ডাটা এক সার্ভারে ফিট করে? ১ বছরে কত বড়?
+4. কড়া transaction আর foreign key দরকার? -> PostgreSQL / MySQL
+5. পুরো document পড়া/লেখা নমনীয় ডাটা? -> document store (MongoDB)
+6. খুব বেশি write scale, জানা query, multi-region? -> wide-column (Cassandra/DynamoDB)
+7. Cache, session, lock, counter? -> Redis
+8. লোকাল এক-মেশিন অ্যাপ বা টেস্ট? -> SQLite
+9. গভীর সম্পর্ক (বন্ধুর বন্ধু, fraud ring)? -> সেই query pattern-এ graph DB (Neo4j)
+10. সময়ের সাথে metric? -> time-series DB (TimescaleDB/InfluxDB)
+11. Facet-সহ relevance search? -> search engine (Elasticsearch/OpenSearch)
+12. বিলিয়ন event জুড়ে analytics? -> columnar warehouse (ClickHouse/BigQuery)
+```
+
+**বিস্তারিত:**
+- Query আর প্রতিটির consistency নিয়ম লিখুন। "হুবহু হতে হবে" (ledger, stock) বনাম "একটু পুরোনো হলেও চলবে" (feed counter, analytics) বাছাই বদলে দেয়।
+- একটি primary relational database আর Redis বেশিরভাগ ডিজাইন সমাধান করে। স্থির architecture বিদেশি বাছাইয়ের চেয়ে ভালো।
+- Relational ডাটায় graph query দরকার হলে দ্বিতীয় database-এর আগে PostgreSQL recursive CTE বা extension অনেক ক্ষেত্র ঢেকে দেয়।
+- Volume আলাদা store-এর যোগ্য না হওয়া পর্যন্ত time-series ডাটা partitioning-সহ PostgreSQL-এ থাকতে পারে।
+- ১০০ টেস্ট row নয়, আসল ডাটা আকার আর load দিয়ে prototype করুন। p95 latency আর ব্যর্থতার আচরণ মাপুন।
+- Operation খরচ হিসাব করুন: backup, monitoring, upgrade, on-call, license, managed service সীমা, আর team training।
+- "Resume-driven development" এড়ান: নতুন বা মজার বলে কোনো সিস্টেম নেবেন না।
+
+**সিনিয়র উত্তর:** পরিষ্কার সীমানা আর migration পথ থাকলে সহজ শুরু করে পরে সরানো যায়। সবচেয়ে খারাপ বাছাই হলো জটিল সিস্টেম যা team চালাতে পারে না।
+
+![অ্যানিমেশন: প্রশ্ন ২৪. নতুন project-এর জন্য database কীভাবে বাছবেন?](../images/anim-bn-sec-11-29.svg)
+
+---
+
 ## Scenario প্রশ্ন
 
 **"রাত ৩টায় DB CPU ১০০%, অথচ ট্রাফিক কম।"**

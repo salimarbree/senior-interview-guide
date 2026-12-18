@@ -268,7 +268,10 @@ function build() {
             .join("")}</ul>`
         : "";
       return `<li class="nav-chapter" data-chapter="${ch.num}">
-  <a class="nav-title" href="#ch-${ch.num}">${escapeHtml(ch.title)}</a>
+  <div class="nav-row">
+    <a class="nav-title" href="#ch-${ch.num}">${escapeHtml(ch.title)}</a>
+    ${sub ? `<button class="nav-expand" type="button" aria-expanded="false" aria-label="প্রশ্ন দেখুন">▸</button>` : ""}
+  </div>
   ${sub}
 </li>`;
     })
@@ -569,6 +572,21 @@ html[data-theme="dark"] .flow, html[data-theme="dark"] .figure img { background:
 }
 #to-top.show { opacity: 1; pointer-events: auto; transform: translateY(0); }
 
+/* Click-to-open chapters navigation */
+#menu-toggle { display: inline-flex; }
+.layout { display: block; }
+nav.sidebar { transform: translateX(-105%); transition: transform .22s ease; width: 340px; max-width: 86vw; z-index: 70; box-shadow: 0 18px 50px rgba(0,0,0,.22); }
+body.nav-open nav.sidebar { transform: translateX(0); }
+.backdrop { position: fixed; inset: 64px 0 0 0; background: rgba(15,23,42,.45); z-index: 65; opacity: 0; pointer-events: none; transition: opacity .2s; }
+body.nav-open .backdrop { opacity: 1; pointer-events: auto; }
+main { margin: 0 auto !important; padding: 34px 40px 100px; max-width: 1060px; }
+.nav-row { display: flex; align-items: center; gap: 4px; }
+.nav-row .nav-title { flex: 1; min-width: 0; }
+.nav-expand { flex: none; width: 30px; height: 30px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--muted); cursor: pointer; font-size: 13px; line-height: 1; }
+.nav-expand:hover { background: var(--surface-2); color: var(--text); }
+nav.sidebar .subnav { display: none; }
+nav.sidebar .nav-chapter.open > .subnav { display: block; }
+
 /* Mobile */
 @media (max-width: 980px) {
   #menu-toggle { display: inline-flex; }
@@ -611,7 +629,7 @@ html[data-theme="dark"] .flow, html[data-theme="dark"] .figure img { background:
 <body>
 <div id="progress"></div>
 <header class="topbar">
-  <button id="menu-toggle" class="top-btn" aria-label="মেনু খুলুন">☰</button>
+  <button id="menu-toggle" class="top-btn" aria-label="অধ্যায় মেনু খুলুন" aria-expanded="false">☰ <span class="hide-sm">অধ্যায়</span></button>
   <a class="brand" href="#ch-home">
     <span class="logo">ব</span>
     <span><span class="name-long">সিনিয়র ডেভেলপার গাইড</span><span class="tag">বাংলা</span></span>
@@ -681,14 +699,39 @@ html[data-theme="dark"] .flow, html[data-theme="dark"] .figure img { background:
   document.getElementById("font-inc").addEventListener("click", function () { setSize(size + 1); });
   document.getElementById("font-dec").addEventListener("click", function () { setSize(size - 1); });
 
-  // Mobile menu
+  // Click-to-open chapters menu
   var menu = document.getElementById("menu-toggle");
   var backdrop = document.getElementById("backdrop");
-  function closeNav() { body.classList.remove("nav-open"); }
-  menu.addEventListener("click", function () { body.classList.toggle("nav-open"); });
+  function closeNav() {
+    body.classList.remove("nav-open");
+    menu.setAttribute("aria-expanded", "false");
+  }
+  menu.addEventListener("click", function () {
+    var open = body.classList.toggle("nav-open");
+    menu.setAttribute("aria-expanded", open ? "true" : "false");
+  });
   backdrop.addEventListener("click", closeNav);
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape") closeNav();
+  });
   document.querySelectorAll("nav.sidebar a").forEach(function (a) {
     a.addEventListener("click", closeNav);
+  });
+  // Expand or collapse the question list of a chapter.
+  function setChapterOpen(ch, open) {
+    ch.classList.toggle("open", open);
+    var btn = ch.querySelector(".nav-expand");
+    if (btn) {
+      btn.setAttribute("aria-expanded", open ? "true" : "false");
+      btn.textContent = open ? "▾" : "▸";
+    }
+  }
+  chapters.forEach(function (ch) {
+    var btn = ch.querySelector(".nav-expand");
+    if (!btn) return;
+    btn.addEventListener("click", function () {
+      setChapterOpen(ch, !ch.classList.contains("open"));
+    });
   });
 
   // Print
@@ -713,6 +756,7 @@ html[data-theme="dark"] .flow, html[data-theme="dark"] .figure img { background:
       });
       var showChapter = q === "" || titleMatch || (items.length > 0 && anyItem);
       ch.style.display = showChapter ? "" : "none";
+      setChapterOpen(ch, q !== "" && showChapter);
       if (showChapter) shown++;
     });
     noResults.style.display = shown === 0 ? "block" : "none";

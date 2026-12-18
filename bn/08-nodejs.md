@@ -1440,6 +1440,650 @@ await transport.sendMail({
 
 ---
 
+## প্রশ্ন ৫২. Node.js-এ graceful shutdown কীভাবে করবেন?
+
+**ছোট উত্তর:** `SIGTERM` পেলে নতুন connection নেওয়া বন্ধ করুন, চলমান request শেষ হতে দিন, DB আর queue connection বন্ধ করুন, তারপর exit করুন। আটকে থাকা request যেন process চিরকাল বাঁচিয়ে না রাখে, তাই একটা hard timeout দিন। Kubernetes-এ আগে readiness fail করুন, যাতে traffic সরে যায়।
+
+**উদাহরণ:**
+```js
+const server = app.listen(3000);
+let shuttingDown = false;
+
+async function shutdown(signal) {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  console.log({ signal }, "shutting down");
+
+  server.close(async (err) => {
+    if (err) console.error(err);
+    await pool.end();
+    await redis.quit();
+    process.exit(err ? 1 : 0);
+  });
+
+  setTimeout(() => {
+    console.error("forced exit after timeout");
+    process.exit(1);
+  }, 10_000).unref();
+}
+
+process.on("SIGTERM", () => shutdown("SIGTERM"));
+process.on("SIGINT", () => shutdown("SIGINT"));
+```
+
+**বিস্তারিত:**
+- `server.close()` নতুন connection বন্ধ করে কিন্তু চলমান request-এর অপেক্ষা করে। Keep-alive idle socket দেরি করাতে পারে; আধুনিক Node-এ `server.closeIdleConnections()` ডাকুন।
+- ব্যবহারের উল্টো ক্রমে resource বন্ধ করুন: HTTP server, queue worker, DB pool, Redis, logger flush।
+- Hard timeout অবশ্যই orchestrator-এর grace period (`terminationGracePeriodSeconds`)-এর চেয়ে ছোট হবে।
+- Async cleanup শেষ হওয়ার আগে `process.exit()` ডাকবেন না। `await` বা close callback ব্যবহার করুন।
+- Background worker চলমান job শেষ করবে বা ছেড়ে দেবে, কিন্তু যে job শেষ করেনি তা ack করবে না।
+- `kill -TERM <pid>` পাঠিয়ে log আর exit code দেখে shutdown টেস্ট করুন।
+
+**সিনিয়র উত্তর:** `SIGKILL` দিয়ে process মারা deploy চলমান request হারায়। Shutdown দ্রুত, idempotent আর দৃশ্যমান করুন, আর forced timeout হলে alert দিন।
+
+![অ্যানিমেশন: প্রশ্ন ৫২. Node.js-এ graceful shutdown কীভাবে করবেন?](../images/anim-bn-sec-08-62.svg)
+
+---
+
+## প্রশ্ন ৫৩. Node.js API-তে rate limiting কীভাবে যোগ করবেন?
+
+**ছোট উত্তর:** Redis-এর মতো shared store-এ প্রতি key (IP, user, বা API key)-এর request গণনা করুন, আর সীমা ছাড়ালে HTTP 429 আর `Retry-After` header দিন। মসৃণ সীমার জন্য sliding window বা token bucket ব্যবহার করুন। Login, signup আর password reset-এ কড়া সীমা দিন।
+
+**উদাহরণ:**
+```js
+import { RateLimiterRedis } from "rate-limiter-flexible";
+
+const limiter = new RateLimiterRedis({
+  storeClient: redis,
+  keyPrefix: "rl",
+  points: 100,          // requests
+  duration: 60,         // per 60 seconds
+  blockDuration: 60,
+});
+
+app.use(async (req, res, next) => {
+  try {
+    await limiter.consume(req.ip);
+    next();
+  } catch (rej) {
+    res.set("Retry-After", Math.ceil((rej.msBeforeNext || 1000) / 1000));
+    res.status(429).json({ error: "Too many requests" });
+  }
+});
+```
+
+**বিস্তারিত:**
+- In-memory counter একাধিক instance-এ ভেঙে পড়ে। Redis বা অন্য shared store ব্যবহার করুন।
+- Fixed window সীমার মাঝে burst দিতে দেয়। Sliding window বা token bucket মসৃণ।
+- Proxy-র পেছনে বিশ্বস্ত header থেকেই আসল client IP নিন। ইন্টারনেট থেকে আসা `X-Forwarded-For` বিশ্বাস করবেন না।
+- Logged in user-এ user ID দিয়ে, anonymous traffic-এ IP দিয়ে limit করুন। Partner-দের জন্য প্রতি API key আলাদা সীমা দিন।
+- Client-এর দরকার হলে `RateLimit-Limit`, `RateLimit-Remaining`, আর `RateLimit-Reset` header দিন।
+- Rate limiting DDoS-এর সমাধান নয়। বড় আক্রমণে CDN বা WAF ব্যবহার করুন।
+
+**সিনিয়র উত্তর:** Limiter Redis ব্যর্থ হলে fail open না fail closed, তা ইচ্ছাকৃতভাবে ঠিক করুন। Login-এ fail closed করুন আর account lockout ও audit log যোগ করুন। Read API-তে metric-সহ fail open করুন, যাতে Redis outage পুরো API নামিয়ে না দেয়।
+
+![অ্যানিমেশন: প্রশ্ন ৫৩. Node.js API-তে rate limiting কীভাবে যোগ করবেন?](../images/anim-bn-sec-08-55.svg)
+
+---
+
+## প্রশ্ন ৫৪. node:test আর Supertest দিয়ে Node.js API কীভাবে টেস্ট করবেন?
+
+**ছোট উত্তর:** বিল্ট-ইন `node:test` runner আর `assert` ব্যবহার করুন, আর Supertest দিয়ে Express app ডাকুন, যাতে আসল port না খুলেই route টেস্ট হয়। Test database বা transaction rollback ব্যবহার করুন, আর external service mock করুন। প্রতি route-এ success, validation error, auth failure আর একটা edge case টেস্ট করুন।
+
+**উদাহরণ:**
+```js
+import test from "node:test";
+import assert from "node:assert/strict";
+import request from "supertest";
+import { app } from "../src/app.js";
+
+test("GET /health returns ok", async () => {
+  const res = await request(app).get("/health").expect(200);
+  assert.equal(res.body.status, "ok");
+});
+
+test("POST /orders rejects a missing item", async () => {
+  const res = await request(app).post("/orders").send({ qty: 1 }).expect(400);
+  assert.match(res.body.error, /item/i);
+});
+```
+
+**বিস্তারিত:**
+- `app` আর `server.listen()` আলাদা রাখুন, যাতে টেস্ট port না বেঁধেই import করতে পারে।
+- আলাদা test database ব্যবহার করে টেস্টের মাঝে reset করুন, বা প্রতি টেস্ট transaction-এ মুড়ে দিন।
+- Email, payment আর third-party HTTP MSW/nock বা fake server দিয়ে mock করুন। টেস্টে আসল service কখনো ডাকবেন না।
+- Contract টেস্ট করুন: status code, body shape, আর গুরুত্বপূর্ণ header। ঘন ঘন বদলানো পূর্ণ error message-এ assert করবেন না।
+- `node --test` দিয়ে টেস্ট চালান, আধুনিক Node-এ `--experimental-test-coverage` দিয়ে coverage নিন।
+- Integration টেস্টে Docker Compose দিয়ে dependency চালান আর টেস্টের আগে health check-এর অপেক্ষা করুন।
+
+**সিনিয়র উত্তর:** শেয়ার করা নোংরা database-এ যে টেস্ট পাস করে, সেটা flaky। প্রতি টেস্টে ডাটা আলাদা করুন, দরকারটুকুই seed করুন, আর প্রতি pull request-এ চালানোর মতো দ্রুত suite রাখুন।
+
+![অ্যানিমেশন: প্রশ্ন ৫৪. node:test আর Supertest দিয়ে Node.js API কীভাবে টেস্ট করবেন?](../images/anim-bn-sec-08-56.svg)
+
+---
+
+## প্রশ্ন ৫৫. Node.js-এ file upload নিরাপদে কীভাবে সামলাবেন?
+
+**ছোট উত্তর:** Size limit দিয়ে upload নিন, extension নয় বরং content থেকে আসল file type যাচাই করুন, ফাইল web root-এর বাইরে বা object storage-এ রাখুন, আর নতুন random নাম দিন। Client-এর ফাইলের নাম বা MIME type বিশ্বাস করবেন না। অবিশ্বস্ত ফাইল scan বা sandbox করুন।
+
+**উদাহরণ:**
+```js
+import multer from "multer";
+import crypto from "node:crypto";
+import path from "node:path";
+
+const upload = multer({
+  storage: multer.diskStorage({
+    destination: "/var/app/uploads",
+    filename: (req, file, cb) => cb(null, crypto.randomUUID()),
+  }),
+  limits: { fileSize: 5 * 1024 * 1024, files: 1 },
+  fileFilter: (req, file, cb) => {
+    const ok = ["image/jpeg", "image/png", "application/pdf"].includes(file.mimetype);
+    cb(ok ? null : new Error("Unsupported file type"), ok);
+  },
+});
+
+app.post("/avatar", upload.single("avatar"), async (req, res) => {
+  // mimetype বিশ্বাস করার আগে file-type দিয়ে magic bytes দেখুন।
+  res.json({ id: path.basename(req.file.filename) });
+});
+```
+
+**বিস্তারিত:**
+- `file-type`-এর মতো library দিয়ে magic bytes দেখুন। ব্রাউজারের MIME header সহজেই নকল করা যায়।
+- Upload S3 বা অন্য object store-এ private bucket-এ রাখুন। Signed URL বা নিয়ন্ত্রিত proxy দিয়ে পরিবেশন করুন।
+- Proxy-তে (Nginx `client_max_body_size`) আর অ্যাপে কড়া size limit দিন।
+- Random নাম দিন, আসল নাম শুধু metadata হিসেবে রাখুন। `..` বা path separator থাকা নাম নাকচ করুন।
+- ছবি এমন library দিয়ে প্রসেস করুন যা metadata মুছে দেয় আর dimension সীমিত করে। PDF আর archive-এ sandbox বা scanner দরকার।
+- অনাথ ফাইল পরিষ্কার করুন আর retention policy দিন।
+
+**সিনিয়র উত্তর:** Upload endpoint একটা attack surface। প্রতিটি ফাইলকে শত্রু ভাবুন: size সীমিত করুন, content যাচাই করুন, storage আলাদা রাখুন, আর সাবধানে ছাড়া একই origin থেকে চালাবেন বা পরিবেশন করবেন না।
+
+![অ্যানিমেশন: প্রশ্ন ৫৫. Node.js-এ file upload নিরাপদে কীভাবে সামলাবেন?](../images/anim-bn-sec-08-57.svg)
+
+---
+
+## প্রশ্ন ৫৬. Node.js-এ worker_threads কখন ব্যবহার করবেন, আর pool কীভাবে?
+
+**ছোট উত্তর:** Event loop ব্লক করে এমন CPU-ভারী কাজে `worker_threads` ব্যবহার করুন: image resize, PDF তৈরি, encryption, বড় JSON parse, বা compression। অল্প কয়েকটি worker-এর pool বানান, কাজ পাঠান, আর main thread I/O-র জন্য মুক্ত রাখুন।
+
+**উদাহরণ:**
+```js
+// worker.js
+import { parentPort } from "node:worker_threads";
+import { createHash } from "node:crypto";
+
+parentPort.on("message", ({ id, data }) => {
+  const hash = createHash("sha256").update(data).digest("hex");
+  parentPort.postMessage({ id, hash });
+});
+```
+```js
+// main.js
+import { Worker } from "node:worker_threads";
+
+function runJob(data) {
+  return new Promise((resolve, reject) => {
+    const worker = new Worker(new URL("./worker.js", import.meta.url));
+    worker.once("message", resolve);
+    worker.once("error", reject);
+    worker.postMessage({ data });
+  });
+}
+```
+
+**বিস্তারিত:**
+- Worker-এর নিজের event loop আর memory থাকে। ডাটা কপি বা transfer হয়; সত্যিই shared memory দরকার হলে তবেই `SharedArrayBuffer`।
+- প্রতি request-এ worker বানানো ব্যয়বহুল। Queue আর concurrency limit-সহ pool (যেমন `piscina`) ব্যবহার করুন।
+- `worker_threads` এক process-এর ভেতরে CPU কাজের জন্য। HTTP server-এ একাধিক CPU core-এর জন্য `cluster`, আর external program চালাতে `child_process`।
+- Worker crash করলে server crash করা উচিত নয়। `error` আর `exit` event সামলান আর worker বদলান।
+- প্রতি job-এ timeout আর queue-র size সীমিত রাখুন, যাতে memory অসীম না বাড়ে।
+- ভারী background job-এর জন্য queue-সহ আলাদা worker service প্রায়ই scale করা সহজ।
+
+**সিনিয়র উত্তর:** আগে মাপুন। Event loop lag কম হলে worker শুধু জটিলতা বাড়ায়। Lag বেশি আর CPU ১০০%-এ থাকলে CPU কাজ request path থেকে সরান।
+
+![অ্যানিমেশন: প্রশ্ন ৫৬. Node.js-এ worker_threads কখন ব্যবহার করবেন, আর pool কীভাবে?](../images/anim-bn-sec-08-58.svg)
+
+---
+
+## প্রশ্ন ৫৭. POST endpoint কীভাবে idempotent করবেন?
+
+**ছোট উত্তর:** Client `Idempotency-Key` header পাঠাবে। Key-এর সাথে request hash আর response Redis বা database-এ রাখুন। একই key-এ retry এলে কাজ আবার না করে সেভ করা response ফেরত দিন। Unique constraint দিন, যাতে দুটি concurrent request দুটোই order না বানায়।
+
+**উদাহরণ:**
+```js
+app.post("/payments", async (req, res) => {
+  const key = req.get("Idempotency-Key");
+  if (!key) return res.status(400).json({ error: "Idempotency-Key required" });
+
+  const cached = await redis.get(`idem:${key}`);
+  if (cached) return res.status(200).json(JSON.parse(cached));
+
+  const result = await db.transaction(async (tx) => {
+    const existing = await tx.payments.findByKey(key);
+    if (existing) return existing;
+    const payment = await chargeCard(req.body);
+    return tx.payments.insert({ key, ...payment });
+  });
+
+  await redis.set(`idem:${key}`, JSON.stringify(result), "EX", 86400);
+  res.status(201).json(result);
+});
+```
+
+**বিস্তারিত:**
+- Key প্রতি client আর প্রতি operation-এ unique হতে হবে। Client-এর UUID ঠিক আছে।
+- Request hash সেভ করুন, আর একই key-এ ভিন্ন body এলে নাকচ করুন (HTTP 409 বা 422)।
+- আসল নিশ্চয়তা database-এর unique index। শুধু Redis restart-এ ডাটা হারাতে পারে।
+- সেভ করা response সীমিত সময় (যেমন ২৪ ঘণ্টা) রাখুন আর পরিষ্কার করুন।
+- Payment provider-এও provider API-তে idempotency key পাঠান।
+- Retry-তে একই status code আর body ফেরত দিন, যাতে client স্থির ফল পায়।
+
+**সিনিয়র উত্তর:** Mobile network, load balancer, আর queue consumer-এ retry হয়। প্রতিটি create বা charge endpoint দুবার ডাকা নিরাপদ করুন, আর সমান্তরালে duplicate request টেস্ট করুন।
+
+![অ্যানিমেশন: প্রশ্ন ৫৭. POST endpoint কীভাবে idempotent করবেন?](../images/anim-bn-sec-08-59.svg)
+
+---
+
+## প্রশ্ন ৫৮. Node.js-এ pg দিয়ে transaction কীভাবে ব্যবহার করবেন?
+
+**ছোট উত্তর:** `pool.connect()` দিয়ে pool থেকে একটি client নিন, `BEGIN` চালান, সব query সেই একই client-এ করুন, তারপর `try/catch/finally`-তে `COMMIT` বা `ROLLBACK` করুন, আর সবসময় `client.release()` ডাকুন। Transaction-এর query সরাসরি pool-এ চালাবেন না, কারণ প্রতিটি query আলাদা connection পেতে পারে।
+
+**উদাহরণ:**
+```js
+async function transfer(fromId, toId, amount) {
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    await client.query(
+      "UPDATE accounts SET balance = balance - $1 WHERE id = $2",
+      [amount, fromId]
+    );
+    await client.query(
+      "UPDATE accounts SET balance = balance + $1 WHERE id = $2",
+      [amount, toId]
+    );
+    await client.query("COMMIT");
+  } catch (err) {
+    await client.query("ROLLBACK");
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+```
+
+**বিস্তারিত:**
+- SQL injection আটকাতে parameterized query (`$1`, `$2`) ব্যবহার করুন।
+- Transaction ছোট রাখুন। Transaction-এর ভেতরে external API ডাকবেন না বা email পাঠাবেন না।
+- Statement timeout আর lock timeout দিন, যাতে আটকে থাকা query lock চিরকাল ধরে না রাখে।
+- Row পড়ে তারপর বদলালে `SELECT ... FOR UPDATE` ব্যবহার করুন, যাতে update হারিয়ে না যায়।
+- Serialization failure-এ retry করতে backoff-সহ loop দিন।
+- ভাঙা connection pool-এ ফেরত না পাঠিয়ে `client.release(true)` দিয়ে নষ্ট করুন।
+
+**সিনিয়র উত্তর:** Transaction correctness-এর হাতিয়ার, performance-এর নয়। কোন isolation level দরকার জানুন, আর একই row-তে concurrent request টেস্ট করুন।
+
+![অ্যানিমেশন: প্রশ্ন ৫৮. Node.js-এ pg দিয়ে transaction কীভাবে ব্যবহার করবেন?](../images/anim-bn-sec-08-60.svg)
+
+---
+
+## প্রশ্ন ৫৯. Node.js-এ structured logging আর request ID কীভাবে যোগ করবেন?
+
+**ছোট উত্তর:** Pino-র মতো logger দিয়ে JSON log লিখুন: level, timestamp, request ID, route, status, আর duration। Edge-এ request ID বানান (বা বিশ্বস্ত একটি নিন), `AsyncLocalStorage`-এ রাখুন, আর `x-request-id` response header-এ ফেরত দিন। Secret আর personal ডাটা redact করুন।
+
+**উদাহরণ:**
+```js
+import pino from "pino";
+import { randomUUID } from "node:crypto";
+import { AsyncLocalStorage } from "node:async_hooks";
+
+const log = pino({ redact: ["req.headers.authorization", "password", "token"] });
+const als = new AsyncLocalStorage();
+
+app.use((req, res, next) => {
+  const requestId = req.get("x-request-id") || randomUUID();
+  res.set("x-request-id", requestId);
+  als.run({ requestId }, () => {
+    const start = Date.now();
+    res.on("finish", () => {
+      log.info({ requestId, method: req.method, url: req.url, status: res.statusCode, ms: Date.now() - start }, "request");
+    });
+    next();
+  });
+});
+```
+
+**বিস্তারিত:**
+- Production-এ প্রতি request-এ এক লাইন log করুন, অনেক লাইন নয়। JSON log খোঁজা আর Loki, Elasticsearch, বা CloudWatch-এ পাঠানো সহজ।
+- Password, token, cookie, পূর্ণ card number, বা personal ডাটাসহ পূর্ণ request body কখনো log করবেন না।
+- Log level-এর অর্থ রাখুন: `error` এমন ব্যর্থতায় যা নিয়ে কাজ দরকার, `warn` সামলানো যায় এমন সমস্যায়, `info` business event-এ, `debug` লোকাল কাজে।
+- Downstream service-এ header দিয়ে request ID পাঠান, যাতে এক request একাধিক service জুড়ে trace করা যায়।
+- Stack আর context-সহ error log করুন, কিন্তু middleware আর error handler দুটোতেই একই log বারবার করবেন না।
+- বেশি debug log-এ sampling ব্যবহার করুন।
+
+**সিনিয়র উত্তর:** Log শুধু debug-এর জন্য নয়, operator-দের জন্যও। প্রতিটি error log যেন উত্তর দেয়: কী ব্যর্থ হলো, কোন user বা request-এ, আর এরপর কী করতে হবে।
+
+![অ্যানিমেশন: প্রশ্ন ৫৯. Node.js-এ structured logging আর request ID কীভাবে যোগ করবেন?](../images/anim-bn-sec-08-61.svg)
+
+---
+
+## প্রশ্ন ৬০. Node.js-এ stream দিয়ে বড় ফাইল কীভাবে প্রসেস করবেন?
+
+**ছোট উত্তর:** `fs.readFile` দিয়ে বড় ফাইল memory-তে আনবেন না। `stream.pipeline`-সহ `fs.createReadStream` আর `fs.createWriteStream`, বা লাইন ধরে কাজে `readline` ব্যবহার করুন। `pipeline` error সামলায় আর stream বন্ধ করে, আর stream backpressure দেয় যাতে দ্রুত reader ধীর writer-এ Flood না করে।
+
+**উদাহরণ:**
+```js
+import { createReadStream, createWriteStream } from "node:fs";
+import { createGzip } from "node:zlib";
+import { pipeline } from "node:stream/promises";
+import readline from "node:readline";
+
+// স্থির memory-তে ৫ GB log ফাইল compress করুন
+await pipeline(
+  createReadStream("/var/log/app.log"),
+  createGzip(),
+  createWriteStream("/var/log/app.log.gz")
+);
+
+// পুরো ফাইল না পড়েই error লাইন গণনা
+const rl = readline.createInterface({ input: createReadStream("/var/log/app.log"), crlfDelay: Infinity });
+let errors = 0;
+for await (const line of rl) {
+  if (line.includes(" ERROR ")) errors++;
+}
+```
+
+**বিস্তারিত:**
+- `.pipe()`-এর বদলে `node:stream/promises` থেকে `pipeline()` ব্যবহার করুন। `.pipe()` ডিফল্টে error পাঠায় না বা সব stream পরিষ্কার করে না।
+- Stream chunk-এ চলে (সাধারণত ৬৪ KB)। `highWaterMark` buffer size ঠিক করে।
+- CSV-তে `csv-parse`-এর মতো streaming parser ব্যবহার করুন; newline-এ ভাগ করবেন না, কারণ কোটের ভেতর newline থাকতে পারে।
+- HTTP download-এ response temp ফাইলে stream করুন, সম্পূর্ণ হলে rename করুন। শুধু `Content-Length` বিশ্বাস করবেন না।
+- Backpressure মানে writer বলছে "ধীর হও"। `write()`-এর `false` উপেক্ষা করলে memory বাড়ে।
+- সবসময় `error` সামলান আর abort-এ listener সরান।
+
+**সিনিয়র উত্তর:** ৫১২ MB limit-এর container-এ ২ GB `readFile` crash করাতে পারে। বড় ফাইল stream করুন আর proxy ও অ্যাপে size cap দিন।
+
+![অ্যানিমেশন: প্রশ্ন ৬০. Node.js-এ stream দিয়ে বড় ফাইল কীভাবে প্রসেস করবেন?](../images/anim-bn-sec-08-70.svg)
+
+---
+
+## প্রশ্ন ৬১. Express-এ cookie আর session নিরাপদে কীভাবে সামলাবেন?
+
+**ছোট উত্তর:** Session cookie-তে `httpOnly`, `secure`, আর `sameSite` দিন। Session memory-তে নয়, Redis-এর মতো shared store-এ রাখুন। Login-এ session ID regenerate করুন, logout-এ destroy করুন, আর expiry দিন। Cookie-ভিত্তিক form আর API-তে CSRF সুরক্ষা যোগ করুন।
+
+**উদাহরণ:**
+```js
+import session from "express-session";
+import RedisStore from "connect-redis";
+
+app.set("trust proxy", 1); // শুধু বিশ্বস্ত proxy-র পেছনে
+app.use(session({
+  name: "sid",
+  secret: process.env.SESSION_SECRET,
+  store: new RedisStore({ client: redis }),
+  resave: false,
+  saveUninitialized: false,
+  cookie: {
+    httpOnly: true,
+    secure: true,
+    sameSite: "lax",
+    maxAge: 1000 * 60 * 60 * 24 * 7,
+  },
+}));
+```
+
+**বিস্তারিত:**
+- `httpOnly` JavaScript-কে cookie পড়তে দেয় না, যা XSS-এর ক্ষতি কমায়। `secure` শুধু HTTPS-এ পাঠায়।
+- `sameSite=lax` বেশিরভাগ cross-site POST আটকায়। উচ্চ ঝুঁকির admin এলাকায় `strict`, আর state বদলানো form-এ CSRF token দিন।
+- In-memory session restart-এ হারায় আর একাধিক process-এ ভেঙে পড়ে। Redis বা database ব্যবহার করুন।
+- Session fixation আটকাতে login-এর পর session regenerate করুন: `req.session.regenerate(...)`।
+- Session-এ বড় object রাখবেন না। User ID রাখুন, user DB থেকে লোড করুন।
+- Session secret ঘুরানোর সময় সাবধান থাকুন; পরিকল্পনা ছাড়া বদলালে পুরোনো session অবৈধ হয়ে যায়।
+
+**সিনিয়র উত্তর:** Cookie হলো credential। Password-এর মতোই সামলান: log করবেন না, admin session-এর আয়ু কম, আর password বদল বা সব জায়গা থেকে logout-এ সব session বাতিল করুন।
+
+![অ্যানিমেশন: প্রশ্ন ৬১. Express-এ cookie আর session নিরাপদে কীভাবে সামলাবেন?](../images/anim-bn-sec-08-63.svg)
+
+---
+
+## প্রশ্ন ৬২. Stale বা stampede বাগ ছাড়া Node.js API-তে ডাটা কীভাবে cache করবেন?
+
+**ছোট উত্তর:** Public response-এ HTTP cache header, প্রতি-process hot ডাটায় in-memory LRU, আর shared cache-এ Redis। Cache-aside প্যাটার্ন: cache থেকে পড়ুন, miss হলে DB থেকে লোড করুন, TTL দিয়ে cache-এ লিখুন। Lock বা single-flight দিয়ে DB-কে cache stampede থেকে বাঁচান।
+
+**উদাহরণ:**
+```js
+async function getProduct(id) {
+  const key = `product:${id}`;
+  const hit = await redis.get(key);
+  if (hit) return JSON.parse(hit);
+
+  // Single-flight: একই সময়ে একটি request এই key লোড করে
+  const lock = await redis.set(`${key}:lock`, "1", "NX", "EX", 10);
+  if (!lock) {
+    await new Promise((r) => setTimeout(r, 100));
+    return getProduct(id);
+  }
+  try {
+    const product = await db.products.findById(id);
+    await redis.set(key, JSON.stringify(product), "EX", 300);
+    return product;
+  } finally {
+    await redis.del(`${key}:lock`);
+  }
+}
+```
+
+**বিস্তারিত:**
+- Cache-aside সহজ: অ্যাপ read আর write নিয়ন্ত্রণ করে। Write-through প্রতি write-এ cache আপডেট করে। একটি বেছে নিয়ে একই নিয়মে থাকুন।
+- TTL-এর সাথে random jitter দিলে অনেক key একসাথে expire হয় না।
+- ডাটা বদলালে key দিয়ে invalidate করুন; গুরুত্বপূর্ণ write-এ TTL-এর অপেক্ষা করবেন না।
+- শুধু serializable ডাটা cache করুন আর key-তে version দিন (`v2:product:1`), যাতে গঠন বদলালে পুরোনো entry না ভাঙে।
+- Public GET response-এ `Cache-Control: public, max-age=60, stale-while-revalidate=30` দিলে CDN stale content দিয়ে refresh করতে পারে।
+- In-memory cache প্রতি instance আলাদা। Pod জুড়ে শেয়ার করতে হবে এমন ডাটায় ব্যবহার করবেন না।
+- Hit rate, memory, আর eviction দেখুন। কম hit rate-এর cache শুধু বাড়তি জটিলতা।
+
+**সিনিয়র উত্তর:** Cache invalidation correctness-এর সমস্যা। প্রতি endpoint-এ কতটা stale ডাটা চলবে ঠিক করুন, আর user-specific response কখনো shared key-তে cache করবেন না।
+
+![অ্যানিমেশন: প্রশ্ন ৬২. Stale বা stampede বাগ ছাড়া Node.js API-তে ডাটা কীভাবে cache করবেন?](../images/anim-bn-sec-08-64.svg)
+
+---
+
+## প্রশ্ন ৬৩. Node.js-এ startup-এ configuration কীভাবে যাচাই করবেন?
+
+**ছোট উত্তর:** Env var একবার config module-এ পড়ুন, schema দিয়ে (Zod, envalid, বা নিজে) যাচাই করুন, আর কিছু বাদ পড়লে বা ভুল হলে startup-েই fail করুন। Codebase জুড়ে `process.env.X` ছড়াবেন না। Secret log থেকে দূরে রাখুন আর প্রতি environment-এ আলাদা মান দিন।
+
+**উদাহরণ:**
+```js
+import { z } from "zod";
+
+const Env = z.object({
+  NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+  PORT: z.coerce.number().int().min(1).max(65535).default(3000),
+  DATABASE_URL: z.string().url(),
+  REDIS_URL: z.string().url(),
+  SESSION_SECRET: z.string().min(32),
+});
+
+const parsed = Env.safeParse(process.env);
+if (!parsed.success) {
+  console.error("Invalid environment:", parsed.error.issues.map((i) => i.path.join(".")));
+  process.exit(1);
+}
+export const config = parsed.data;
+```
+
+**বিস্তারিত:**
+- প্রথম request-এ রাত ৩টায় নয়, boot-এ fail করুন। `DATABASE_URL` না থাকলে traffic নেওয়ার আগেই process থামা উচিত।
+- `z.coerce.number()` string `"3000"`-কে number বানায়, আর schema সীমা মানায়।
+- Production-এ env var platform বা secret manager থেকে নিন, committed `.env` ফাইল থেকে নয়।
+- পুরো config object log করবেন না; secret মান log-এ চলে যায়।
+- Default শুধু নিরাপদ development মানে দিন, secret-এ কখনো নয়।
+- CI-তে config validation টেস্ট করুন, যাতে অনুপস্থিত variable deploy-এর আগেই ধরা পড়ে।
+
+**সিনিয়র উত্তর:** Config schema হলো service কী চায় তার নথি। Code-এর পাশে এক ফাইলে রাখুন, আর নতুন dependency বা feature যোগ করলে সেটি দেখুন।
+
+![অ্যানিমেশন: প্রশ্ন ৬৩. Node.js-এ startup-এ configuration কীভাবে যাচাই করবেন?](../images/anim-bn-sec-08-65.svg)
+
+---
+
+## প্রশ্ন ৬৪. Node.js process-এ uncaught error কীভাবে সামলাবেন?
+
+**ছোট উত্তর:** প্রত্যাশিত error যেখানে ঘটে সেখানেই `try/catch` আর Express error handler দিয়ে সামলান। `process.on("uncaughtException")` আর `process.on("unhandledRejection")` dinhi error log করে পরিষ্কারভাবে exit করুন, ভাঙা অবস্থায় চলতে থাকবেন না। Process manager বা orchestrator আবার চালাবে।
+
+**উদাহরণ:**
+```js
+process.on("unhandledRejection", (reason) => {
+  logger.fatal({ err: reason }, "unhandled rejection");
+  process.exit(1);
+});
+process.on("uncaughtException", (err) => {
+  logger.fatal({ err }, "uncaught exception");
+  process.exit(1);
+});
+
+app.use((err, req, res, next) => {
+  const requestId = req.id;
+  logger.error({ err, requestId }, "request failed");
+  if (res.headersSent) return next(err);
+  res.status(500).json({ error: "Internal server error", requestId });
+});
+```
+
+**বিস্তারিত:**
+- Uncaught exception-এর পর process state নষ্ট হতে পারে। চলতে থাকার চেয়ে log করে exit করা নিরাপদ।
+- Client-কে সবসময় সাধারণ message দিন। Production-এ `err.stack` পাঠাবেন না।
+- `express-async-errors` বা Express 5 async handler rejection error handler-এ পাঠায়। পুরোনো Express-এ async handler wrap করুন বা helper ব্যবহার করুন।
+- Operational error (validation, not found, upstream timeout) স্পষ্ট code-সহ 4xx/5xx করুন, আর অপ্রত্যাশিত error পূর্ণ stack-সহ log করুন।
+- Fatal error-এ non-zero code দিয়ে exit করুন, যাতে supervisor restart করে আর alert দেয়।
+- Response পাঠানোর পর background cleanup চললে request-এর ভেতরে `process.exit()` ডাকবেন না; graceful shutdown ব্যবহার করুন।
+
+**সিনিয়র উত্তর:** Restart দ্রুত আর নিরাপদ হলে crash-only design ভালো। বিপদ হলো error গিলে ফেলে 200 ফেরত দেওয়া যখন ডাটা অসম্পূর্ণভাবে লেখা হচ্ছে।
+
+![অ্যানিমেশন: প্রশ্ন ৬৪. Node.js process-এ uncaught error কীভাবে সামলাবেন?](../images/anim-bn-sec-08-66.svg)
+
+---
+
+## প্রশ্ন ৬৫. Node.js API-র জন্য pagination কীভাবে ডিজাইন করবেন?
+
+**ছোট উত্তর:** বড় বা বদলানো table-এ cursor pagination: `items`, `nextCursor`, আর `hasMore` ফেরত দিন। Page number দরকার হলে ছোট, স্থির admin table-এ offset pagination। সবসময় `limit` সীমিত করুন (যেমন সর্বোচ্চ ১০০), আর indexed unique কলামে sort করুন।
+
+**উদাহরণ:**
+```js
+app.get("/orders", async (req, res) => {
+  const limit = Math.min(Number(req.query.limit) || 20, 100);
+  const cursor = req.query.cursor ? new Date(req.query.cursor) : null;
+
+  const rows = await db.query(
+    `SELECT id, created_at, total FROM orders
+     WHERE ($1::timestamptz IS NULL OR created_at < $1)
+     ORDER BY created_at DESC, id DESC
+     LIMIT $2`,
+    [cursor, limit + 1]
+  );
+
+  const hasMore = rows.length > limit;
+  const page = hasMore ? rows.slice(0, limit) : rows;
+  const nextCursor = hasMore ? page[page.length - 1].created_at.toISOString() : null;
+  res.json({ items: page, nextCursor, hasMore });
+});
+```
+
+**বিস্তারিত:**
+- Offset pagination (`LIMIT 20 OFFSET 10000`) page বাড়লে ধীর হয় আর ডাটা বদলালে row বাদ দিতে বা বারবার দেখাতে পারে।
+- Cursor sort-এর সব কলাম encode করবে, যেমন `(created_at, id)`, যাতে tie ভাঙে।
+- Client-এর কাছে cursor অস্বচ্ছ (opaque) করুন, যেমন sort মানগুলির base64। Client-কে raw SQL দিতে দেবেন না।
+- Count query-তে একই filter দিন, বা খরচ বেশি হলে মোট count বাদ দিন; অনেক UI-তে শুধু "Load more" দরকার।
+- `limit` আর cursor format যাচাই করুন। ভুল cursor-এ database error নয়, 400 দিন।
+- Filter আর sort order মেলে এমন index দিন।
+
+**সিনিয়র উত্তর:** Pagination API contract-এর অংশ। Cursor-এর গঠন নথিভুক্ত করুন, version জুড়ে স্থির রাখুন, আর প্রথম page, শেষ page, আর খালি ফল টেস্ট করুন।
+
+![অ্যানিমেশন: প্রশ্ন ৬৫. Node.js API-র জন্য pagination কীভাবে ডিজাইন করবেন?](../images/anim-bn-sec-08-67.svg)
+
+---
+
+## প্রশ্ন ৬৬. Node.js থেকে external API কীভাবে নিরাপদে ডাকবেন?
+
+**ছোট উত্তর:** প্রতিটি কলে timeout দিন, backoff আর jitter-সহ retry সীমিত করুন, আর শুধু idempotent request retry করুন। ব্যর্থ dependency-তে circuit breaker ব্যবহার করুন, response যাচাই করুন, আর latency ও status log করুন। External call যেন request handler-কে চিরকাল আটকে না রাখে।
+
+**উদাহরণ:**
+```js
+async function fetchWithTimeout(url, options = {}) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 3000);
+  try {
+    const res = await fetch(url, { ...options, signal: controller.signal });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return await res.json();
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function callWithRetry(url, options, attempts = 3) {
+  let lastErr;
+  for (let i = 0; i < attempts; i++) {
+    try {
+      return await fetchWithTimeout(url, options);
+    } catch (err) {
+      lastErr = err;
+      const delay = Math.min(2000, 200 * 2 ** i) + Math.random() * 100;
+      await new Promise((r) => setTimeout(r, delay));
+    }
+  }
+  throw lastErr;
+}
+```
+
+**বিস্তারিত:**
+- `fetch`-এর ডিফল্ট timeout নেই। সবসময় `AbortSignal` দিন।
+- Network error, 429, আর 5xx-এ retry; 400 বা 401-এ নয়। 429-এ `Retry-After` মানুন।
+- Circuit breaker বারবার ব্যর্থতায় খুলে যায়, cool-down-এ দ্রুত fail করে, তারপর একটি request টেস্ট করে।
+- Response Zod বা schema দিয়ে যাচাই করুন। Upstream বদলালে স্পষ্ট error আসা উচিত, কোডে `undefined` নয়।
+- স্বাধীন কল `Promise.allSettled` দিয়ে সমান্তরাল করুন আর আংশিক ব্যর্থতা সামলান।
+- Dependency-র নাম, status, latency, আর retry সংখ্যা log করুন, কিন্তু auth header কখনো নয়।
+
+**সিনিয়র উত্তর:** প্রতিটি external dependency latency আর ব্যর্থতার উৎস। এভাবে timeout budget দিন, সম্ভব হলে fallback বা cached মান দিন, আর error rate বাড়লে alert দিন।
+
+![অ্যানিমেশন: প্রশ্ন ৬৬. Node.js থেকে external API কীভাবে নিরাপদে ডাকবেন?](../images/anim-bn-sec-08-68.svg)
+
+---
+
+## প্রশ্ন ৬৭. Node.js service-এর নিরাপত্তা কীভাবে বাড়াবেন?
+
+**ছোট উত্তর:** Helmet দিয়ে security header, সব input যাচাই, parameterized query, non-root user, dependency patched রাখা, auth endpoint-এ rate limit, আর secret কোডে না রাখা। User input-এ `eval` বা dynamic `require` এড়ান, আর prototype pollution থেকে বাঁচুন।
+
+**উদাহরণ:**
+```js
+import helmet from "helmet";
+import rateLimit from "express-rate-limit";
+
+app.disable("x-powered-by");
+app.use(helmet());
+app.use(express.json({ limit: "100kb" }));
+app.use("/login", rateLimit({ windowMs: 60_000, limit: 10, standardHeaders: true }));
+
+// Input যাচাই করুন আর শুধু জানা field রাখুন
+const body = CreateUser.safeParse(req.body);
+if (!body.success) return res.status(400).json({ error: "Invalid input" });
+```
+
+**বিস্তারিত:**
+- Helmet CSP, `X-Content-Type-Options`, আর HSTS (HTTPS চালু থাকলে) header দেয়।
+- CI-তে `npm audit --omit=dev` আর lockfile ব্যবহার করুন। অন্ধভাবে `npm audit fix` নয়, বড় upgrade দেখে নিন।
+- Parameterized SQL injection আটকায়। MongoDB-তে user থেকে আসা query object-এ `$` দিয়ে শুরু বা `.` থাকা key নাকচ করুন।
+- Prototype pollution: raw user object-এ deep merge করবেন না, আর untrusted key ব্যবহারের আগে `Object.prototype.hasOwnProperty.call(obj, key)` দেখুন।
+- Container non-root user-এ চালান, সম্ভব হলে filesystem read-only রাখুন, আর database ইন্টারনেটে খুলবেন না।
+- Secret env বা secret manager-এ রাখুন, source, log, বা error message-এ নয়।
+- Allowed-origin তালিকাসহ `cors` দিন; credentials-সহ `*` ব্যবহার করবেন না।
+
+**সিনিয়র উত্তর:** নিরাপত্তা স্তরে স্তরে গড়া: input validation, auth চেক, least privilege, patched dependency, আর monitoring। একটি স্তর ফাঁক থাকলেও পুরো service উন্মুক্ত হওয়া উচিত নয়।
+
+![অ্যানিমেশন: প্রশ্ন ৬৭. Node.js service-এর নিরাপত্তা কীভাবে বাড়াবেন?](../images/anim-bn-sec-08-69.svg)
+
+---
+
 ## দ্রুত রিভিশন: Node.js-এর সেরা ১০ প্রশ্ন
 
 1. Event loop phase আর microtask

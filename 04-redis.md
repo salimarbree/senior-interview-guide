@@ -404,6 +404,275 @@ EXPIRE user:42 3600
 
 ---
 
+## Extra question 6: Which Redis data structures do you use for which job?
+
+**Short answer:** Strings for counters, tokens, and simple cache values. Hashes for objects with few fields. Lists for queues and recent items. Sets for unique membership and tags. Sorted sets for leaderboards and time-ordered data. Streams for event logs with consumer groups. HyperLogLog for approximate unique counts, and bitmaps for compact flags.
+
+**Easy example:**
+```bash
+# String: cache + counter
+SET page:42 '<html>...' EX 300
+INCR stats:page:42:views
+
+# Hash: user session fields
+HSET session:abc user_id 7 role admin
+HGET session:abc role
+
+# Set: unique tags
+SADD post:42:tags redis sql
+SMEMBERS post:42:tags
+
+# Sorted set: leaderboard (highest score first)
+ZADD leaderboard 1200 alice 950 bob
+ZREVRANGE leaderboard 0 9 WITHSCORES
+
+# Stream: events with consumer group
+XADD events '*' type order_paid amount 500
+XGROUP CREATE events workers 0 MKSTREAM
+XREADGROUP GROUP workers w1 COUNT 10 STREAMS events '>'
+```
+
+**Deep dive:**
+- Hash is better than many separate string keys for an object: one key, fewer round trips, and memory savings on small fields.
+- List with `LPUSH`/`BRPOP` is a simple queue, but it has no ack. Use Streams when you need consumer groups, pending entries, and replay.
+- Sorted set supports range queries and rank. Use a timestamp as score for timelines.
+- HyperLogLog uses about 12 KB per key and gives ~0.81% error for counts. Not for exact counts.
+- Bitmaps use one bit per user for daily active flags: `SETBIT dau:2026-12-18 42 1`.
+- Pick the structure by the query you need (membership, rank, order, uniqueness), not by familiarity.
+
+**Senior point:** The right data structure replaces application-side filtering and reduces round trips. Learn the commands and their time complexity before choosing.
+
+![Animated: Extra question 6: Which Redis data structures do you use for which job?](images/anim-sec-04-27.svg)
+
+---
+
+## Extra question 7: How do you design cache keys and TTLs in Redis?
+
+**Short answer:** Use a clear namespace like `app:env:entity:id` with a version prefix. Keep keys short but readable. Set a TTL on every cache key, add jitter to spread expiry, and invalidate by key on writes. Measure hit rate, and never cache user-specific data under a shared key.
+
+**Easy example:**
+```bash
+# Key design
+SET shop:v2:product:42 '{"name":"Phone"}' EX 300
+
+# Add jitter in app code: ttl = 300 + random(0..60)
+# Invalidate on update
+DEL shop:v2:product:42
+
+# Invalidate all products with a version bump (old keys expire by TTL)
+# old: shop:v2:product:42 -> new: shop:v3:product:42
+```
+
+**Deep dive:**
+- A version prefix (`v2`) lets you change the cached shape without deleting every key at once. Old keys expire naturally.
+- TTL jitter avoids a "thundering herd" when thousands of keys expire at the same second.
+- Store only what the endpoint needs. Cache the serialized response, not a full ORM object.
+- Use `app:env` prefix when several apps share one Redis instance; use separate Redis logical databases or instances for strong isolation.
+- Do not include raw personal data in keys (emails, phone numbers) because keys can appear in logs and monitoring.
+- Monitor `keyspace_hits`, `keyspace_misses`, memory, and evictions. A 50% hit rate may not justify the complexity.
+- For hot keys that expire together, use a lock or single-flight as in the Node caching pattern.
+
+**Senior point:** Key names are an API between services. Document them, and change the version when you change the value shape.
+
+![Animated: Extra question 7: How do you design cache keys and TTLs in Redis?](images/anim-sec-04-20.svg)
+
+---
+
+## Extra question 8: How do you do atomic updates and avoid race conditions in Redis?
+
+**Short answer:** Use single atomic commands where possible (`INCR`, `SET NX`, `HSETNX`, `ZADD`). Use Lua scripts for multi-step logic that must run atomically. Use `WATCH`/`MULTI`/`EXEC` for optimistic locking. A distributed lock (`SET key token NX PX 10000`) needs a unique token and safe release, or a library like Redlock.
+
+**Easy example:**
+```lua
+-- release.lua: delete the lock only if it is still ours
+if redis.call("get", KEYS[1]) == ARGV[1] then
+  return redis.call("del", KEYS[1])
+else
+  return 0
+end
+```
+```bash
+# Acquire lock with 10s TTL
+SET lock:order:42 my-token NX PX 10000
+
+# Release with the script (atomic check + delete)
+EVAL "$(cat release.lua)" 1 lock:order:42 my-token
+```
+
+**Deep dive:**
+- Two separate commands are not atomic together. `GET` then `SET` can race; use `SET key value NX` or a Lua script.
+- A Lua script runs as one unit on the server. Keep it short and avoid loops over huge data.
+- `WATCH` marks keys; if a watched key changes before `EXEC`, the transaction fails and you retry.
+- A lock without TTL can live forever if the holder crashes. A lock without a unique token can be deleted by the wrong owner.
+- Lock expiry can happen while the holder still works. Use a fencing token or keep the critical section short.
+- For money or inventory, Redis lock is not enough if Redis can fail over and lose a lock. Use a database constraint as the final guard.
+
+**Senior point:** Prefer database constraints for correctness, and Redis locks for reducing duplicate work. If the lock is wrong, the system should still be safe.
+
+![Animated: Extra question 8: How do you do atomic updates and avoid race conditions in Redis?](images/anim-sec-04-21.svg)
+
+---
+
+## Extra question 9: How does Redis persistence work, and what do you choose?
+
+**Short answer:** RDB takes point-in-time snapshots; AOF logs every write command. RDB is compact and fast to load; AOF can lose less data (depending on `appendfsync`) but files are larger. For a pure cache, persistence is optional. For sessions or locks, decide how much loss you can accept and still keep the real data in a durable database.
+
+**Easy example:**
+```conf
+# redis.conf - AOF with fsync every second
+appendonly yes
+appendfsync everysec
+
+# RDB snapshots
+dir /var/lib/redis
+save 900 1
+save 300 10
+```
+```bash
+# Manual snapshot and info
+redis-cli BGSAVE
+redis-cli INFO persistence
+```
+
+**Deep dive:**
+- `appendfsync everysec` can lose about one second of writes on a crash. `always` is slower; `no` lets the OS decide.
+- RDB snapshots fork the process. On a large dataset, the fork and disk write can cause a latency spike; schedule them off-peak.
+- AOF rewrite compacts the log. Monitor disk space for both AOF and RDB files.
+- Replication is not a backup. A replica can copy a bad delete or corruption. Keep external backups if data matters.
+- For a pure cache, you can disable persistence to reduce disk and fork cost. A restart just cold-starts the cache.
+- Test restore: copy the RDB/AOF, start a new Redis, and verify keys and TTLs.
+
+**Senior point:** Decide the data class first: cache (loss is fine), session (loss means re-login), queue (loss is a bug). Then choose persistence and replication for that class.
+
+![Animated: Extra question 9: How does Redis persistence work, and what do you choose?](images/anim-sec-04-22.svg)
+
+---
+
+## Extra question 10: Redis Sentinel vs Cluster vs managed service?
+
+**Short answer:** Use Sentinel for high availability of a single primary with replicas: it monitors, promotes a replica on failure, and tells clients the new primary. Use Redis Cluster when data or write throughput does not fit one node: it shards keys across primaries. Use a managed Redis service when you want backups, failover, and upgrades handled for you.
+
+**Easy example:**
+```bash
+# Sentinel status
+redis-cli -p 26379 SENTINEL masters
+redis-cli -p 26379 SENTINEL get-master-addr-by-name mymaster
+
+# Cluster status and key slot
+redis-cli -c -p 7000 CLUSTER INFO
+redis-cli -c -p 7000 CLUSTER KEYSLOT user:42
+```
+
+**Deep dive:**
+- Sentinel needs an odd number of sentinels (at least 3) and a quorum for failover. A single sentinel is a single point of failure.
+- Clients must support Sentinel or Cluster. Old client configs pointing at one host will break on failover.
+- Cluster shards data by hash slot (16384 slots). Multi-key operations only work when keys are in the same slot, using hash tags like `user:{42}:profile` and `user:{42}:orders`.
+- Cluster failover and resharding need monitoring. Some commands (`KEYS`, multi-key transactions across slots) are restricted.
+- Split brain can happen during network partitions. Sentinel needs a majority to promote; design clients to reconnect to the new primary.
+- A managed service handles patching and backups, but read the SLA for failover time and data loss limits.
+
+**Senior point:** High availability is not free: it adds failover behavior and client complexity. For most apps, a managed HA Redis with a tested failover is faster to operate than hand-built Sentinel.
+
+![Animated: Extra question 10: Redis Sentinel vs Cluster vs managed service?](images/anim-sec-04-23.svg)
+
+---
+
+## Extra question 11: Pub/Sub vs Streams vs Lists for queues in Redis?
+
+**Short answer:** Pub/Sub is fire-and-forget: subscribers get a message only if connected at that moment. Lists with `LPUSH`/`BRPOP` are simple queues but lose a message if the consumer crashes after pop. Streams with consumer groups persist messages, support acknowledgements, retries, and replay. Use Streams for reliable work queues; Pub/Sub for live notifications.
+
+**Easy example:**
+```bash
+# Pub/Sub (no persistence)
+SUBSCRIBE notifications
+PUBLISH notifications '{"type":"order_paid"}'
+
+# Stream with consumer group and ack
+XADD orders '*' order_id 42 status paid
+XGROUP CREATE orders workers 0 MKSTREAM
+XREADGROUP GROUP workers w1 COUNT 10 STREAMS orders '>'
+XACK orders workers <message-id>
+
+# Unacknowledged messages can be claimed by another worker
+XAUTOCLAIM orders workers w2 60000 0 COUNT 10
+```
+
+**Deep dive:**
+- Stream messages stay until trimmed (`MAXLEN ~ 100000`) or deleted. Use trimming to bound memory.
+- Consumer groups track a pending entries list (PEL) per consumer. Check it with `XPENDING`; stuck entries need `XCLAIM` or `XAUTOCLAIM`.
+- A list queue with `BRPOP` is not acknowledged. If the worker dies after popping, the job is lost unless you use `BRPOPLPUSH` into a processing list.
+- Use `BLPOP` with a timeout so workers can shut down cleanly.
+- Pub/Sub is great for cache invalidation and UI updates, not for money or critical jobs.
+- For durable jobs with scheduling, retries, and backoff, BullMQ on Redis or a dedicated broker may be easier than raw Streams.
+
+**Senior point:** "Queue" means at-least-once delivery and visible failures. Choose Streams or a job library when losing a message is not acceptable.
+
+![Animated: Extra question 11: Pub/Sub vs Streams vs Lists for queues in Redis?](images/anim-sec-04-24.svg)
+
+---
+
+## Extra question 12: How do you find and fix slow Redis commands and hot keys?
+
+**Short answer:** Check `SLOWLOG GET`, measure server latency (`redis-cli --latency`), look for big keys with `redis-cli --bigkeys`, and find hot keys in monitoring (per-key metrics or proxy logs). Common fixes: replace `KEYS` with `SCAN`, break large hashes/sets, batch with pipelines, add local cache, or shard hot keys.
+
+**Easy example:**
+```bash
+redis-cli SLOWLOG GET 10
+redis-cli --latency
+redis-cli --bigkeys
+redis-cli --memkeys
+redis-cli INFO memory | grep used_memory_human
+redis-cli INFO stats | grep -E 'keyspace_hits|keyspace_misses'
+```
+
+**Deep dive:**
+- `KEYS *`, `HGETALL` on a huge hash, and `SMEMBERS` on a huge set block Redis (single-threaded). Use `SCAN`, `HSCAN`, `SSCAN`, `ZSCAN`.
+- Delete large keys with `UNLINK` (non-blocking free) instead of `DEL`.
+- Pipelining sends many commands in one round trip. It reduces network latency; it does not make a slow command fast.
+- A hot key (one product viewed by millions) hits one shard. Add a local in-process cache or split the key with a random suffix.
+- Check memory fragmentation (`mem_fragmentation_ratio`). Restart or enable active defrag if it is high.
+- A slow script or large Lua loop blocks all clients. Bound loops and data size.
+
+**Senior point:** Redis is single-threaded per shard. One bad command can slow every user. Monitor latency and key sizes from day one.
+
+![Animated: Extra question 12: How do you find and fix slow Redis commands and hot keys?](images/anim-sec-04-25.svg)
+
+---
+
+## Extra question 13: How do you implement rate limiting and distributed locks with Redis?
+
+**Short answer:** For rate limiting, use `INCR` with `EXPIRE` (fixed window), or a sorted set sliding window, or a token bucket Lua script for smooth limits. For locks, `SET key token NX PX ttl`, release with a compare-and-delete Lua script, and keep the critical section short. Always have a database-level guard for critical data.
+
+**Easy example:**
+```lua
+-- sliding_window.lua: allow N requests per window (seconds)
+local key = KEYS[1]
+local now = tonumber(ARGV[1])
+local window = tonumber(ARGV[2])
+local limit = tonumber(ARGV[3])
+local id = ARGV[4]
+redis.call("ZREMRANGEBYSCORE", key, 0, now - window)
+local count = redis.call("ZCARD", key)
+if count >= limit then return 0 end
+redis.call("ZADD", key, now, id)
+redis.call("PEXPIRE", key, window * 1000)
+return 1
+```
+
+**Deep dive:**
+- Fixed window is simple but allows a burst at the window edge. Sliding window or token bucket is smoother.
+- Key rate limits by user ID, API key, and IP separately. Do not trust spoofable headers.
+- Use a unique token (UUID) per lock. Release only if the stored token matches; otherwise you delete another owner's lock.
+- A lock with a TTL can expire while the work still runs. Use a renewal loop or a fencing token checked by the next resource.
+- Redis failover can lose a just-set lock. For payments or stock, use a database unique constraint or transaction as the source of truth.
+- For rate limiting at large scale, a dedicated gateway or Redis Cluster with local counters per shard may be needed.
+
+**Senior point:** Rate limiting protects availability; locks coordinate work. Neither replaces the invariants in your database.
+
+![Animated: Extra question 13: How do you implement rate limiting and distributed locks with Redis?](images/anim-sec-04-26.svg)
+
+---
+
 ## Scenario questions
 
 **S1. "Database load spikes every few minutes. The cache hit rate looks fine overall. What could it be?"**
