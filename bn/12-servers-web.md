@@ -1320,6 +1320,338 @@ systemctl list-units --failed
 
 ---
 
+## অতিরিক্ত প্রশ্ন ৩১: Ubuntu সার্ভারে DNS resolution সমস্যা কীভাবে debug করবেন?
+
+**ছোট উত্তর:** `dig` বা `resolvectl query` দিয়ে দেখুন কোন resolver উত্তর দিয়েছে আর কী record এসেছে। systemd-resolved থাকলে `resolvectl status`, `/etc/resolv.conf` আর `/etc/hosts` দেখুন। ভুল DNS server netplan বা systemd-resolved config-এ ঠিক করুন, তারপর resolver restart করুন।
+
+**উদাহরণ:**
+```bash
+dig example.com +short                   # default resolver-এর উত্তর
+dig @1.1.1.1 example.com +short          # সরাসরি public resolver-কে জিজ্ঞাসা
+resolvectl status | grep -A2 'DNS Servers'
+resolvectl query api.internal
+cat /etc/hosts                           # local name -> IP override
+# /etc/netplan/50-cloud-init.yaml-এ nameserver ঠিক করার পর:
+sudo netplan try
+sudo systemctl restart systemd-resolved
+```
+
+**কেন আর কখন:**
+- Default resolver আর `@1.1.1.1` তুলনা করুন। শুধু একটি fail করলে সমস্যা আপনার resolver বা নেটওয়ার্কে, ডোমেইনে নয়।
+- `resolvectl query` DNS failure আর service না থাকা আলাদা করে দেখায়। Container-এর ভেতরে নাম `127.0.0.1`-এ resolve হওয়া সাধারণ ভুল।
+- `/etc/hosts` DNS-কে হারায়। সেখানে পুরোনো একটি লাইন মাসের পর মাস আসল record লুকিয়ে রাখতে পারে।
+- দেখুন `/etc/resolv.conf` stub `127.0.0.53` বা আসল nameserver-এ আছে কি না। Cloud-init ফাইল বদলে দিলে reboot-এ ঠিক ফিরে যায়।
+- Internal নামের জন্য সঠিক search domain আর VPC DNS দরকার। যে server বা subnet fail করছে সেখান থেকেই টেস্ট করুন।
+
+**সিনিয়র উত্তর:** Ubuntu-তে systemd-resolved থাকলে `/etc/resolv.conf` সরাসরি এডিট করবেন না, বদল হারিয়ে যাবে। netplan বা resolved drop-in ঠিক করুন, `netplan try` দিয়ে টেস্ট করুন, আর networking restart করার আগে দ্বিতীয় টার্মিনাল খোলা রাখুন।
+
+![অ্যানিমেশন: অতিরিক্ত প্রশ্ন ৩১: Ubuntu সার্ভারে DNS resolution সমস্যা কীভাবে debug করবেন?](../images/anim-bn-sec-12-60.svg)
+
+---
+
+## অতিরিক্ত প্রশ্ন ৩২: Nginx-এ limit_req দিয়ে প্রতি client-এর request কীভাবে সীমিত করব?
+
+**ছোট উত্তর:** `http` block-এ key আর rate সহ `limit_req_zone` ঘোষণা করুন, তারপর location-এ `limit_req zone=... burst=... nodelay;` দিন। সীমার বেশি request-এ ডিফল্টে `503` আসে; `limit_req_status 429` সেট করুন আর `Retry-After` ফেরান।
+
+**উদাহরণ:**
+```nginx
+http {
+  limit_req_zone $binary_remote_addr zone=api:10m rate=10r/s;
+
+  server {
+    location /api/ {
+      limit_req zone=api burst=20 nodelay;
+      limit_req_status 429;
+      add_header Retry-After 1 always;
+      proxy_pass http://app;
+    }
+  }
+}
+```
+```bash
+sudo nginx -t && sudo systemctl reload nginx
+for i in $(seq 1 40); do curl -s -o /dev/null -w '%{http_code}\n' http://localhost/api/ping; done
+```
+
+**কেন আর কখন:**
+- `rate=10r/s` মানে প্রতি ১০০ ms-এ একটি request। `burst=20` ছোট spike নেয়; `nodelay` বাড়তি request queue না করে সাথে সাথে رد করে।
+- `zone`-এর নাম আর memory (`10m`) সব worker জুড়ে শেয়ার হয় আর প্রায় ১৬০ হাজার আলাদা key ধরে।
+- Load balancer বা CDN-এর পেছনে `$binary_remote_addr` হলো proxy-র IP। `real_ip_header` আর `set_real_ip_from` ব্যবহার করুন, নাহলে API token header-এ key দিন।
+- আগে staging-এ টেস্ট করুন। খুব কম limit আসল user আটকায় আর সাধারণ page load-এ 429 দেয়।
+- `/login` আর `/password-reset`-এ কড়া zone দিন, আর backstop হিসেবে একটি global zone রাখুন।
+
+**সিনিয়র উত্তর:** Nginx rate limit edge বাঁচায়, business limit নয়। `Retry-After` দিয়ে client-কে retry করার নিয়ম জানান, limit হওয়া request log করুন, আর per-account limit-এর জন্য একই নীতি application-এও রাখুন।
+
+![অ্যানিমেশন: অতিরিক্ত প্রশ্ন ৩২: Nginx-এ limit_req দিয়ে প্রতি client-এর request কীভাবে সীমিত](../images/anim-bn-sec-12-51.svg)
+
+---
+
+## অতিরিক্ত প্রশ্ন ৩৩: Nginx-এ HTTP 413 Request Entity Too Large কীভাবে ঠিক করব?
+
+**ছোট উত্তর:** Nginx `client_max_body_size` দিয়ে request body সীমিত করে, ডিফল্ট `1m`। Upload location-এ এটি বাড়ান, application-এর limit-ও মেলান, আর বড় ফাইলের জন্য proxy timeout বাড়ান।
+
+**উদাহরণ:**
+```nginx
+server {
+  client_max_body_size 1m;        # পুরো সাইটের জন্য নিরাপদ ডিফল্ট
+
+  location /upload/ {
+    client_max_body_size 25m;
+    proxy_request_buffering off;  # body সরাসরি app-এ stream হবে
+    proxy_read_timeout 120s;
+    proxy_send_timeout 120s;
+    proxy_pass http://app;
+  }
+}
+```
+```bash
+sudo nginx -t && sudo systemctl reload nginx
+curl -i -F file=@big.zip http://localhost/upload/
+tail -n 20 /var/log/nginx/error.log
+```
+
+**কেন আর কখন:**
+- Browser 413 পায় কিন্তু app log-এ কিছু নেই মানে Nginx request app-এ পৌঁছানোর আগেই body رد করে দিয়েছে।
+- `proxy_request_buffering off` দিলে upload সরাসরি app-এ stream হয়, Nginx-এ disk ও memory বাঁচে। App-কেও সেই size নিতে হবে।
+- Application-এর limit-ও দেখুন (যেমন Gunicorn বা Django `DATA_UPLOAD_MAX_MEMORY_SIZE`)। Nginx আর app-এর সীমা একই হওয়া উচিত।
+- খুব বড় ফাইলে app দিয়ে body না পাঠিয়ে presigned URL দিয়ে সরাসরি S3 বা object storage-এ upload করুন।
+- App error page থেকে পরিষ্কার JSON error দিন, ডিফল্ট Nginx HTML নয়।
+
+**সিনিয়র উত্তর:** Limit শুধু যেখানে দরকার সেখানেই বাড়ান, পুরো সাইটে `1000m` নয়। Upload policy-তে size limit রাখুন, app-এ content type আর size যাচাই করুন, আর ছোট global default রাখুন।
+
+![অ্যানিমেশন: অতিরিক্ত প্রশ্ন ৩৩: Nginx-এ HTTP 413 Request Entity Too Large কীভাবে ঠিক করব?](../images/anim-bn-sec-12-52.svg)
+
+---
+
+## অতিরিক্ত প্রশ্ন ৩৪: ব্যস্ত web server-এর open-file limit কীভাবে বাড়াব?
+
+**ছোট উত্তর:** প্রতিটি connection আর log file একটি file descriptor নেয়। `ulimit -n` শেলের limit বদলায়, systemd service-এ unit file-এ `LimitNOFILE=` লাগে, আর kernel cap হলো `fs.file-max`। প্রতি service-এ limit বাড়ান, তারপর যাচাই করুন।
+
+**উদাহরণ:**
+```ini
+# /etc/systemd/system/myapp.service
+[Service]
+LimitNOFILE=65535
+```
+```bash
+ulimit -n
+PID=$(pgrep -f gunicorn | head -1)
+grep 'open files' /proc/$PID/limits
+sudo lsof -p $PID | wc -l
+sudo sysctl -w fs.file-max=200000                 # সাময়িক
+echo 'fs.file-max=200000' | sudo tee /etc/sysctl.d/99-files.conf
+sudo systemctl daemon-reload && sudo systemctl restart myapp
+```
+
+**কেন আর কখন:**
+- App, Nginx বা systemd log-এ `Too many open files` মানে process soft limit ছুঁয়েছে। চাপে এটি 500 বা 502 error হিসেবে দেখায়।
+- শেলের `ulimit -n` চলমান service বদলায় না। Unit-এ `LimitNOFILE` সেট করে restart করুন।
+- Nginx-এ `nginx.conf`-এর `worker_rlimit_nofile` আর `events` block-এর `worker_connections` সেট করুন।
+- দেখুন সংখ্যা বাড়ছে কি না। স্থির ৫,০০০ ঠিক আছে; প্রতি ঘণ্টায় ৫,০০০ বাড়লে সেটি leak।
+- Memory-ও দেখুন। প্রতি descriptor kernel memory নেয়, তাই কারণ ছাড়া ১০ লাখ সেট করবেন না।
+
+**সিনিয়র উত্তর:** Limit বাড়ানো leak লুকায়। সময়ের সাথে `lsof` দিয়ে মাপুন, না-বন্ধ file বা socket ঠিক করুন, আর আসল peak-এর একটু উপরে limit রেখে alert দিন।
+
+![অ্যানিমেশন: অতিরিক্ত প্রশ্ন ৩৪: ব্যস্ত web server-এর open-file limit কীভাবে বাড়াব?](../images/anim-bn-sec-12-53.svg)
+
+---
+
+## অতিরিক্ত প্রশ্ন ৩৫: Linux সার্ভারে swap কীভাবে যোগ আর tune করব?
+
+**ছোট উত্তর:** `fallocate` দিয়ে swap file বানান, `chmod 600` দিন, `mkswap` দিয়ে ফরম্যাট করুন, `swapon` দিয়ে চালু করুন, আর reboot-এ টিকতে `/etc/fstab`-এ লাইন দিন। তারপর `vm.swappiness` tune করুন আর OOM log দেখুন।
+
+**উদাহরণ:**
+```bash
+sudo fallocate -l 2G /swapfile
+sudo chmod 600 /swapfile
+sudo mkswap /swapfile
+sudo swapon /swapfile
+echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
+free -h
+sudo sysctl vm.swappiness=10
+echo 'vm.swappiness=10' | sudo tee /etc/sysctl.d/99-swap.conf
+sudo dmesg -T | grep -i 'out of memory\|killed process'
+```
+
+**কেন আর কখন:**
+- ছোট সার্ভারে হঠাৎ OOM kill আটকায় swap, কিন্তু এটি disk-এ থাকে আর ধীর। Database বা ব্যস্ত cache-এর জন্য এটি বাড়তি RAM নয়।
+- `dmesg` বা `journalctl -k`-এ `Out of memory: Killed process` এলে kernel swap ব্যবহার করেও একটি process মেরেছে। Leak করা process খুঁজুন।
+- `vm.swappiness=10` অলস page বারবার swap করতে দেয় না। Desktop-এ ডিফল্ট 60 রেখে দিন।
+- Cloud-এ ২ GB নেওয়ার আগে root volume যথেষ্ট বড় কি না দেখুন। Root disk ছোট হলে আলাদা swap volume নিন।
+- Cloud VM-এ বড় swap বাড়তি disk খরচ দেয়। ভরসা করার আগে বড় instance-এর খরচের সাথে তুলনা করুন।
+
+**সিনিয়র উত্তর:** Swap নিরাপত্তা জাল, capacity plan নয়। Memory leak ঠিক করুন বা instance বড় করুন, swap usage monitor করুন, আর `OOMScoreAdjust` সেট করুন যাতে kernel SSH বা database নয়, worker-কে মারে।
+
+![অ্যানিমেশন: অতিরিক্ত প্রশ্ন ৩৫: Linux সার্ভারে swap কীভাবে যোগ আর tune করব?](../images/anim-bn-sec-12-54.svg)
+
+---
+
+## অতিরিক্ত প্রশ্ন ৩৬: সার্ভারে high I/O wait-এর কারণ কীভাবে খুঁজব?
+
+**ছোট উত্তর:** High `iowait` মানে CPU disk-এর অপেক্ষা করছে। সামগ্রিক চিত্রের জন্য `vmstat`, প্রতি disk-এর latency আর `%util`-এর জন্য `iostat -xz`, process-এর জন্য `iotop -oP`, আর space ও inode-এর জন্য `df -h` ও `df -i` ব্যবহার করুন।
+
+**উদাহরণ:**
+```bash
+vmstat 1 5                        # wa column = iowait
+iostat -xz 1 5                    # %util ১০০-র কাছে আর বেশি await মানে disk saturated
+sudo iotop -oP                    # শুধু I/O করা process
+df -h && df -i                    # space আর inode usage
+sudo smartctl -a /dev/sda | grep -E 'Reallocated|Power_On|Wear'
+sudo dmesg -T | grep -i 'I/O error\|ext4-fs error'
+```
+
+**কেন আর কখন:**
+- `%util` ১০০%-এর কাছে আর `await` কয়েক ডজন ms মানে disk queue ভরা। CPU খালি থাকলেও app ধীর দেখায়।
+- সাধারণ কারণ: missing index আর বড় scan, peak-এ backup বা `pg_dump`, log rotation, swap thrashing, বা ভরা disk।
+- `df -h`-তে জায়গা থাকলেও `df -i` ১০০% হলে inode শেষ হয়ে যেতে পারে। লাখ লাখ session file এর পরিচিত কারণ।
+- Cloud-এ volume type আর IOPS limit দেখুন। `gp2` disk burst credit-এ throttle হতে পারে।
+- Disk error-এর জন্য `dmesg` পড়ুন। মরতে থাকা disk পুরো সার্ভারকে ধীর করতে পারে।
+
+**সিনিয়র উত্তর:** সমস্যা disk-এ হলে CPU বাড়াবেন না। আগে শীর্ষ I/O process দেখুন, batch job replica-তে বা ফাঁকা সময়ে নিন, আর শুধু CPU নয়, disk latency আর free inode-এ alert দিন।
+
+![অ্যানিমেশন: অতিরিক্ত প্রশ্ন ৩৬: সার্ভারে high I/O wait-এর কারণ কীভাবে খুঁজব?](../images/anim-bn-sec-12-55.svg)
+
+---
+
+## অতিরিক্ত প্রশ্ন ৩৭: fail2ban দিয়ে SSH কীভাবে সুরক্ষিত করব?
+
+**ছোট উত্তর:** fail2ban login log পড়ে বারবার ব্যর্থ IP ব্লক করে। এটি install করুন, `/etc/fail2ban/jail.local`-এ `sshd` jail চালু করুন, `maxretry`, `findtime`, `bantime` সেট করুন, আর admin IP-গুলো `ignoreip`-তে রেখে দিন।
+
+**উদাহরণ:**
+```ini
+# /etc/fail2ban/jail.local
+[sshd]
+enabled = true
+port = ssh
+backend = systemd
+maxretry = 4
+findtime = 10m
+bantime = 1h
+ignoreip = 127.0.0.1/8 203.0.113.10
+```
+```bash
+sudo apt install -y fail2ban
+sudo systemctl enable --now fail2ban
+sudo fail2ban-client status sshd
+sudo fail2ban-client set sshd unbanip 198.51.100.7
+sudo journalctl -u fail2ban -n 30 --no-pager
+```
+
+**কেন আর কখন:**
+- খোলা SSH port-এ bot নিজে থেকেই password অনুমান করে। fail2ban কোলাহল কমায় আর আক্রমণ ধীর করে।
+- Password login সম্ভব হলেই এটি কাজ করে। মূল নিয়ন্ত্রণ হিসেবে key-only SSH (`PasswordAuthentication no`) রাখুন; fail2ban দ্বিতীয় স্তর।
+- jail চালু করার আগে অফিস বা VPN IP `ignoreip`-তে দিন, যাতে ভুলে নিজে আটকে না যান।
+- journald থাকা Ubuntu-তে `backend = systemd` দিন। নাহলে jail পুরোনো log file পড়ে কিছুই ব্লক না করতে পারে।
+- একদিন পর ban log দেখুন। এক subnet থেকে অনেক ban মানে SSH VPN-এ সীমিত করা দরকার।
+
+**সিনিয়র উত্তর:** fail2ban key-only SSH আর firewall-এর বিকল্প নয়। দ্বিতীয় IP থেকে টেস্ট করুন, console বা recovery পথ রাখুন, আর ban সংখ্যা হঠাৎ বাড়লে alert দিন।
+
+![অ্যানিমেশন: অতিরিক্ত প্রশ্ন ৩৭: fail2ban দিয়ে SSH কীভাবে সুরক্ষিত করব?](../images/anim-bn-sec-12-56.svg)
+
+---
+
+## অতিরিক্ত প্রশ্ন ৩৮: সার্ভারের সময় আর NTP sync কীভাবে চেক করব ও ঠিক করব?
+
+**ছোট উত্তর:** TLS, log ক্রম, token expiry আর cron-এর জন্য সঠিক সময় লাগে। Ubuntu-তে `timedatectl` আর systemd-timesyncd বা chrony ব্যবহার করুন। `timedatectl status` আর `chronyc tracking` দিয়ে sync দেখুন, আর সার্ভার UTC-তে রাখুন।
+
+**উদাহরণ:**
+```bash
+timedatectl status
+sudo timedatectl set-timezone UTC
+sudo timedatectl set-ntp true
+systemctl status systemd-timesyncd --no-pager
+# বেশি নিয়ন্ত্রণ আর নির্ভুলতার জন্য: chrony
+sudo apt install -y chrony
+chronyc tracking
+chronyc sources -v
+```
+
+**কেন আর কখন:**
+- অসংগতিপূর্ণ ঘড়ি TLS certificate যাচাই, OAuth token timestamp আর সার্ভারের মধ্যে log মেলানো ভাঙে।
+- সার্ভার UTC-তে রাখুন আর user interface-এ local time-এ বদলান। Local time-এ চলা cron job-এ `CRON_TZ` বা timezone সহ timer দিন।
+- `timedatectl status`-এ `System clock synchronized: yes` থাকা উচিত। `no` মানে NTP পৌঁছাচ্ছে না।
+- কড়া firewall-এর পেছনে UDP port 123 outbound চেক করুন। কিছু cloud local time source দেয়।
+- অনেকক্ষণ pause থেকে ফেরা VM-এর ঘড়ি সরে যেতে পারে। chrony বড় step দ্রুত ঠিক করে, কিন্তু jump অ্যাপে গোলমাল করতে পারে; `chronyc tracking`-এ `System time` offset দেখুন।
+
+**সিনিয়র উত্তর:** Time sync زیرساختের বৈশিষ্ট্য, ছোটখাটো বিষয় নয়। Unsynchronized clock-এ alert দিন, log-এ UTC রাখুন, আর container-এর ভেতরের সময়ও দেখুন, কারণ container host-এর ঘড়ি শেয়ার করে।
+
+![অ্যানিমেশন: অতিরিক্ত প্রশ্ন ৩৮: সার্ভারের সময় আর NTP sync কীভাবে চেক করব ও ঠিক করব?](../images/anim-bn-sec-12-57.svg)
+
+---
+
+## অতিরিক্ত প্রশ্ন ৩৯: node_exporter আর Prometheus দিয়ে Linux সার্ভার কীভাবে monitor করব?
+
+**ছোট উত্তর:** প্রতিটি সার্ভারে `node_exporter` চালান। এটি port `9100`-এ metric দেয়। Prometheus সেই endpoint scrape করে। Port `9100` private network-এ রাখুন, আর `up == 0`, disk space, memory, load আর I/O latency-তে alert দিন।
+
+**উদাহরণ:**
+```yaml
+# monitoring server-এর prometheus.yml
+scrape_configs:
+  - job_name: servers
+    static_configs:
+      - targets: ['10.0.0.11:9100', '10.0.0.12:9100']
+```
+```bash
+# প্রতিটি সার্ভারে
+curl -s http://127.0.0.1:9100/metrics | head
+sudo ufw allow from 10.0.0.5 to any port 9100 proto tcp
+```
+```promql
+up{job="servers"} == 0
+100 - (avg by(instance) (rate(node_cpu_seconds_total{mode="idle"}[5m])) * 100) > 90
+node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"} < 0.10
+node_load1 > count by(instance) (node_cpu_seconds_total{mode="idle"}) * 2
+```
+
+**কেন আর কখন:**
+- `node_exporter` ছোট read-only agent। এটি data রাখে না। Prometheus series রাখে আর alert rule হিসাব করে।
+- User-এর সমস্যার symptom-এ alert দিন: host ডাউন (`up`), disk ভরে যাওয়া, memory কম, load বেশি, সময় unsynchronized।
+- `9100` শুধু Prometheus server-এর জন্য খুলুন। ইন্টারনেটে খুলবেন না; metric version আর hostname দেখায়।
+- Prometheus-এ প্রতি environment আর role-এর label দিন, যাতে alert সঠিক টিমে যায়।
+- Host যোগ করার পর dashboard দেখুন। Target না থাকা প্রায়ই firewall বা ভুল port।
+
+**সিনিয়র উত্তর:** Alert ছাড়া metric এমন গ্রাফ যা কেউ দেখে না। গুরুত্বপূর্ণ কয়েকটি page দিয়ে শুরু করুন (down, disk, memory, load), Prometheus-কে Alertmanager-এ জুড়ুন, আর মাসে কোলাহলপূর্ণ rule পরিষ্কার করুন।
+
+![অ্যানিমেশন: অতিরিক্ত প্রশ্ন ৩৯: node_exporter আর Prometheus দিয়ে Linux সার্ভার কীভাবে monit](../images/anim-bn-sec-12-58.svg)
+
+---
+
+## অতিরিক্ত প্রশ্ন ৪০: systemd service-এর CPU আর memory কীভাবে সীমিত করব?
+
+**ছোট উত্তর:** Unit file-এ `CPUQuota`, `MemoryHigh`, `MemoryMax` আর `TasksMax` দিয়ে CPU, memory আর process সংখ্যা সীমিত করুন। একবারের কমান্ডে একই property সহ `systemd-run --scope` ব্যবহার করুন।
+
+**উদাহরণ:**
+```ini
+# /etc/systemd/system/myapp.service
+[Service]
+User=www-data
+ExecStart=/srv/myapp/.venv/bin/gunicorn app:app -b 127.0.0.1:8000
+CPUQuota=150%
+MemoryHigh=400M
+MemoryMax=512M
+TasksMax=200
+OOMScoreAdjust=200
+```
+```bash
+sudo systemctl daemon-reload
+sudo systemctl restart myapp
+systemctl show myapp -p CPUQuota -p MemoryHigh -p MemoryMax -p TasksMax
+systemd-run --scope -p MemoryMax=300M -p CPUQuota=50% ./load-test.sh
+```
+
+**কেন আর কখন:**
+- Limit না থাকলে এক leak বা runaway worker RAM বা CPU ভরে SSH, Nginx আর database-কে একই host-এ নামিয়ে দিতে পারে।
+- `MemoryMax`-এ পৌঁছানোর আগেই `MemoryHigh` service-কে throttle করে। বাড়তে থাকলে kernel শুধু সেই service-কে মারে।
+- `CPUQuota=150%` দিলে service দেড় core ব্যবহার করতে পারে। এতে কোলাহলপূর্ণ batch job web app-কে ক্ষুধার্ত করতে পারে না।
+- `TasksMax` fork bomb আর leak করা thread pool থামায়।
+- Limit bug-এর সমাধান নয়। Service প্রায়ই `MemoryMax` ছুঁলে leak খুঁজুন বা তথ্য দেখে limit বাড়ান।
+
+**সিনিয়র উত্তর:** SSH আর kernel-এর জন্য জায়গা রাখুন। Database-এর মতো গুরুত্বপূর্ণ service-এ `OOMScoreAdjust` কম দিন আর batch worker-এ বেশি, আর service memory high watermark ছুঁলে alert দিন।
+
+![অ্যানিমেশন: অতিরিক্ত প্রশ্ন ৪০: systemd service-এর CPU আর memory কীভাবে সীমিত করব?](../images/anim-bn-sec-12-59.svg)
+
+---
+
 ## দ্রুত রিভিশন: সার্ভারের সেরা ১০ প্রশ্ন
 
 1. পূর্ণ request path আর timeout কোথায় বসবে

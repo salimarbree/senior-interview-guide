@@ -23,7 +23,11 @@ function howCardsHtml(card) {
         `<article class="how-card how-c${i % 4}"><span class="how-num">${i + 1}</span><p>${escapeHtml(text)}</p></article>`
     )
     .join("");
-  return `<div class="how-cards"><div class="how-top"><span class="how-label">${escapeHtml(card.label || "ছোট উত্তর")}</span><p>${escapeHtml(card.summary || "")}</p></div><div class="how-steps">${steps}</div><div class="how-track"><span class="how-dot"></span></div></div>`;
+  const isBn = /[\u0980-\u09FF]/.test((card.label || "") + (card.summary || ""));
+  const example = card.example
+    ? `<div class="how-example"><span class="how-label how-ex-label">${isBn ? "উদাহরণ" : "Example"}</span><p>${escapeHtml(card.example)}</p></div>`
+    : "";
+  return `<div class="how-cards"><div class="how-top"><span class="how-label">${escapeHtml(card.label || "ছোট উত্তর")}</span><p>${escapeHtml(card.summary || "")}</p></div>${example}<div class="how-steps">${steps}</div><div class="how-track"><span class="how-dot"></span></div></div>`;
 }
 
 const DOCS = [
@@ -237,6 +241,17 @@ function build() {
   <div class="hero-actions">
     <a class="btn primary" href="#ch-01">পড়া শুরু করুন →</a>
     <a class="btn ghost" href="../index.html">English Guide</a>
+  </div>
+  <div class="home-demo" id="home-demo" aria-label="গাইড কীভাবে কাজ করে">
+    <div class="demo-head"><span class="demo-title">গাইড কীভাবে কাজ করে</span><button type="button" class="demo-toggle" aria-pressed="false">থামান</button></div>
+    <div class="demo-steps">
+      <button type="button" class="demo-card how-c0"><span class="demo-num">১</span><b>প্রশ্ন পড়ুন</b><span class="demo-text">উত্তরটা আগে নিজে জোরে বলুন।</span></button>
+      <button type="button" class="demo-card how-c1"><span class="demo-num">২</span><b>ছোট উত্তর মেলান</b><span class="demo-text">নিজের উত্তর আর ছোট উত্তর মিলিয়ে দেখুন।</span></button>
+      <button type="button" class="demo-card how-c2"><span class="demo-num">৩</span><b>সহজ উদাহরণ দেখুন</b><span class="demo-text">ছোট একটা বাস্তব উদাহরণ ধাপে ধাপে দেখুন।</span></button>
+      <button type="button" class="demo-card how-c3"><span class="demo-num">৪</span><b>অ্যানিমেশন দেখুন</b><span class="demo-text">অ্যানিমেশন বোতাম চেপে ধাপে ধাপে চলন দেখুন।</span></button>
+      <button type="button" class="demo-card how-c0"><span class="demo-num">৫</span><b>আরও গভীরে যান</b><span class="demo-text">Deep dive আর scenario প্রশ্ন পড়ুন।</span></button>
+    </div>
+    <div class="demo-track"><span class="demo-dot"></span></div>
   </div>
 </div>`;
       html = hero + html;
@@ -480,10 +495,28 @@ mark { background: #fde68a; color: #1f2937; padding: 0 3px; border-radius: 4px; 
 .hero-actions .btn.ghost { background: transparent; }
 
 /* Figures and animations */
+/* Home page demo animation */
+.home-demo { margin-top: 22px; max-width: 880px; padding: 16px; border: 1px solid #e2e8f0; border-radius: 16px; background: #fff; color: #0f172a; }
+.demo-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+.demo-title { font-family: Arial, Helvetica, sans-serif; font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: #0f766e; }
+.demo-toggle { border: 1px solid #cbd5e1; background: #f8fafc; color: #0f172a; border-radius: 8px; padding: 4px 10px; font: inherit; font-size: 12.5px; cursor: pointer; }
+.demo-toggle:hover { background: #eef2f8; }
+.demo-steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+.demo-card { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; text-align: left; border: 1.5px solid var(--hc-border); background: var(--hc-bg); border-radius: 12px; padding: 12px; color: #0f172a; font: inherit; cursor: pointer; transition: box-shadow .25s ease, transform .25s ease; }
+.demo-card:hover { transform: translateY(-2px); }
+.demo-card b { font-size: 14px; line-height: 1.35; }
+.demo-card .demo-text { font-size: 12.5px; line-height: 1.5; color: #334155; }
+.demo-num { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--hc-accent); color: #fff; font-family: Arial, Helvetica, sans-serif; font-weight: 700; font-size: 13px; }
+.demo-card.is-active { box-shadow: 0 0 0 3px #f59e0b; transform: translateY(-2px); }
+.demo-track { position: relative; height: 6px; background: #e2e8f0; border-radius: 999px; margin-top: 14px; }
+.demo-dot { position: absolute; top: -5px; left: 12px; width: 16px; height: 16px; border-radius: 50%; background: #0f766e; transition: left .5s ease; }
 /* How-it-works card panel */
 .how-cards { background: #fff; color: #0f172a; border: 1px solid #e2e8f0; border-radius: 14px; padding: 16px; }
 .how-top { background: #eff6ff; border: 1.5px solid #2563eb; border-radius: 12px; padding: 12px 16px; margin-bottom: 14px; }
 .how-label { display: block; font-family: Arial, Helvetica, sans-serif; font-size: 12px; font-weight: 700; letter-spacing: .04em; color: #2563eb; text-transform: uppercase; margin-bottom: 5px; }
+.how-example { background: #fffbeb; border: 1.5px solid #f59e0b; border-radius: 12px; padding: 12px 16px; margin-bottom: 14px; }
+.how-ex-label { color: #b45309; }
+.how-example p { margin: 0; font-size: 0.95em; line-height: 1.65; color: #0f172a; }
 .how-top p { margin: 0; font-size: 0.92em; line-height: 1.65; color: #0f172a; }
 .how-steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
 .how-card { border: 1.5px solid var(--hc-border); background: var(--hc-bg); border-radius: 12px; padding: 14px; min-height: 150px; transition: box-shadow .25s ease, transform .25s ease; }
@@ -613,7 +646,7 @@ nav.sidebar .nav-chapter.open > .subnav { display: block; }
 @media print {
   @page { margin: 14mm 13mm; }
   body { background: #fff; color: #000; font-size: 11.5pt; line-height: 1.7; }
-  #progress, header.topbar, nav.sidebar, .anchor, .footer-note, #to-top, .backdrop, .hero-actions { display: none !important; }
+  #progress, header.topbar, nav.sidebar, .anchor, .footer-note, #to-top, .backdrop, .hero-actions, .home-demo { display: none !important; }
   .layout { display: block; padding-top: 0; }
   main { margin: 0; padding: 0; max-width: none; }
   .chapter { max-width: none; break-before: page; }
@@ -911,6 +944,43 @@ nav.sidebar .nav-chapter.open > .subnav { display: block; }
       setTimeout(finish, 250);
     }, { once: true });
     setTimeout(finish, 1500);
+  })();
+
+  // Home page demo: step through how the guide works.
+  (function () {
+    var demo = document.getElementById("home-demo");
+    if (!demo) return;
+    var cards = demo.querySelectorAll(".demo-card");
+    var dot = demo.querySelector(".demo-dot");
+    var toggle = demo.querySelector(".demo-toggle");
+    if (!cards.length || !toggle) return;
+    var i = 0;
+    var timer = null;
+    var paused = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    function show(idx) {
+      i = idx;
+      cards.forEach(function (c, k) { c.classList.toggle("is-active", k === i); });
+      if (dot) dot.style.left = "calc(" + (((i + 0.5) / cards.length) * 100) + "% - 8px)";
+    }
+    function start() {
+      if (timer) return;
+      timer = setInterval(function () { show((i + 1) % cards.length); }, 2400);
+    }
+    function stop() {
+      if (timer) { clearInterval(timer); timer = null; }
+    }
+    function setPaused(p) {
+      paused = p;
+      toggle.setAttribute("aria-pressed", p ? "true" : "false");
+      toggle.textContent = p ? "চালান" : "থামান";
+      if (p) stop(); else start();
+    }
+    cards.forEach(function (c, k) {
+      c.addEventListener("click", function () { show(k); });
+    });
+    toggle.addEventListener("click", function () { setPaused(!paused); });
+    show(0);
+    setPaused(paused);
   })();
 
   // Show or hide the animation for each section.

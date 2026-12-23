@@ -60,7 +60,10 @@ function howCardsHtml(card) {
         `<article class="how-card how-c${i % 4}"><span class="how-num">${i + 1}</span><p>${escapeHtml(text)}</p></article>`
     )
     .join("");
-  return `<div class="how-cards"><div class="how-top"><span class="how-label">${escapeHtml(card.label || "Short answer")}</span><p>${escapeHtml(card.summary || "")}</p></div><div class="how-steps">${steps}</div><div class="how-track"><span class="how-dot"></span></div></div>`;
+  const example = card.example
+    ? `<div class="how-example"><span class="how-label how-ex-label">Example</span><p>${escapeHtml(card.example)}</p></div>`
+    : "";
+  return `<div class="how-cards"><div class="how-top"><span class="how-label">${escapeHtml(card.label || "Short answer")}</span><p>${escapeHtml(card.summary || "")}</p></div>${example}<div class="how-steps">${steps}</div><div class="how-track"><span class="how-dot"></span></div></div>`;
 }
 
 function build() {
@@ -137,6 +140,17 @@ function build() {
   <div class="hero-actions">
     <a class="btn primary" href="#ch-01">Start reading →</a>
     <a class="btn ghost" href="bn/index.html">বাংলা গাইড</a>
+  </div>
+  <div class="home-demo" id="home-demo" aria-label="How this guide works">
+    <div class="demo-head"><span class="demo-title">How this guide works</span><button type="button" class="demo-toggle" aria-pressed="false">Pause</button></div>
+    <div class="demo-steps">
+      <button type="button" class="demo-card how-c0"><span class="demo-num">1</span><b>Read the question</b><span class="demo-text">Try to answer it out loud first.</span></button>
+      <button type="button" class="demo-card how-c1"><span class="demo-num">2</span><b>Check the short answer</b><span class="demo-text">Compare your answer with the short answer.</span></button>
+      <button type="button" class="demo-card how-c2"><span class="demo-num">3</span><b>See an easy example</b><span class="demo-text">Follow a small real example, step by step.</span></button>
+      <button type="button" class="demo-card how-c3"><span class="demo-num">4</span><b>Watch the animation</b><span class="demo-text">Press Show animation and watch each step move.</span></button>
+      <button type="button" class="demo-card how-c0"><span class="demo-num">5</span><b>Go deeper</b><span class="demo-text">Read the deep dive and the scenario question.</span></button>
+    </div>
+    <div class="demo-track"><span class="demo-dot"></span></div>
   </div>
 </div>`;
       html = hero + html;
@@ -334,6 +348,9 @@ nav.sidebar .subnav a.last-read { box-shadow: inset 3px 0 0 var(--accent); font-
 .how-cards { background: #fff; color: #0f172a; border: 1px solid #e2e8f0; border-radius: 14px; padding: 16px; }
 .how-top { background: #eff6ff; border: 1.5px solid #2563eb; border-radius: 12px; padding: 12px 16px; margin-bottom: 14px; }
 .how-label { display: block; font-family: Arial, Helvetica, sans-serif; font-size: 12px; font-weight: 700; letter-spacing: .04em; color: #2563eb; text-transform: uppercase; margin-bottom: 5px; }
+.how-example { background: #fffbeb; border: 1.5px solid #f59e0b; border-radius: 12px; padding: 12px 16px; margin-bottom: 14px; }
+.how-ex-label { color: #b45309; }
+.how-example p { margin: 0; font-size: 0.92em; line-height: 1.65; color: #0f172a; }
 .how-top p { margin: 0; font-size: 0.92em; line-height: 1.65; color: #0f172a; }
 .how-steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
 .how-card { border: 1.5px solid var(--hc-border); background: var(--hc-bg); border-radius: 12px; padding: 14px; min-height: 150px; transition: box-shadow .25s ease, transform .25s ease; }
@@ -346,6 +363,21 @@ nav.sidebar .subnav a.last-read { box-shadow: inset 3px 0 0 var(--accent); font-
 .how-c3 { --hc-bg: #ecfdf5; --hc-border: #86efac; --hc-accent: #16a34a; }
 .how-track { position: relative; height: 6px; background: #e2e8f0; border-radius: 999px; margin-top: 18px; }
 .how-dot { position: absolute; top: -5px; left: 12px; width: 16px; height: 16px; border-radius: 50%; background: #2563eb; transition: left .6s ease; }
+/* Home page demo animation */
+.home-demo { margin-top: 22px; max-width: 880px; padding: 16px; border: 1px solid #e2e8f0; border-radius: 16px; background: #fff; color: #0f172a; }
+.demo-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+.demo-title { font-family: Arial, Helvetica, sans-serif; font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: #2563eb; }
+.demo-toggle { border: 1px solid #cbd5e1; background: #f8fafc; color: #0f172a; border-radius: 8px; padding: 4px 10px; font: inherit; font-size: 12.5px; cursor: pointer; }
+.demo-toggle:hover { background: #eef2f8; }
+.demo-steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+.demo-card { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; text-align: left; border: 1.5px solid var(--hc-border); background: var(--hc-bg); border-radius: 12px; padding: 12px; color: #0f172a; font: inherit; cursor: pointer; transition: box-shadow .25s ease, transform .25s ease; }
+.demo-card:hover { transform: translateY(-2px); }
+.demo-card b { font-size: 14px; line-height: 1.35; }
+.demo-card .demo-text { font-size: 12.5px; line-height: 1.5; color: #334155; }
+.demo-num { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--hc-accent); color: #fff; font-family: Arial, Helvetica, sans-serif; font-weight: 700; font-size: 13px; }
+.demo-card.is-active { box-shadow: 0 0 0 3px #f59e0b; transform: translateY(-2px); }
+.demo-track { position: relative; height: 6px; background: #e2e8f0; border-radius: 999px; margin-top: 14px; }
+.demo-dot { position: absolute; top: -5px; left: 12px; width: 16px; height: 16px; border-radius: 50%; background: #2563eb; transition: left .5s ease; }
 @media (max-width: 640px) { .how-steps { grid-template-columns: 1fr; } }
 
 /* Animation button */
@@ -540,7 +572,7 @@ nav.sidebar .nav-chapter.open > .subnav { display: block; }
 }
 @media print {
   #progress, #to-top, .backdrop { display: none !important; }
-  .hero-actions { display: none !important; }
+  .hero-actions, .home-demo { display: none !important; }
   .hero { box-shadow: none; border: 1px solid #ccc; break-inside: avoid; }
   h2 { box-shadow: none; break-after: avoid; }
   .callout { break-inside: avoid; }
@@ -709,6 +741,43 @@ nav.sidebar .nav-chapter.open > .subnav { display: block; }
     }, { rootMargin: "-80px 0px -70% 0px", threshold: 0 });
     Object.keys(links).forEach(function (id) { io.observe(links[id]); });
   }
+
+  // Home page demo: step through how the guide works.
+  (function () {
+    var demo = document.getElementById("home-demo");
+    if (!demo) return;
+    var cards = demo.querySelectorAll(".demo-card");
+    var dot = demo.querySelector(".demo-dot");
+    var toggle = demo.querySelector(".demo-toggle");
+    if (!cards.length || !toggle) return;
+    var i = 0;
+    var timer = null;
+    var paused = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    function show(idx) {
+      i = idx;
+      cards.forEach(function (c, k) { c.classList.toggle("is-active", k === i); });
+      if (dot) dot.style.left = "calc(" + (((i + 0.5) / cards.length) * 100) + "% - 8px)";
+    }
+    function start() {
+      if (timer) return;
+      timer = setInterval(function () { show((i + 1) % cards.length); }, 2400);
+    }
+    function stop() {
+      if (timer) { clearInterval(timer); timer = null; }
+    }
+    function setPaused(p) {
+      paused = p;
+      toggle.setAttribute("aria-pressed", p ? "true" : "false");
+      toggle.textContent = p ? "Play" : "Pause";
+      if (p) stop(); else start();
+    }
+    cards.forEach(function (c, k) {
+      c.addEventListener("click", function () { show(k); });
+    });
+    toggle.addEventListener("click", function () { setPaused(!paused); });
+    show(0);
+    setPaused(paused);
+  })();
 
   // Show or hide the animation for each section.
   function startHowCards(box) {

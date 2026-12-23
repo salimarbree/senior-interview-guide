@@ -1262,6 +1262,338 @@ systemctl list-units --failed
 
 ---
 
+## Extra question 31: How do you troubleshoot DNS resolution on an Ubuntu server?
+
+**Short answer:** Use `dig` or `resolvectl query` to see which resolver answered and what record came back. On Ubuntu with systemd-resolved, check `resolvectl status`, `/etc/resolv.conf`, and `/etc/hosts`. Fix wrong DNS servers in netplan or systemd-resolved config, then restart the resolver.
+
+**Easy example:**
+```bash
+dig example.com +short                   # answer from the default resolver
+dig @1.1.1.1 example.com +short          # ask a public resolver directly
+resolvectl status | grep -A2 'DNS Servers'
+resolvectl query api.internal
+cat /etc/hosts                           # local name -> IP overrides
+# after fixing nameservers in /etc/netplan/50-cloud-init.yaml:
+sudo netplan try
+sudo systemctl restart systemd-resolved
+```
+
+**Why and when:**
+- Compare the default resolver with `@1.1.1.1`. If only one fails, the problem is your resolver or network, not the domain.
+- `resolvectl query` separates DNS failure from a missing service. A name that resolves to `127.0.0.1` inside a container is a common surprise.
+- `/etc/hosts` wins over DNS. A stale line there can hide the real record for months.
+- Check `/etc/resolv.conf` points to the stub `127.0.0.53` or your real nameservers. A file overwritten by cloud-init changes back after reboot.
+- Internal names need the right search domain and VPC DNS. Test from the same server or subnet that fails.
+
+**Senior point:** Do not edit `/etc/resolv.conf` directly on Ubuntu with systemd-resolved; the change is lost. Fix netplan or the resolved drop-in, test with `netplan try`, and keep a second terminal open before you restart networking.
+
+![Animated: Extra question 31: How do you troubleshoot DNS resolution on an Ubuntu server?](images/anim-sec-12-56.svg)
+
+---
+
+## Extra question 32: How do you limit requests per client in Nginx with limit_req?
+
+**Short answer:** Declare `limit_req_zone` in the `http` block with a key and a rate, then add `limit_req zone=... burst=... nodelay;` in the location. Requests over the limit get `503` by default; set `limit_req_status 429` and return `Retry-After`.
+
+**Easy example:**
+```nginx
+http {
+  limit_req_zone $binary_remote_addr zone=api:10m rate=10r/s;
+
+  server {
+    location /api/ {
+      limit_req zone=api burst=20 nodelay;
+      limit_req_status 429;
+      add_header Retry-After 1 always;
+      proxy_pass http://app;
+    }
+  }
+}
+```
+```bash
+sudo nginx -t && sudo systemctl reload nginx
+for i in $(seq 1 40); do curl -s -o /dev/null -w '%{http_code}\n' http://localhost/api/ping; done
+```
+
+**Why and when:**
+- `rate=10r/s` allows one request every 100 ms. `burst=20` absorbs a short spike; `nodelay` rejects excess requests at once instead of queueing them.
+- The `zone` name and memory size (`10m`) are shared across workers and hold about 160k unique keys.
+- Behind a load balancer or CDN, `$binary_remote_addr` is the proxy IP. Use `real_ip_header` and `set_real_ip_from`, or key on an API token header.
+- Test in staging first. A low limit blocks real users and returns 429 during normal page loads.
+- Add stricter zones for `/login` and `/password-reset`, and keep a global zone as a backstop.
+
+**Senior point:** Nginx rate limiting protects the edge, not the business limit. Tell the client how to retry with `Retry-After`, log limited requests, and keep the same policy in the application for per-account limits.
+
+![Animated: Extra question 32: How do you limit requests per client in Nginx with limit_req?](images/anim-sec-12-47.svg)
+
+---
+
+## Extra question 33: How do you fix HTTP 413 Request Entity Too Large in Nginx?
+
+**Short answer:** Nginx limits request bodies with `client_max_body_size`, default `1m`. Raise it on the upload location, match the limit in the application, and increase proxy timeouts for large files.
+
+**Easy example:**
+```nginx
+server {
+  client_max_body_size 1m;        # safe default for the whole site
+
+  location /upload/ {
+    client_max_body_size 25m;
+    proxy_request_buffering off;  # stream the body to the app
+    proxy_read_timeout 120s;
+    proxy_send_timeout 120s;
+    proxy_pass http://app;
+  }
+}
+```
+```bash
+sudo nginx -t && sudo systemctl reload nginx
+curl -i -F file=@big.zip http://localhost/upload/
+tail -n 20 /var/log/nginx/error.log
+```
+
+**Why and when:**
+- If the browser gets 413 and the app log shows nothing, Nginx rejected the body before the request reached the app.
+- With `proxy_request_buffering off`, the upload streams to the app and saves disk and memory on Nginx. The app must also accept the size.
+- Check the application limit too (for example Gunicorn or Django `DATA_UPLOAD_MAX_MEMORY_SIZE`). Nginx and the app should agree.
+- For very large files, upload directly to S3 or object storage with a presigned URL instead of passing the body through the app.
+- Return a clear JSON error from your app error page, not the default Nginx HTML.
+
+**Senior point:** Raise the limit only where you need it, never to `1000m` site-wide. Put the file size limit in the upload policy, validate content type and size in the app, and keep a small global default.
+
+![Animated: Extra question 33: How do you fix HTTP 413 Request Entity Too Large in Nginx?](images/anim-sec-12-48.svg)
+
+---
+
+## Extra question 34: How do you raise open-file limits for a busy web server?
+
+**Short answer:** Every connection and log file uses a file descriptor. `ulimit -n` changes the shell limit, systemd services need `LimitNOFILE=` in the unit file, and the kernel cap is `fs.file-max`. Raise limits per service, then verify.
+
+**Easy example:**
+```ini
+# /etc/systemd/system/myapp.service
+[Service]
+LimitNOFILE=65535
+```
+```bash
+ulimit -n
+PID=$(pgrep -f gunicorn | head -1)
+grep 'open files' /proc/$PID/limits
+sudo lsof -p $PID | wc -l
+sudo sysctl -w fs.file-max=200000                 # temporary
+echo 'fs.file-max=200000' | sudo tee /etc/sysctl.d/99-files.conf
+sudo systemctl daemon-reload && sudo systemctl restart myapp
+```
+
+**Why and when:**
+- `Too many open files` in app, Nginx, or systemd logs usually means the process hit its soft limit. It shows up as 500 or 502 errors under load.
+- A shell `ulimit -n` does not change a running service. Set `LimitNOFILE` in the unit, then restart it.
+- For Nginx, set `worker_rlimit_nofile` in `nginx.conf` and `worker_connections` under the `events` block.
+- Check if the count keeps growing. A steady 5,000 is fine; 5,000 rising every hour is a leak.
+- Watch memory too. Each descriptor costs kernel memory, so avoid setting a million without reason.
+
+**Senior point:** Raising the limit hides a leak. Measure with `lsof` over time, fix the unclosed file or socket, and set a limit just above the real peak with an alert.
+
+![Animated: Extra question 34: How do you raise open-file limits for a busy web server?](images/anim-sec-12-49.svg)
+
+---
+
+## Extra question 35: How do you add and tune swap on a Linux server?
+
+**Short answer:** Create a swap file with `fallocate`, protect it with `chmod 600`, format it with `mkswap`, enable it with `swapon`, and add an `/etc/fstab` line so it survives reboot. Then tune `vm.swappiness` and check the OOM logs.
+
+**Easy example:**
+```bash
+sudo fallocate -l 2G /swapfile
+sudo chmod 600 /swapfile
+sudo mkswap /swapfile
+sudo swapon /swapfile
+echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
+free -h
+sudo sysctl vm.swappiness=10
+echo 'vm.swappiness=10' | sudo tee /etc/sysctl.d/99-swap.conf
+sudo dmesg -T | grep -i 'out of memory\|killed process'
+```
+
+**Why and when:**
+- Swap stops a sudden OOM kill on a small server, but it is on disk and slow. It is not extra RAM for a database or a busy cache.
+- If `dmesg` or `journalctl -k` shows `Out of memory: Killed process`, the kernel already used swap and picked a victim. Find the leaking process.
+- `vm.swappiness=10` keeps the kernel from swapping idle pages aggressively. Keep the default 60 on a desktop.
+- On cloud, check the root volume is large enough before you allocate 2 GB. Use a dedicated swap volume when the root disk is small.
+- A large swap on a cloud VM adds disk cost. Compare that cost with a larger instance before you rely on it.
+
+**Senior point:** Swap is a safety net, not a capacity plan. Fix the memory leak or resize the instance, monitor swap usage, and set `OOMScoreAdjust` so the kernel kills a worker, not SSH or the database.
+
+![Animated: Extra question 35: How do you add and tune swap on a Linux server?](images/anim-sec-12-50.svg)
+
+---
+
+## Extra question 36: How do you find what causes high I/O wait on a server?
+
+**Short answer:** High `iowait` means the CPU is waiting for disk. Use `vmstat` for the overall picture, `iostat -xz` for per-disk latency and `%util`, `iotop -oP` for the process, and `df -h` / `df -i` for space and inodes.
+
+**Easy example:**
+```bash
+vmstat 1 5                        # wa column = iowait
+iostat -xz 1 5                    # %util near 100 and high await = saturated disk
+sudo iotop -oP                    # only processes doing I/O
+df -h && df -i                    # space and inode usage
+sudo smartctl -a /dev/sda | grep -E 'Reallocated|Power_On|Wear'
+sudo dmesg -T | grep -i 'I/O error\|ext4-fs error'
+```
+
+**Why and when:**
+- `%util` close to 100% and `await` in tens of milliseconds mean the disk queue is full. The app looks slow even when CPU is idle.
+- Common causes: a missing index and large scans, backup or `pg_dump` at peak, log rotation, swap thrashing, or a full disk.
+- Low free inodes (`df -i` at 100%) also causes problems even when `df -h` shows free space. Millions of session files are a classic cause.
+- On cloud, check the volume type and IOPS limit. An `gp2` disk may be throttled by burst credits.
+- Read `dmesg` for disk errors. A failing disk can slow the whole server before it dies.
+
+**Senior point:** Do not add CPU when the problem is the disk. Look at the top I/O process first, move batch jobs to a replica or a quieter window, and alert on disk latency and free inodes, not only on CPU.
+
+![Animated: Extra question 36: How do you find what causes high I/O wait on a server?](images/anim-sec-12-51.svg)
+
+---
+
+## Extra question 37: How do you protect SSH with fail2ban?
+
+**Short answer:** fail2ban reads login logs and blocks IPs that fail repeatedly. Install it, enable the `sshd` jail in `/etc/fail2ban/jail.local`, set `maxretry`, `findtime`, and `bantime`, and whitelist your admin IPs with `ignoreip`.
+
+**Easy example:**
+```ini
+# /etc/fail2ban/jail.local
+[sshd]
+enabled = true
+port = ssh
+backend = systemd
+maxretry = 4
+findtime = 10m
+bantime = 1h
+ignoreip = 127.0.0.1/8 203.0.113.10
+```
+```bash
+sudo apt install -y fail2ban
+sudo systemctl enable --now fail2ban
+sudo fail2ban-client status sshd
+sudo fail2ban-client set sshd unbanip 198.51.100.7
+sudo journalctl -u fail2ban -n 30 --no-pager
+```
+
+**Why and when:**
+- Automated bots guess passwords on every open SSH port. fail2ban cuts the noise and slows the attack.
+- It only helps when password login is possible. Keep key-only SSH with `PasswordAuthentication no` as the main control; fail2ban is the second layer.
+- Add your office or VPN IPs to `ignoreip` before you enable the jail, so a typo cannot lock you out.
+- On Ubuntu with journald, use `backend = systemd`. Without it the jail may read an old log file and block nothing.
+- Check the ban log after a day. Many bans from one subnet may mean you should restrict SSH to a VPN.
+
+**Senior point:** fail2ban is not a substitute for key-only SSH and a firewall. Test it from a second IP, keep a console or recovery path, and alert when the ban count jumps.
+
+![Animated: Extra question 37: How do you protect SSH with fail2ban?](images/anim-sec-12-52.svg)
+
+---
+
+## Extra question 38: How do you check and fix server time and NTP sync?
+
+**Short answer:** Correct time is needed for TLS, log order, token expiry, and cron. On Ubuntu use `timedatectl` and systemd-timesyncd or chrony. Check sync with `timedatectl status` and `chronyc tracking`, and keep servers on UTC.
+
+**Easy example:**
+```bash
+timedatectl status
+sudo timedatectl set-timezone UTC
+sudo timedatectl set-ntp true
+systemctl status systemd-timesyncd --no-pager
+# more control and better accuracy: chrony
+sudo apt install -y chrony
+chronyc tracking
+chronyc sources -v
+```
+
+**Why and when:**
+- An unsynced clock breaks TLS certificate checks, OAuth token timestamps, and log correlation between servers.
+- Keep servers in UTC and convert to local time in the user interface. Cron jobs that must run at local time get a `CRON_TZ` line or a timer with a timezone.
+- `timedatectl status` shows `System clock synchronized: yes`. A `no` means NTP is not reachable.
+- Check UDP port 123 outbound if the server is behind a strict firewall. Some clouds provide a local time source.
+- A VM that wakes from a long pause can drift. chrony corrects a large step quickly but jumps can confuse apps; watch `chronyc tracking` for `System time` offset.
+
+**Senior point:** Time sync is an infrastructure feature, not a detail. Alert on unsynced clocks, keep UTC in logs, and check time inside containers too, since containers share the host clock.
+
+![Animated: Extra question 38: How do you check and fix server time and NTP sync?](images/anim-sec-12-53.svg)
+
+---
+
+## Extra question 39: How do you monitor a Linux server with node_exporter and Prometheus?
+
+**Short answer:** Run `node_exporter` on each server. It serves metrics on port `9100`. Prometheus scrapes those endpoints. Keep port `9100` on a private network, and alert on `up == 0`, disk space, memory, load, and I/O latency.
+
+**Easy example:**
+```yaml
+# prometheus.yml on the monitoring server
+scrape_configs:
+  - job_name: servers
+    static_configs:
+      - targets: ['10.0.0.11:9100', '10.0.0.12:9100']
+```
+```bash
+# on each server
+curl -s http://127.0.0.1:9100/metrics | head
+sudo ufw allow from 10.0.0.5 to any port 9100 proto tcp
+```
+```promql
+up{job="servers"} == 0
+100 - (avg by(instance) (rate(node_cpu_seconds_total{mode="idle"}[5m])) * 100) > 90
+node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"} < 0.10
+node_load1 > count by(instance) (node_cpu_seconds_total{mode="idle"}) * 2
+```
+
+**Why and when:**
+- `node_exporter` is a small read-only agent. It does not store data. Prometheus stores the series and evaluates alert rules.
+- Alert on user-visible symptoms: host down (`up`), disk about to fill, memory low, load high, and time unsynchronized.
+- Open `9100` only to the Prometheus server. Do not expose it to the internet; metrics reveal versions and hostnames.
+- Add a label per environment and role in Prometheus so alerts route to the right team.
+- Check the dashboard after you add a host. A missing target is often a firewall or wrong port.
+
+**Senior point:** Metrics without alerts are a graph nobody watches. Start with a short list of pages that matter (down, disk, memory, load), connect Prometheus to Alertmanager, and review noisy rules every month.
+
+![Animated: Extra question 39: How do you monitor a Linux server with node_exporter and Prometheus?](images/anim-sec-12-54.svg)
+
+---
+
+## Extra question 40: How do you limit CPU and memory for a systemd service?
+
+**Short answer:** In the unit file set `CPUQuota`, `MemoryHigh`, `MemoryMax`, and `TasksMax` to cap CPU, memory, and process count. For a one-off command, use `systemd-run --scope` with the same properties.
+
+**Easy example:**
+```ini
+# /etc/systemd/system/myapp.service
+[Service]
+User=www-data
+ExecStart=/srv/myapp/.venv/bin/gunicorn app:app -b 127.0.0.1:8000
+CPUQuota=150%
+MemoryHigh=400M
+MemoryMax=512M
+TasksMax=200
+OOMScoreAdjust=200
+```
+```bash
+sudo systemctl daemon-reload
+sudo systemctl restart myapp
+systemctl show myapp -p CPUQuota -p MemoryHigh -p MemoryMax -p TasksMax
+systemd-run --scope -p MemoryMax=300M -p CPUQuota=50% ./load-test.sh
+```
+
+**Why and when:**
+- Without limits, one leaking or runaway worker can fill RAM or CPU and take down SSH, Nginx, and the database on the same host.
+- `MemoryHigh` throttles the service before it hits the hard `MemoryMax`. The kernel then kills only that service if it keeps growing.
+- `CPUQuota=150%` lets the service use one and a half cores. It stops a noisy batch job from starving the web app.
+- `TasksMax` stops fork bombs and leaking thread pools.
+- Limits are not a fix for a bug. If the service hits `MemoryMax` often, find the leak or raise the limit with data.
+
+**Senior point:** Reserve headroom for SSH and the kernel. Set `OOMScoreAdjust` lower for critical services like the database and higher for batch workers, and alert when a service reaches its memory high watermark.
+
+![Animated: Extra question 40: How do you limit CPU and memory for a systemd service?](images/anim-sec-12-55.svg)
+
+---
+
 ## Quick revision: top 10 server questions
 
 1. Full request path and where timeouts belong

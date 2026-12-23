@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="570" viewBox="0 0 1200 570" font-family="'Hind Siliguri', 'Noto Sans Bengali', 'Nirmala UI', 'Vrinda', sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="680" viewBox="0 0 1200 680" font-family="'Hind Siliguri', 'Noto Sans Bengali', 'Nirmala UI', 'Vrinda', sans-serif">
   <style>
     @keyframes h0 { 0%, 23.0% { opacity: 1; } 25.0%, 100% { opacity: 0; } }
     .h0 { animation: h0 8s linear infinite; }
@@ -9,45 +9,48 @@
     @keyframes h3 { 0%, 75.0% { opacity: 0; } 77.0%, 98.0% { opacity: 1; } 100.0%, 100% { opacity: 0; } }
     .h3 { animation: h3 8s linear infinite; }
   </style>
-  <rect width="1200" height="570" fill="#ffffff"/>
+  <rect width="1200" height="680" fill="#ffffff"/>
   <text x="40" y="46" font-size="21" font-weight="700" fill="#0f172a">অ্যানিমেশন: প্রশ্ন ৪০. Symptom বনাম cause-এ alert: কোনটি page করবে?</text>
-  <rect x="40" y="76" width="1120" height="124" rx="12" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
-  <text x="62" y="104" font-size="12" font-weight="700" fill="#2563eb">ছোট উত্তর</text>
-  <text x="62" y="136" font-size="14.5" fill="#0f172a">Symptom-based alert ইউজার ক্ষতিগ্রস্ত হলে জ্বলে: উচ্চ error rate, ধীর response, ব্যর্থ checkout।</text>
-  <text x="62" y="158" font-size="14.5" fill="#0f172a">Cause-based alert internal metric-এ জ্বলে, যেমন CPU বেশি বা queue বাড়ছে। Paging-এ symptom</text>
-  <text x="62" y="180" font-size="14.5" fill="#0f172a">alert, dashboard বা early warning ticket-এ cause alert। Page জ্বললে…</text>
-  <rect x="40" y="226" width="262" height="246" rx="12" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
-  <circle cx="74" cy="258" r="16" fill="#1d4ed8"/>
-  <text x="74" y="263" font-size="14" font-weight="700" fill="#ffffff" text-anchor="middle">1</text>
-  <text x="56" y="302" font-size="13" fill="#1e293b">ভালো paging alert: "5xx rate &gt;</text>
-    <text x="56" y="323" font-size="13" fill="#1e293b">2% ৫ মিনিট" বা "checkout success</text>
-    <text x="56" y="344" font-size="13" fill="#1e293b">rate 95%-এর নিচে"। এখনই ইউজার</text>
-    <text x="56" y="365" font-size="13" fill="#1e293b">সমস্যায় আছে বলে।</text>
-  <rect class="h0" x="36" y="222" width="270" height="254" rx="14" fill="none" stroke="#f59e0b" stroke-width="3"/>
-  <rect x="326" y="226" width="262" height="246" rx="12" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.5"/>
-  <circle cx="360" cy="258" r="16" fill="#6d28d9"/>
-  <text x="360" y="263" font-size="14" font-weight="700" fill="#ffffff" text-anchor="middle">2</text>
-  <text x="342" y="302" font-size="13" fill="#1e293b">কম latency সহ উচ্চ CPU স্বাভাবিক</text>
-    <text x="342" y="323" font-size="13" fill="#1e293b">load, incident নয়। User-facing</text>
-    <text x="342" y="344" font-size="13" fill="#1e293b">SLO burn alert ভালো।</text>
-  <rect class="h1" x="322" y="222" width="270" height="254" rx="14" fill="none" stroke="#f59e0b" stroke-width="3"/>
-  <rect x="612" y="226" width="262" height="246" rx="12" fill="#fff7ed" stroke="#ea580c" stroke-width="1.5"/>
-  <circle cx="646" cy="258" r="16" fill="#c2410c"/>
-  <text x="646" y="263" font-size="14" font-weight="700" fill="#ffffff" text-anchor="middle">3</text>
-  <text x="628" y="302" font-size="13" fill="#1e293b">SLO burn-rate alert (fast আর</text>
-    <text x="628" y="323" font-size="13" fill="#1e293b">slow window) দিয়ে noise ছাড়া</text>
-    <text x="628" y="344" font-size="13" fill="#1e293b">আসল সমস্যা আগে ধরুন।</text>
-  <rect class="h2" x="608" y="222" width="270" height="254" rx="14" fill="none" stroke="#f59e0b" stroke-width="3"/>
-  <rect x="898" y="226" width="262" height="246" rx="12" fill="#ecfdf5" stroke="#16a34a" stroke-width="1.5"/>
-  <circle cx="932" cy="258" r="16" fill="#15803d"/>
-  <text x="932" y="263" font-size="14" font-weight="700" fill="#ffffff" text-anchor="middle">4</text>
-  <text x="914" y="302" font-size="13" fill="#1e293b">Alert fatigue বিপদ: noisy alert</text>
-    <text x="914" y="323" font-size="13" fill="#1e293b">নিয়মিত মুছুন বা downgrade করুন।</text>
-  <rect class="h3" x="894" y="222" width="270" height="254" rx="14" fill="none" stroke="#f59e0b" stroke-width="3"/>
-  <line x1="40" y1="502" x2="1160" y2="502" stroke="#cbd5e1" stroke-width="3"/>
+  <rect x="40" y="76" width="1120" height="116" rx="12" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+  <text x="62" y="102" font-size="12" font-weight="700" fill="#2563eb">ছোট উত্তর</text>
+  <text x="62" y="130" font-size="14.5" fill="#0f172a">Symptom-based alert ইউজার ক্ষতিগ্রস্ত হলে জ্বলে: উচ্চ error rate, ধীর response, ব্যর্থ checkout।</text>
+  <text x="62" y="152" font-size="14.5" fill="#0f172a">Cause-based alert internal metric-এ জ্বলে, যেমন CPU বেশি বা queue বাড়ছে। Paging-এ symptom</text>
+  <text x="62" y="174" font-size="14.5" fill="#0f172a">alert, dashboard বা early warning ticket-এ cause alert। Page জ্বললে…</text>
+  <rect x="40" y="206" width="1120" height="118" rx="12" fill="#fffbeb" stroke="#f59e0b" stroke-width="1.5"/>
+  <text x="62" y="234" font-size="12" font-weight="700" fill="#b45309">উদাহরণ</text>
+  <text x="62" y="262" font-size="14.5" fill="#0f172a">SLO burn-rate alert (fast আর slow window) দিয়ে noise ছাড়া আসল সমস্যা আগে ধরুন।</text>
+  <rect x="40" y="338" width="262" height="246" rx="12" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+  <circle cx="74" cy="370" r="16" fill="#1d4ed8"/>
+  <text x="74" y="375" font-size="14" font-weight="700" fill="#ffffff" text-anchor="middle">1</text>
+  <text x="56" y="410" font-size="13" fill="#1e293b">ভালো paging alert: "5xx rate &gt;</text>
+    <text x="56" y="431" font-size="13" fill="#1e293b">2% ৫ মিনিট" বা "checkout success</text>
+    <text x="56" y="452" font-size="13" fill="#1e293b">rate 95%-এর নিচে"। এখনই ইউজার</text>
+    <text x="56" y="473" font-size="13" fill="#1e293b">সমস্যায় আছে বলে।</text>
+  <rect class="h0" x="36" y="334" width="270" height="254" rx="14" fill="none" stroke="#f59e0b" stroke-width="3"/>
+  <rect x="326" y="338" width="262" height="246" rx="12" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.5"/>
+  <circle cx="360" cy="370" r="16" fill="#6d28d9"/>
+  <text x="360" y="375" font-size="14" font-weight="700" fill="#ffffff" text-anchor="middle">2</text>
+  <text x="342" y="410" font-size="13" fill="#1e293b">কম latency সহ উচ্চ CPU স্বাভাবিক</text>
+    <text x="342" y="431" font-size="13" fill="#1e293b">load, incident নয়। User-facing</text>
+    <text x="342" y="452" font-size="13" fill="#1e293b">SLO burn alert ভালো।</text>
+  <rect class="h1" x="322" y="334" width="270" height="254" rx="14" fill="none" stroke="#f59e0b" stroke-width="3"/>
+  <rect x="612" y="338" width="262" height="246" rx="12" fill="#fff7ed" stroke="#ea580c" stroke-width="1.5"/>
+  <circle cx="646" cy="370" r="16" fill="#c2410c"/>
+  <text x="646" y="375" font-size="14" font-weight="700" fill="#ffffff" text-anchor="middle">3</text>
+  <text x="628" y="410" font-size="13" fill="#1e293b">SLO burn-rate alert (fast আর</text>
+    <text x="628" y="431" font-size="13" fill="#1e293b">slow window) দিয়ে noise ছাড়া</text>
+    <text x="628" y="452" font-size="13" fill="#1e293b">আসল সমস্যা আগে ধরুন।</text>
+  <rect class="h2" x="608" y="334" width="270" height="254" rx="14" fill="none" stroke="#f59e0b" stroke-width="3"/>
+  <rect x="898" y="338" width="262" height="246" rx="12" fill="#ecfdf5" stroke="#16a34a" stroke-width="1.5"/>
+  <circle cx="932" cy="370" r="16" fill="#15803d"/>
+  <text x="932" y="375" font-size="14" font-weight="700" fill="#ffffff" text-anchor="middle">4</text>
+  <text x="914" y="410" font-size="13" fill="#1e293b">Alert fatigue বিপদ: noisy alert</text>
+    <text x="914" y="431" font-size="13" fill="#1e293b">নিয়মিত মুছুন বা downgrade করুন।</text>
+  <rect class="h3" x="894" y="334" width="270" height="254" rx="14" fill="none" stroke="#f59e0b" stroke-width="3"/>
+  <line x1="40" y1="612" x2="1160" y2="612" stroke="#cbd5e1" stroke-width="3"/>
   <circle r="7" fill="#2563eb">
-    <animateMotion dur="8s" repeatCount="indefinite" calcMode="linear" path="M40,502 L1160,502"/>
+    <animateMotion dur="8s" repeatCount="indefinite" calcMode="linear" path="M40,612 L1160,612"/>
   </circle>
-  <rect x="40" y="524" width="1120" height="26" fill="#ffffff"/>
-  <text x="40" y="542" font-size="12" fill="#64748b">নিজে নিজে লুপ হয়। প্রতিটি কার্ড একটি মূল পয়েন্ট। বিস্তারিত উপরের উত্তরে দেখুন।</text>
+  <rect x="40" y="634" width="1120" height="26" fill="#ffffff"/>
+  <text x="40" y="652" font-size="12" fill="#64748b">নিজে নিজে লুপ হয়। উদাহরণ পড়ুন, তারপর প্রতিটি কার্ড একে একে দেখুন। বিস্তারিত উপরের উত্তরে দেখুন।</text>
 </svg>

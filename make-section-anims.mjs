@@ -46,11 +46,90 @@ function wrap(text, maxChars, maxLines) {
   return lines;
 }
 
-function makeSvg(heading, label, summary, items) {
+const EXAMPLE_LABEL_RE = /^\s*\*\*\s*(Easy example|Example|Worked example|Step-by-step flow|উদাহরণ|সহজ উদাহরণ|ধাপে ধাপে|ধাপে ধাপে ফ্লো)\s*:?\s*\*\*\s*(.*)$/;
+const EXAMPLE_WORD_RE = /(for example|for instance|e\.g\.|example:|উদাহরণ|যেমন|ধরুন)/i;
+const isVideoLine = (l) => /youtube\.com|youtu\.be/.test(l);
+
+function codeExample(lines) {
+  for (let i = 0; i < lines.length; i++) {
+    if (!/^\s*```/.test(lines[i])) continue;
+    const buf = [];
+    let j = i + 1;
+    for (; j < lines.length && !/^\s*```/.test(lines[j]); j++) {
+      const t = lines[j].trim();
+      if (t && !t.startsWith('#')) buf.push(t);
+    }
+    if (buf.length) return clip(buf.slice(0, 5).join(' ; '), 330);
+    i = j;
+  }
+  return '';
+}
+
+function findExample(lines) {
+  for (let i = 0; i < lines.length; i++) {
+    const m = lines[i].match(EXAMPLE_LABEL_RE);
+    if (!m) continue;
+    const parts = [];
+    if (m[2] && m[2].trim()) parts.push(m[2]);
+    let j = i + 1;
+    for (; j < lines.length; j++) {
+      const l = lines[j];
+      if (!l.trim()) break;
+      if (/^\s*(\*\*|!\[|```|\||#)/.test(l)) break;
+      parts.push(l);
+    }
+    let t = clean(parts.join(' '));
+    if (!t) {
+      let k = j;
+      while (k < lines.length && !lines[k].trim()) k++;
+      if (k < lines.length && /^\s*```/.test(lines[k])) {
+        const buf = [];
+        for (k++; k < lines.length && !/^\s*```/.test(lines[k]); k++) {
+          const x = lines[k].trim();
+          if (x && !x.startsWith('#')) buf.push(x);
+        }
+        t = buf.slice(0, 5).join(' ; ');
+      } else if (k < lines.length && /^\s*(\d+\.|[-*])\s+/.test(lines[k])) {
+        const buf = [];
+        for (; k < lines.length && lines[k].trim(); k++) {
+          const li = lines[k].match(/^\s*(\d+\.|[-*])\s+(.+)$/);
+          if (!li) break;
+          buf.push(clean(li[2]));
+        }
+        t = buf.join(' ');
+      }
+    }
+    if (t && t.length > 12) return clip(clean(t), 330);
+  }
+  const code = codeExample(lines);
+  if (code) return code;
+  for (let i = 0; i < lines.length; i++) {
+    if (!/^\s*\|/.test(lines[i]) || /^\s*\|[\s:|-]+\|\s*$/.test(lines[i])) continue;
+    if (!/^\s*\|[\s:|-]+\|\s*$/.test(lines[i + 1] || '')) continue;
+    for (let j = i + 2; j < lines.length && /^\s*\|/.test(lines[j]); j++) {
+      const cells = lines[j].trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((c) => clean(c)).filter(Boolean);
+      if (cells.length >= 2) return clip(cells.join(': '), 330);
+    }
+  }
+  let inCode = false;
+  for (const l of lines) {
+    if (/^\s*```/.test(l)) { inCode = !inCode; continue; }
+    if (inCode) continue;
+    if (/^\s*(\*\*)?(Short answer|ছোট উত্তর)/.test(l)) continue;
+    if (isVideoLine(l)) continue;
+    if (!EXAMPLE_WORD_RE.test(l)) continue;
+    const t = clean(l.replace(/^\s*([-*]|\d+\.)\s+/, ''));
+    if (t.length > 20 && t.length <= 400) return clip(t, 330);
+  }
+  return '';
+}
+
+function makeSvg(heading, label, summary, items, example) {
   const title = clean(heading);
   const displayTitle = title.length > 70 ? clip(title, 70) : title;
   const titleFont = displayTitle.length > 52 ? 21 : 24;
   const sumLines = wrap(clean(summary), 112, 3);
+  const exLines = example ? wrap(clean(example), 112, 3) : [];
   const n = items.length;
   const gap = 24;
   const w = Math.floor((1120 - gap * (n - 1)) / n);
@@ -71,8 +150,15 @@ function makeSvg(heading, label, summary, items) {
   }
 
   const sumSvg = sumLines
-    .map((ln, j) => `<text x="62" y="${132 + j * 22}" font-size="14.5" fill="#0f172a">${esc(ln)}</text>`)
+    .map((ln, j) => `<text x="62" y="${130 + j * 22}" font-size="14.5" fill="#0f172a">${esc(ln)}</text>`)
     .join('\n  ');
+  const exLabel = /[\u0980-\u09FF]/.test(example || '') ? 'উদাহরণ' : 'Example';
+  const exSvg = exLines
+    .map((ln, j) => `<text x="62" y="${262 + j * 22}" font-size="14.5" fill="#0f172a">${esc(ln)}</text>`)
+    .join('\n  ');
+  const exBox = example
+    ? `<rect x="40" y="206" width="1120" height="118" rx="12" fill="#fffbeb" stroke="#f59e0b" stroke-width="1.5"/>\n  <text x="62" y="234" font-size="12" font-weight="700" fill="#b45309">${esc(exLabel).toUpperCase()}</text>\n  ${exSvg}`
+    : '';
 
   let cards = '';
   items.forEach((it, i) => {
@@ -80,31 +166,32 @@ function makeSvg(heading, label, summary, items) {
     const [fill, stroke, dark] = ACCENTS[i % 4];
     const lines = wrap(it, chars, 7);
     const txt = lines
-      .map((ln, j) => `<text x="${x + 16}" y="${300 + j * 21}" font-size="13" fill="#1e293b">${esc(ln)}</text>`)
+      .map((ln, j) => `<text x="${x + 16}" y="${410 + j * 21}" font-size="13" fill="#1e293b">${esc(ln)}</text>`)
       .join('\n    ');
-    cards += `<rect x="${x}" y="226" width="${w}" height="246" rx="12" fill="${fill}" stroke="${stroke}" stroke-width="1.5"/>\n`;
-    cards += `  <circle cx="${x + 34}" cy="258" r="16" fill="${dark}"/>\n`;
-    cards += `  <text x="${x + 34}" y="263" font-size="14" font-weight="700" fill="#ffffff" text-anchor="middle">${i + 1}</text>\n`;
+    cards += `<rect x="${x}" y="338" width="${w}" height="246" rx="12" fill="${fill}" stroke="${stroke}" stroke-width="1.5"/>\n`;
+    cards += `  <circle cx="${x + 34}" cy="370" r="16" fill="${dark}"/>\n`;
+    cards += `  <text x="${x + 34}" y="375" font-size="14" font-weight="700" fill="#ffffff" text-anchor="middle">${i + 1}</text>\n`;
     cards += `  ${txt}\n`;
-    cards += `  <rect class="h${i}" x="${x - 4}" y="222" width="${w + 8}" height="254" rx="14" fill="none" stroke="#f59e0b" stroke-width="3"/>\n  `;
+    cards += `  <rect class="h${i}" x="${x - 4}" y="334" width="${w + 8}" height="254" rx="14" fill="none" stroke="#f59e0b" stroke-width="3"/>\n  `;
   });
 
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="570" viewBox="0 0 1200 570" font-family="Arial, Helvetica, sans-serif">
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="680" viewBox="0 0 1200 680" font-family="Arial, Helvetica, sans-serif">
   <style>
     ${css.trim()}
   </style>
-  <rect width="1200" height="570" fill="#ffffff"/>
+  <rect width="1200" height="680" fill="#ffffff"/>
   <text x="40" y="46" font-size="${titleFont}" font-weight="700" fill="#0f172a">Animated: ${esc(displayTitle)}</text>
-  <rect x="40" y="76" width="1120" height="124" rx="12" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+  <rect x="40" y="76" width="1120" height="116" rx="12" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
   <text x="62" y="102" font-size="12" font-weight="700" fill="#2563eb">${esc(label)}</text>
   ${sumSvg}
+  ${exBox}
   ${cards.trim()}
-  <line x1="40" y1="502" x2="1160" y2="502" stroke="#cbd5e1" stroke-width="3"/>
+  <line x1="40" y1="612" x2="1160" y2="612" stroke="#cbd5e1" stroke-width="3"/>
   <circle r="7" fill="#2563eb">
-    <animateMotion dur="${dur}s" repeatCount="indefinite" calcMode="linear" path="M40,502 L1160,502"/>
+    <animateMotion dur="${dur}s" repeatCount="indefinite" calcMode="linear" path="M40,612 L1160,612"/>
   </circle>
-  <rect x="40" y="524" width="1120" height="26" fill="#ffffff"/>
-  <text x="40" y="542" font-size="12" fill="#64748b">Loops by itself. Each card is one key point. Read the full answer in the section above.</text>
+  <rect x="40" y="634" width="1120" height="26" fill="#ffffff"/>
+  <text x="40" y="652" font-size="12" fill="#64748b">Loops by itself. Read the example, then each card, one key point at a time. Read the full answer in the section above.</text>
 </svg>
 `;
 }
@@ -225,6 +312,9 @@ function totalClean(s) {
   return clean(s).replace(/\s+/g, ' ');
 }
 
+let overrides = {};
+try { overrides = JSON.parse(fs.readFileSync('images/examples-en.json', 'utf8')); } catch {}
+const gaps = [];
 let total = 0;
 const manifest = {};
 const stats = { 2: 0, 3: 0, 4: 0 };
@@ -261,8 +351,11 @@ for (const file of files) {
     }
     const rel = `images/${name}.svg`;
     const prettyLabel = label === "SHORT ANSWER" ? "Short answer" : label === "IN SHORT" ? "In short" : "Topic";
-    manifest[name] = { label: prettyLabel, summary, items };
-    fs.writeFileSync(rel, makeSvg(s.heading, label, summary, items));
+    let example = findExample(s.block);
+    if (!example && overrides[name]) example = clip(clean(overrides[name]), 330);
+    if (!example) gaps.push({ name, file, heading: clean(s.heading), summary });
+    manifest[name] = { label: prettyLabel, summary, items, example };
+    fs.writeFileSync(rel, makeSvg(s.heading, label, summary, items, example));
     total++;
     if (s.existing) continue;
     let m = s.end - 1;
@@ -273,4 +366,6 @@ for (const file of files) {
   fs.writeFileSync(file, lines.join('\n'));
 }
 fs.writeFileSync('images/section-cards.json', JSON.stringify(manifest));
+fs.writeFileSync('images/examples-gaps-en.json', JSON.stringify(gaps, null, 1));
 console.log(`Generated ${total} section SVGs and ${Object.keys(manifest).length} card entries. Card counts:`, stats);
+console.log(`Sections without example: ${gaps.length}`);
