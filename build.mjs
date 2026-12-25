@@ -117,11 +117,12 @@ function build() {
     }
 
     // Put every animation behind a "Show animation" button.
-    // Section animations use the HTML card UI; flow diagrams stay as SVG images.
+    // Section animations load their card data lazily from images/cards-en.js.
+    // Flow diagrams stay as SVG images.
     html = html.replace(/<p><img src="(images\/anim-[^"]+)" alt="([^"]*)"\s*\/?><\/p>/g, (all, src, alt) => {
       const base = (src.match(/([^/]+)\.svg$/i) || [])[1];
       const card = sectionCards[base];
-      const inner = card ? howCardsHtml(card) : `<img src="${src}" alt="${alt}" loading="lazy">`;
+      const inner = card ? `<div class="how-cards" data-card="${base}"></div>` : `<img src="${src}" alt="${alt}" loading="lazy">`;
       return `<div class="anim-box"><button type="button" class="anim-toggle" aria-expanded="false"><span class="anim-caret">▶</span> Show animation: how it works</button><div class="anim-wrap" hidden>${inner}</div></div>`;
     });
 
@@ -171,6 +172,13 @@ function build() {
       `<section class="chapter" id="ch-${num}" data-title="${escapeHtml(title)}">\n${html}\n</section>`
     );
   }
+
+  // Card data lives in one small JS file that the page loads only when needed.
+  fs.writeFileSync(
+    path.join(process.cwd(), "images/cards-en.js"),
+    "window.__CARDS_EN = " + JSON.stringify(sectionCards) + ";\n",
+    "utf8"
+  );
 
   const navHtml = nav
     .map((ch) => {
@@ -553,6 +561,13 @@ main { margin: 0 auto !important; padding: 34px 40px 100px; max-width: 1060px; }
 .nav-expand:hover { background: var(--surface-2); color: var(--text); }
 nav.sidebar .subnav { display: none; }
 nav.sidebar .nav-chapter.open > .subnav { display: block; }
+/* Desktop: keep the chapter sidebar visible all the time. */
+@media (min-width: 901px) {
+  #menu-toggle { display: none; }
+  nav.sidebar { transform: none; box-shadow: none; }
+  .backdrop { display: none; }
+  main { margin-left: 340px !important; margin-right: auto !important; }
+}
 @media (max-width: 900px) {
   #menu-toggle { display: inline-flex; }
   nav.sidebar { top: 64px; transform: translateX(-105%); transition: transform .22s ease; width: 86vw; max-width: 330px; z-index: 70; box-shadow: 0 18px 50px rgba(0,0,0,.22); }
@@ -620,6 +635,50 @@ nav.sidebar .nav-chapter.open > .subnav { display: block; }
   var noResults = document.getElementById("no-results");
   var root = document.documentElement;
 
+  // Lazy-load the animation card data so the page stays small and fast.
+  var CARD_URL = "images/cards-en.js";
+  var cardData = null;
+  var cardLoading = false;
+  var cardQueue = [];
+  function loadCardData(cb) {
+    if (cardData) { if (cb) cb(); return; }
+    if (cb) cardQueue.push(cb);
+    if (cardLoading) return;
+    cardLoading = true;
+    function done() {
+      cardData = window.__CARDS_EN || {};
+      cardLoading = false;
+      fillCardSlots();
+      var q = cardQueue; cardQueue = [];
+      q.forEach(function (fn) { fn(); });
+    }
+    var s = document.createElement("script");
+    s.src = CARD_URL;
+    s.onload = done;
+    s.onerror = done;
+    document.head.appendChild(s);
+  }
+  function escHtml(s) {
+    return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+  function fillCardSlots() {
+    if (!cardData) return;
+    document.querySelectorAll(".how-cards[data-card]").forEach(function (slot) {
+      if (slot.getAttribute("data-done")) return;
+      var card = cardData[slot.getAttribute("data-card")];
+      if (!card) { slot.setAttribute("data-done", "1"); return; }
+      var items = card.items || [];
+      var steps = items.map(function (text, i) {
+        return '<article class="how-card how-c' + (i % 4) + '"><span class="how-num">' + (i + 1) + '</span><p>' + escHtml(text) + '</p></article>';
+      }).join("");
+      var example = card.example
+        ? '<div class="how-example"><span class="how-label how-ex-label">Example</span><p>' + escHtml(card.example) + '</p></div>'
+        : "";
+      slot.innerHTML = '<div class="how-top"><span class="how-label">' + escHtml(card.label || "Short answer") + '</span><p>' + escHtml(card.summary || "") + '</p></div>' + example + '<div class="how-steps">' + steps + '</div><div class="how-track"><span class="how-dot"></span></div>';
+      slot.setAttribute("data-done", "1");
+    });
+  }
+
   // Theme
   var themeBtn = document.getElementById("theme-btn");
   var savedTheme = localStorage.getItem("guide-theme");
@@ -661,8 +720,11 @@ nav.sidebar .nav-chapter.open > .subnav { display: block; }
   document.addEventListener("keydown", function (e) {
     if (e.key === "Escape") closeNav();
   });
-  document.querySelectorAll("nav.sidebar .subnav a").forEach(function (a) {
-    a.addEventListener("click", closeNav);
+  // On phones the menu closes after a tap. On desktop the sidebar stays open.
+  document.querySelectorAll("nav.sidebar .subnav a, nav.sidebar .nav-title").forEach(function (a) {
+    a.addEventListener("click", function () {
+      if (window.matchMedia("(max-width: 900px)").matches) closeNav();
+    });
   });
   // Expand or collapse the question list of a chapter.
   function setChapterOpen(ch, open) {
@@ -681,8 +743,17 @@ nav.sidebar .nav-chapter.open > .subnav { display: block; }
     });
   });
 
-  // Print / Save as PDF
-  document.getElementById("print-btn").addEventListener("click", function () { window.print(); });
+  // Print / Save as PDF (load the card data first so the PDF has all cards)
+  document.getElementById("print-btn").addEventListener("click", function () {
+    loadCardData(function () { fillCardSlots(); window.print(); });
+  });
+  window.addEventListener("beforeprint", fillCardSlots);
+  document.addEventListener("keydown", function (e) {
+    if ((e.ctrlKey || e.metaKey) && (e.key === "p" || e.key === "P")) {
+      e.preventDefault();
+      loadCardData(function () { fillCardSlots(); window.print(); });
+    }
+  });
 
   // Sidebar search: filter question links and chapter titles
   function applySearch() {
@@ -781,6 +852,7 @@ nav.sidebar .nav-chapter.open > .subnav { display: block; }
 
   // Show or hide the animation for each section.
   function startHowCards(box) {
+    stopHowCards(box);
     var cards = box.querySelectorAll(".how-card");
     if (!cards.length) return;
     var dot = box.querySelector(".how-dot");
@@ -804,7 +876,11 @@ nav.sidebar .nav-chapter.open > .subnav { display: block; }
       var open = wrap.hasAttribute("hidden");
       if (open) {
         wrap.removeAttribute("hidden");
-        if (box.querySelector(".how-cards")) startHowCards(box);
+        if (box.querySelector(".how-cards[data-card]:not([data-done])")) {
+          loadCardData(function () { if (!wrap.hasAttribute("hidden")) startHowCards(box); });
+        } else if (box.querySelector(".how-cards")) {
+          startHowCards(box);
+        }
       } else {
         wrap.setAttribute("hidden", "");
         stopHowCards(box);
@@ -859,6 +935,22 @@ nav.sidebar .nav-chapter.open > .subnav { display: block; }
   }
   window.addEventListener("hashchange", function () { saveLocation(); updateLangLink(location.hash); });
   updateLangLink();
+  // Prefetch the other language page as soon as the user points at the switch.
+  var langLink = document.getElementById("lang-switch");
+  if (langLink) {
+    var langPrefetched = false;
+    var prefetchLang = function () {
+      if (langPrefetched) return;
+      langPrefetched = true;
+      var l = document.createElement("link");
+      l.rel = "prefetch";
+      l.href = langLink.getAttribute("href");
+      document.head.appendChild(l);
+    };
+    langLink.addEventListener("mouseenter", prefetchLang);
+    langLink.addEventListener("focus", prefetchLang);
+    langLink.addEventListener("touchstart", prefetchLang, { passive: true });
+  }
   (function restoreLocation() {
     var saved = null;
     try { saved = JSON.parse(localStorage.getItem(STORE_KEY) || "null"); } catch (e) {}

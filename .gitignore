@@ -1,3 +1,5 @@
 node_modules/
 public/
 .vercel/
+images/cards-en.js
+images/cards-bn.js
